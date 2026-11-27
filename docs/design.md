@@ -1,0 +1,398 @@
+# tessera design
+
+tessera gives Zane a widget-based, immediate-mode GUI library. Users define every widget, layouts included, and the same app code runs as a desktop program and as a plugin loaded by a host. This document records the design of the `gui` and `layout` packages and the decisions behind it. The language rules the design relies on live in the [Zane specification](https://github.com/zane-lang/spec); this document cites them by file and section and does not restate them.
+
+## 1. Goals and scope
+
+The library has four goals:
+
+- **User-defined widgets.** A widget draws with primitives and draws other widgets inside its own space. Any widget can be reused anywhere, because it sees only its own space and its own input.
+- **User-defined layouts.** Flexbox, grid, scrolling-list and hexagonal layouts are ordinary user code with the same power as anything the library ships. The library forces no layout model.
+- **One app, many hosts.** A desktop program, a CLAP or VST3 plugin, a Python extension module and a game-engine plugin run the same app type. Only the runner around the app differs.
+- **GPU rendering**, with a CPU renderer beside it for headless tests.
+
+Unicode text shaping is out of scope for the first version, but the text API is designed so that shaping can be added later without changing any widget (§7.1).
+
+## 2. Decisions
+
+| Decision | Reason |
+| --- | --- |
+| A widget is a value `struct` holding its state and configuration, with a read-only `size` method and a `mut` `draw` method that returns a `gui$Drawn`; widgets do not mutate a shared `Ui` | A widget's state lives in its parent's field, which keeps its place across frames, so no IDs are needed. Parents call children concretely and compose them through typed fields, so no dynamic dispatch is needed. A shared `Ui` that lays out a recorded tree would need stored callbacks with typed data, which Zane cannot express (§3.6) |
+| A `gui$Drawn` holds a draw list, not a pixel buffer | Pixel buffers cost memory per widget per frame, need a texture upload each on the GPU, and blur when scaled (§3.5) |
+| Layout protocol: measure, then lay out, then draw | A widget knows its size while it draws, so it tests input against the current frame and draws at its true size in one call, and a parent may skip drawing a child (§4) |
+| Widgets use local coordinates: `draw` receives a size, and the parent places the child's drawing with `d!add(r, child)` and passes `input:within(r)` | Only the parent decides where a child sits, so a widget draws and behaves identically wherever it is placed (§4.1) |
+| One `gui$Drawn` type takes commands and children | Panels and scroll views mix their own commands with children in one paint order; returning the builder is a move, so no conversion step is needed (§3.4) |
+| Coordinates and sizes are logical pixels of type `gui$Px`, a `struct` that wraps a `Float`, scaled by the OS UI scale and any plugin zoom | Widgets look the same size next to the OS's controls and the host's other plugins on every screen; a length cannot be mixed up with a plain number (§4.2) |
+| An unbounded axis has an IEEE infinite maximum, `gui$unbounded`; a `size` method never returns an infinite size, and `c:fill()` guarantees it | Scroll views and natural-size measurement need "as big as you like"; IEEE arithmetic keeps `fit` and `min` correct with no special case (§4.3) |
+| A widget handles raw events itself in `draw`, tested in its own coordinates; the core library interprets no events, and the runner keeps no widget state | Nothing global needs to know all widgets; each widget's behaviour is ordinary code that anyone can write differently (§5) |
+| The `gui` package ships no layout it relies on; layout helpers live in the optional `layout` package | Layouts written by users have the same power as the library's (§4.4, §9) |
+| Apps are passive: a type with methods that a runner calls | Plugin hosts own the event loop, so the app never may; the same app then runs on desktop too (§6) |
+| Runners are generic over the app type | A method's subject may be a type parameter, so runners need no dynamic dispatch (§6) |
+| Widgets and app types are value `struct`s by default; the `gui` package does not forbid `#struct` widgets | Widgets need no identity, references or moves; `List<T>` needs a value element type, value siblings can draw in parallel, and snapshots are defined for values (§3.3) |
+| Images and fonts are value handles into the renderer's tables, loaded through the runner's capability | A value type cannot hold a `#handle`; a stale handle names no table entry and draws nothing, so it cannot corrupt memory (§3.3) |
+| First drawing primitives: UI shapes, arcs and polylines; filled Bézier paths later | These are the primitives most UI needs (§7) |
+| No Unicode shaping now, but a shaping-ready text API | Unicode can then be added without breaking widgets (§7.1) |
+| No real-time rule, neither audio-specific nor general | A rule for audio alone would special-case one kind of caller; a general real-time annotation in function signatures may come later (§6.2) |
+
+## 3. Widget model
+
+A widget is a value `struct` that holds the widget's own state and configuration, with two methods: `size` returns the size the widget wants within the given constraints, and `draw` draws the widget into a space of the size its parent chose, starting at (0, 0), and returns a `gui$Drawn` value. A widget without state, such as a label, may be a plain function instead.
+
+```zane
+type Knob = struct {
+    value Float;
+    _dragging Bool;
+}
+
+gui$Size size(this Knob, c gui$Constraints) => c:fit(gui$Size(48, 48));
+
+gui$Drawn draw(this Knob, size gui$Size, input gui$Input) mut {
+    // a press inside the knob's space starts the drag, a release ends it
+    // while dragging, this.value follows the mouse's vertical movement
+    d gui$Drawn();
+    d!circle(...);
+    d!arc(this.value, ...);
+    return d;
+}
+```
+
+The sketch leaves literals unwrapped and the event handling in comments. `size` is a read-only method, called with `:`. `draw` is a `mut` method, called with `!`, because handling input changes the widget's state. The builder `d` is owned by `draw`, so building it is not a write the caller sees ([`effects.md`](https://github.com/zane-lang/spec/blob/main/spec/effects.md) §3).
+
+### 3.1 State lives in the parent's field
+
+A widget's state lives in its parent's field, and that field keeps its place across frames. A drag continues after the pointer leaves the knob because the knob itself remembers `_dragging`, so widgets need no IDs.
+
+### 3.2 Composition
+
+Widgets compose through fields. A composite widget holds its parts as typed fields, and a list of like widgets is a homogeneous list, such as `List<ChannelStrip>`:
+
+```zane
+type ChannelStrip = struct {
+    gain Knob;
+    mute Button;
+}
+```
+
+No container holds children of different types in one list: a parent's own code calls each child's methods concretely. Widget structs therefore work although Zane has no dynamic dispatch. A list of widgets mirrors its data: when the user adds a track, the app also adds a `ChannelStrip`.
+
+### 3.3 Widgets are value types
+
+Widgets and app types are value `struct`s. The `gui` package does not forbid a `#struct` widget, but its own widgets and examples use `struct`, because the widget design uses nothing that only a reference type offers:
+
+- **No identity is needed.** Nothing points at a widget; its state lives in its parent's field, and a value is mutable in place through a `mut` subject ([`memory.md`](https://github.com/zane-lang/spec/blob/main/spec/memory.md) §2.3), exactly as a `#struct` is.
+- **No `&` fields are needed.** A widget receives the data it shows as a parameter each frame. A track list's `draw` may take `tracks List<Track>` as an extra argument, because parents call their children's methods concretely.
+- **No moves are needed.** Widgets stay in their parent's fields and are never handed between owners.
+
+Value types bring three things in return:
+
+- **Lists of widgets work as written.** `List<T>` requires a value element type ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §8.3), so `List<ChannelStrip>` compiles. With `#struct` widgets the list would have to be a `ListRef<ChannelStrip>`, whose elements are roaming owners ([`memory.md`](https://github.com/zane-lang/spec/blob/main/spec/memory.md) §2.1).
+- **Siblings can draw in parallel.** Two value-typed children are two disjoint locations, so a parent may spawn `this.volume!draw(...)` and `this.cutoff!draw(...)` at once ([`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.2, §4.3).
+- **Any part of a widget tree can be read as a snapshot** across threads ([`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.4), since snapshots are defined for values.
+
+A value type cannot hold a `#handle`, so GPU textures and font atlases stay with the renderer. A widget holds a small value handle that names one, and the runner's capability loads it:
+
+```zane
+type Image = struct { id @primitives$I64; width Px; height Px; }   // an entry in the renderer's table
+
+d!image(this.logo, gui$Rect(0, 0, size));
+```
+
+Fonts work the same way. A handle to an image that was already freed names no entry in the renderer's table, so the renderer draws nothing in its place; a stale handle cannot corrupt memory. Dear ImGui names textures by plain IDs for the same reason.
+
+A value is copied on assignment, so `k Knob = this.volume; k!drag(...)` changes the copy and leaves `this.volume` as it was. Widget code calls methods on the field itself, `this.volume!drag(...)`, as with every other value type in Zane.
+
+### 3.4 `gui$Drawn`
+
+A `gui$Drawn` holds a draw list in the widget's own coordinates, which start at (0, 0). It holds no position or size, because the parent chose the child's rectangle and already knows it.
+
+A widget builds its `gui$Drawn` itself, with one type for commands and children alike:
+
+- `d gui$Drawn()` starts empty, and `d!circle(...)` and the other commands (§7) append to it.
+- `d!add(r, child)` moves a child's `gui$Drawn` in, shifted by the top-left corner of `r` and clipped to the size of `r`, so a child never draws outside its space.
+- Commands and children append in one order, and that order decides what paints on top: a panel paints its background, adds its children and draws a border over them with one builder.
+
+Returning `d` is its last use, so the compiler moves it instead of copying ([`memory.md`](https://github.com/zane-lang/spec/blob/main/spec/memory.md) §2.3); moving keeps composition cheap, and the renderer flattens the tree once per frame. A `gui$Drawn` may hold a list of `gui$Drawn`, since a recursive member is boxed ([`adt.md`](https://github.com/zane-lang/spec/blob/main/spec/adt.md) §4). Relative commands cost the same as window coordinates and stay valid when a parent moves the child.
+
+### 3.5 Why draw lists, not pixel buffers
+
+A widget that returns a pixel buffer allocates and fills an image every frame: a 400×300 widget on a 2× display is 800×600×4 bytes, about 1.9 MB. The parent then copies that image into its own, the GPU needs each image uploaded as a texture, and scaling blurs it. A draw list keeps the same isolation without those costs. The pixel buffer survives as one renderer: a CPU rasterizer that turns a draw list into pixels for golden-image tests (§8).
+
+### 3.6 Why widgets do not mutate a shared `Ui`
+
+The alternative design records widget calls into a `Ui` tree and lays the tree out afterwards. That design cannot support user-defined layouts: the library would have to call the user's layout code later with the layout's own settings, and Zane cannot store that. Lambdas do not capture ([`functions.md`](https://github.com/zane-lang/spec/blob/main/spec/functions.md) §7.4), callables are not values (§7.1), there is no dynamic dispatch, and generic function values are deferred ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §9).
+
+### 3.7 What the split into `size` and `draw` brings
+
+- `size` writes nothing, so the compiler may cache it and evaluate the sizes of static widgets at compile time. A stateless widget's drawing writes nothing either, so it may run in parallel with its siblings. A stateful widget's `draw` is `mut`, so these gains apply to it less.
+- Each widget can be tested alone: a state and an input in, commands and the new state out, compared against a golden image.
+
+## 4. Layout protocol
+
+Every widget follows one protocol: measure, then lay out, then draw.
+
+1. **Measure.** A parent asks each child how big the child wants to be, by calling the child's `size` method with **constraints**: the minimum and maximum size the child may take. Nothing is drawn yet.
+2. **Lay out.** The parent chooses each child's final rectangle from the measured sizes. The parent may also choose not to draw a child at all, such as one scrolled out of view, collapsed or clipped.
+3. **Draw.** The parent calls the `draw` method of each child it keeps with that child's final size, and places the returned `gui$Drawn` at the child's rectangle.
+
+A layout is therefore any code that turns measured sizes into rectangles, and the `gui` package ships none it relies on. A container is itself a widget: its `size` method measures its children and computes its own size from theirs, so a row nests inside a column like any other child.
+
+### 4.1 Local coordinates
+
+Every widget draws and handles input in its own coordinates. Its space runs from (0, 0) to the size its parent chose, and only the parent decides where the widget sits, so a widget never learns its position.
+
+- `draw` receives a `gui$Size`, not a rectangle.
+- The parent places the child's drawing with `d!add(r, child)`, which shifts the child's commands by the top-left corner of `r` and clips them to its size.
+- The parent passes `input:within(r)`, which shifts every pointer position by the top-left corner of `r`. `within` drops no events, so a drag that leaves a knob keeps reaching the knob, with coordinates outside the knob's size.
+
+A widget therefore draws and behaves identically wherever it sits. A test draws a knob at 48×48 with input in the knob's own coordinates, and a parent may reuse a child's `gui$Drawn` after moving the child. The cost is that each child call names its rectangle three times: in `add`, in `size()` and in `within`. No helper can fold the three into one call, because Zane blocks take no parameters ([`control-flow.md`](https://github.com/zane-lang/spec/blob/main/spec/control-flow.md) §2.2) and lambdas do not capture.
+
+### 4.2 Logical pixels: `gui$Px`
+
+Coordinates and sizes are **logical pixels**, of type `gui$Px`. One logical pixel covers as many physical pixels as the OS's UI scale: 1 at 100%, 1.5 at 150%, 2 at 200%. A 48×48 knob therefore looks the same size next to the OS's own controls on every screen, as with macOS points, Windows device-independent pixels and CSS pixels. The runner converts logical pixels to physical pixels with the OS scale, which CLAP passes through `set_scale`, multiplied by the plugin's own zoom if it offers one. Widget code never sees physical pixels.
+
+`gui$Px` is a `struct` that wraps a `Float`, so a length in logical pixels cannot be mixed up with a plain number such as a knob's 0-to-1 `value`, a zoom factor or an angle, and a `Px` cannot slip into DSP code as a `Float`. The `gui` package builds every verb of `Px` from `Float`'s public verbs, so it depends on nothing private to `core`:
+
+```zane
+type Px = struct { value Float; }
+
+Px(value Float) => init{value;}
+implicit Px(literal @concepts$Int) => init{value = Float(literal);}
+implicit Px(literal @concepts$Float) => init{value = Float(literal);}
+
+Px +(left Px, right Px) => Px(left.value + right.value);
+Px ~(p Px) => Px(~p.value);
+Bool <(left Px, right Px) => left.value < right.value;
+```
+
+| Verb | Result | Use |
+| --- | --- | --- |
+| `a + b`, `a - b`, `~a` | `Px` | moving, growing and offsetting; `-` derives from `+` and `~` ([`operators.md`](https://github.com/zane-lang/spec/blob/main/spec/operators.md) §2.3) |
+| `a * k`, `k * a`, `a / k`, with `k` a `Float` | `Px` | scaling and halving |
+| `a / b` | `Float` | ratios, such as a fraction of a width |
+| `a == b`, `a < b` | `Bool` | layout decisions; `>`, `<=` and `>=` derive from `<` |
+| `Px(f)`, `p.value` | `Px`, `Float` | crossing to and from plain arithmetic on purpose |
+
+`Px * Px` is left out, because an area is not a length. Literals convert implicitly, so `gui$Size(48, 48)` works, but a `Float` value does not, because converting one would undo the separation. `Px` types the fields of `Size`, `Point` and `Rect`, the argument of `inset`, the radii, stroke widths and font sizes in `gui$Drawn`'s commands, and `Image`'s `width` and `height`. Knob values, angles and colours stay `Float`.
+
+A unit anchored to a physical length, such as 1 cm times the UI scale, was considered and rejected. The OS often does not know a screen's physical size, the UI scale already accounts for viewing distance, almost no edge would land on a physical pixel, and the plugin would look a different size from the host and every other plugin. A program that needs real centimetres, such as a ruler, can ask the runner for the screen's physical size where the OS knows it.
+
+### 4.3 Geometry and constraints
+
+```zane
+type Size = struct { width Px; height Px; }
+type Point = struct { x Px; y Px; }
+type Rect = struct { x Px; y Px; width Px; height Px; }
+type Constraints = struct { min Size; max Size; }
+```
+
+`gui$Rect` offers `size`, `origin`, `contains(p gui$Point)` and `inset(by Px)`. `gui$Constraints` offers:
+
+| Name | Result |
+| --- | --- |
+| `Constraints.loose(max Size)` | Any size from zero to `max` |
+| `Constraints.tight(s Size)` | Exactly `s` |
+| `c:fit(wanted Size)` | `wanted`, clamped to `c` on each axis |
+| `c:fill()` | `c.max` on a bounded axis, `c.min` on an unbounded one |
+| `c:loosen()` | The same maximum, with the minimum at zero |
+| `c:inset(by Px)` | Both bounds shrunk by padding on every side |
+| `c:boundedWidth()`, `c:boundedHeight()` | Whether that axis has a finite maximum |
+
+An **unbounded axis** has a maximum of infinity, the package constant `gui$unbounded`, which is `Px(Float(1) / Float(0))` under IEEE 754 ([`operators.md`](https://github.com/zane-lang/spec/blob/main/spec/operators.md) §2.6). An unbounded axis lets a parent tell a child that the child may be as big as it wants on that axis. A scroll view measures its content with an unbounded height to learn how far it can scroll, and a row measures a label with an unbounded width to learn the width of its text on one line. The child still answers with a finite size, its natural size: **a `size` method never returns an infinite size.**
+
+- **Most widgets never look at the maximum.** A widget with a natural size returns `c:fit(natural)`, and clamping against infinity leaves the natural size unchanged.
+- **A widget that wants all the space returns `c:fill()`,** which falls back to the minimum on an unbounded axis, so a waveform inside a scroll view never reports an infinite height.
+- **A container that does arithmetic with the maximum checks the axis first.** IEEE arithmetic keeps `∞ − 8` and `math$min(300, ∞)` correct, but `∞ − ∞` gives a NaN, and a flex row sharing infinite leftover space would give every growing child an infinite width. Such a container tests `c:boundedWidth()` and gives growing children their minimum when nothing is left to share.
+
+`d!add(r, child)` stops the program with a clear message when `r` is not finite, so a container that computes a bad rectangle fails at that container and not later in the renderer.
+
+### 4.4 Layouts in practice
+
+A layout works on sizes, not on widgets, because Zane has no dynamic dispatch: the parent measures its children, hands the sizes to the layout, and draws each child at the rectangle it gets back, so one layout serves any mix of child types. A layout's measurement and its placement must agree, as every widget's `size` and `draw` must. A row with the `layout` package (§9), inside a `draw` method whose space has the size `size`:
+
+```zane
+c gui$Constraints = gui$Constraints.loose(size);
+sizes List<gui$Size> = [this.volume:size(c), this.caption:size(c)];
+rects List<gui$Rect> = layout$Row(8):place(size, sizes);
+d gui$Drawn();
+d!add(rects[1], this.volume!draw(rects[1]:size(), input:within(rects[1])));
+d!add(rects[2], this.caption!draw(rects[2]:size(), input:within(rects[2])));
+```
+
+**A layout that ignores content.** A hexagonal palette computes its cells by pure math, and its size function computes its size from the number of colours the same way; its swatches are stateless, so they are plain functions. The block argument of `i!to` writes `d`, a binding of the enclosing scope, which [`control-flow.md`](https://github.com/zane-lang/spec/blob/main/spec/control-flow.md) §2.2 allows.
+
+```zane
+gui$Drawn palette(size gui$Size, input gui$Input, colors List<Color>) {
+    cells List<gui$Rect> = hexCells(size, colors:size(), 40);
+    d gui$Drawn();
+    i Int = Int(1);
+    i!to(colors:size()) {
+        d!add(cells[i], swatch(cells[i]:size(), input:within(cells[i]), colors[i]));
+    }
+    return d;
+}
+```
+
+**A growing child.** A flexbox measures its fixed children, gives the remaining space to its growing children, and computes every rectangle before any child draws. A waveform that fills the remaining space therefore draws at its true size, in one call.
+
+**A scrolling list.** A scrolling list computes which rows are visible from its scroll offset and its row height, and draws only those. A list of 100,000 rows costs as much as the 20 on screen.
+
+### 4.5 Costs
+
+- **Each widget has two methods, which must agree.** For a fixed-size widget, `size` is one line. For text, both methods lay out the same text, so they share a helper.
+- **A container measures its children twice:** once in its own `size` method, and again in its `draw` method to compute the rectangles. `size` writes nothing, so the compiler may cache the repeated measurement, and measuring is cheap next to drawing.
+- **The app holds one field per stateful widget**, and a list of widgets must be kept in step with its data.
+- **The caller drives each layout explicitly**, instead of a library laying out a recorded tree.
+
+## 5. Input and widget state
+
+A widget handles the frame's raw events itself. `gui$Input` holds the frame's events and the pointer's position, and a widget's `draw` method tests them in its own coordinates and updates the widget's state, with calls such as `input:pressedIn(r)`, `input:released()` and `input:mouseDelta()`. A parent passes each child `input:within(r)`, so the pointer's position arrives in the child's coordinates.
+
+State that spans frames lives in the widget structs:
+
+- a knob's drag flag, in the knob;
+- a scrolling list's offset, in the list;
+- a text field's focus, in the text field, which drops its focus when a click lands outside it.
+
+### 5.1 The core library interprets no events
+
+The core of the `gui` package (`gui$Input`, `gui$Drawn` and the runners) interprets nothing. `gui$Input` carries the window's raw events exactly as they arrive: key presses, text input, mouse buttons, movement and wheel. Every widget sees the same events. Helpers such as `input:pressedIn(r)` are only queries over those events and remember nothing.
+
+Widgets interpret events, each by its own rules. A text field decides that it is focused when a click lands inside it, and that the following key presses are meant for it. A knob decides that a press starts a drag. Tab is an ordinary key: a text field may ignore it, and a form widget may use it to move between its fields. Focus stays consistent without global bookkeeping, because each text field drops its focus when a click lands outside it.
+
+A widget is free to define whatever methods it needs beyond `size` and `draw`. A text field may offer `focus` and `blur`, a list may offer `scrollTo`, and a parent calls them like any other method. None of these are concepts of the `gui` package.
+
+### 5.2 Overlapping widgets
+
+The parent that opens a popup knows the popup's rectangle before anything draws, because sizes come first. The parent passes the widgets beneath the popup a masked input, `input:outside(popupRect)`, so they never see clicks meant for the popup.
+
+### 5.3 The runner keeps no widget state
+
+Each frame, the runner collects the window's events into a `gui$Input`, calls `app!frame(input, size)` with the window's size, and renders the returned `gui$Drawn`.
+
+## 6. Apps and runners
+
+An app is a passive type with methods, and a **runner** calls those methods. The app never owns an event loop, so one app type runs unchanged on desktop and inside any plugin host.
+
+A plugin host drives everything:
+
+- it hands the plugin a native parent window (`HWND`, `NSView` or an X11 window);
+- it calls GUI functions on its main thread and polls the plugin through timers;
+- it calls audio processing on its own audio thread.
+
+On desktop, the `gui` package's desktop runner plays the host's part: it opens a window, runs the loop, and calls the same methods.
+
+```zane
+type Synth = struct {
+    volume Knob;
+    cutoff Knob;
+}
+
+gui$Drawn frame(this Synth, input gui$Input, size gui$Size) mut {
+    c gui$Constraints = gui$Constraints.loose(size);
+    rects List<gui$Rect> = layout$Row(8):place(size, [this.volume:size(c), this.cutoff:size(c)]);
+    d gui$Drawn();
+    d!add(rects[1], this.volume!draw(rects[1]:size(), input:within(rects[1])));
+    d!add(rects[2], this.cutoff!draw(rects[2]:size(), input:within(rects[2])));
+    return d;
+}
+```
+
+Runners are generic over the app type: a method's subject may be a type parameter ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.7), and the runner reaches the app, a veiled value, through its verbs alone ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.8). A runner therefore calls `app!frame(input, size)` with no dynamic dispatch. The compiler reports an app type that lacks a verb the runner calls where that type enters the runner, such as the `gui$run` call.
+
+### 6.1 The desktop runner
+
+A desktop program's `main` obtains the window capability through a foreign variable ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1) and hands the app to the runner, as in `windows!gui$run(Synth(...), "Synth")`.
+
+The window library's loop calls back into Zane, and on Windows and macOS it calls back during a window resize, while the loop call has not returned. A context, the pointer C hands back to each callback, is always of a reference type ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8), and an app is a value type. The runner therefore holds the app in a reference type of its own, `type Running<App> = #struct { app App; ... }`, and passes that as the subject of the foreign loop method. The loop method is `mut`, so a callback declares `this Running<App> mut` and calls `this.app!frame(...)`. App authors never see the wrapper.
+
+### 6.2 Plugin hosts
+
+A plugin is a dynamic library: a project's plugin package in `bin/` names, in an `export` line, the host-format library whose exported lambdas go into the file ([`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §8). A host-format library such as [`clap`](https://github.com/zane-lang/clap) is a parameterized package that takes the app type as an argument ([`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §2.6) and runs the app through the same `frame` method the desktop runner calls. The project layout keeps the app in `lib/` once and adds one root per host:
+
+```text
+synth/
+  lib/
+    synth/           package synth: the app type, its frame verb, the DSP
+  bin/
+    synthapp/        package synthapp: main runs the app in a desktop window
+    synthclap/       package synthclap: export clap<synth$Synth, synth$Dsp, synth$SynthInfo, synth$Params>;
+  zane.coda
+```
+
+A host-format library draws the app in the host's window with an **embedded window** that `gui` provides: a handle that opens a child view inside a native parent window, collects the view's events since the last call into a `gui$Input`, and draws a `gui$Drawn` into the view. The host owns the event loop and calls the library on a timer, so the embedded window's C code queues pugl's events in C, and the library reads the queue. No C code calls back into Zane, so the embedded window needs no callback context. [clap's design](https://github.com/zane-lang/clap/blob/main/docs/design.md) §8 describes how `clap` uses it.
+
+Three facts of the plugin design shape the `gui` package:
+
+- **The widgets live in the app.** The app lives in the instance object that the host's main-thread calls write, not in the GUI view. A host may close and reopen a plugin's window while the instance lives on, and the widgets keep their state.
+- **The audio side never reads the widgets.** The GUI copies the widgets' values into a flat parameter value, which the audio side reads as a snapshot ([`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.7). A snapshot of a flat value is one fixed-size copy; a snapshot of a value with lists allocates and copies the whole structure.
+- **No real-time rule applies.** Zane's allocation takes no lock and reaches the OS only for a new chunk or a block above 1 MiB ([`memory.md`](https://github.com/zane-lang/spec/blob/main/spec/memory.md) §3.2), so long allocation times are rare. A general real-time annotation in function signatures, for any code with a deadline, may be added to the language later.
+
+## 7. Drawing primitives
+
+The first version draws the primitives most UI needs:
+
+- rectangles with a radius per corner, borders and drop shadows;
+- circles, ellipses and arcs, for knobs and progress rings;
+- lines and polylines, for meters and waveforms;
+- linear and radial gradients;
+- images;
+- text runs;
+- clipping, pushed and popped around each child.
+
+Filled Bézier paths, such as an envelope curve with its area filled, come later.
+
+The GUI needs no graphics intrinsics: drawing is library code over the FFI, and intrinsics stay reserved for what the compiler must understand. The renderers pass draw lists to C as lists of C-compatible structs, which cross as `zane_span` views ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4), so vertex and command data need neither flattening into `List<F32>` nor one foreign call per command.
+
+### 7.1 Text that is ready for Unicode
+
+The first version lays out text without Unicode shaping. Three rules let shaping arrive later without changing any widget:
+
+1. The text API takes whole strings and returns a laid-out run of glyph IDs and their positions. No widget draws one character at a time, so a shaping library such as HarfBuzz can replace the simple layout code.
+2. Cursor positions and selections are byte offsets into the UTF-8 string.
+3. Cursor movement goes through one function, "next cursor position", which can later step over whole grapheme clusters instead of bytes.
+
+A widget whose size depends on its text measures the text with a function such as `gui$textSize(...)` in its `size` method.
+
+## 8. Rendering stack
+
+The stack has five layers, each reached through Zane's C interface. These are recommendations, not yet tried.
+
+| Layer | Recommendation | Reason |
+| --- | --- | --- |
+| Window and input | pugl (C) | Built for plugins and apps: pugl embeds a child view in a host's parent window or opens a standalone window. SDL3 and GLFW assume they own the process and its loop, which breaks inside a host |
+| GPU | WebGPU through `wgpu-native` (prebuilt releases, C header `webgpu.h`) | Runs on Vulkan, Metal and D3D12, and creates its surface from a native window handle, so top-level windows and plugin child views work the same |
+| 2D renderer | Written for Zane, in Zane plus a little C | One shader drawing rounded rectangles with borders and shadows as instanced quads, plus textured quads for images and glyphs, covers most UI. ThorVG or a simple stroker adds arcs and paths. Skia is rejected: it is very large and has no stable C API |
+| Text | FreeType plus HarfBuzz, with a glyph atlas | The robust route; `stb_truetype` suffices for a first Latin-only prototype |
+| CPU fallback | A rasterizer for the draw list, written for Zane | Golden-image tests in CI without a GPU or a window |
+
+The toolchain compiles only C17 from source ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §2.2). C++ libraries such as HarfBuzz and ThorVG, and Rust libraries such as `wgpu-native`, therefore enter a build as `archive` rows of prebuilt static libraries ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §2.3, §2.4). Code from an archive never runs at compile time, which the GUI does not need.
+
+Windows, the GPU and the clipboard are foreign capabilities ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1). A frame that touches them is therefore never folded at compile time, and a reader sees which code touches the screen.
+
+## 9. The `layout` package
+
+The `layout` package holds optional layout helpers such as `Row`, `Column`, `Stack`, `Flex` and `Grid`. They are ordinary code that anyone can replace, and `gui` never imports `layout`. Each helper works on sizes (§4.4): it takes the container's size and the children's measured sizes, and returns one `gui$Rect` per child, as `layout$Row(8):place(size, sizes)` does. Making a container's measurement agree with its placement stays the programmer's job, as for every widget. The exact API of the helpers is decided when the package is written.
+
+## 10. Implementation order
+
+Steps 1, 2 and 4 work with today's language and compiler. Step 3 waits on callback contexts, which the desktop runner's loop needs (§6.1).
+
+1. `gui$Drawn`, the draw list, the CPU rasterizer and golden-image tests. No window is needed.
+2. Constraints, `gui$Px`, basic widgets with `size` and `draw` methods, tested headless.
+3. A desktop runner with pugl and the WebGPU renderer.
+4. Text: simple layout first, behind the shaping-ready API.
+5. The `layout` package's helpers.
+6. The embedded window (§6.2), and plugin hosting through host-format libraries such as `clap`, which wait on the compiler features below.
+
+The later steps rely on language features that the specification defines and the compiler does not yet implement:
+
+| Feature | Needed for | Spec home |
+| --- | --- | --- |
+| Lists of C-compatible structs crossing as `zane_span` | Passing draw lists to the renderer in one call; step 1 works without them by flattening | [`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4 |
+| A foreign method's subject as the context of its callbacks | The desktop runner's loop, which calls back during a window resize | [`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8 |
+| Veiled values | Runners generic over the app type | [`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.8 |
+| Plugin packages, exported lambdas and C-held objects | Every plugin host | [`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §8 |
+| Several calls on C-held objects at once | A host's main thread and audio thread calling one plugin instance | [`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.7 |
+| Parameterized packages | Host-format libraries written once for every app | [`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §2.6 |
+
+Two needs fall to the compiler's runtime rather than to the language: a monotonic clock for animation, and a runtime that starts once per loaded dynamic library and joins its threads before the host unloads the file.
