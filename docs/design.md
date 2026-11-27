@@ -303,7 +303,7 @@ Runners are generic over the app type: a method's subject may be a type paramete
 
 A desktop program's `main` obtains the window capability through a foreign variable ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1) and hands the app to the runner, as in `windows!gui$run(Synth(...), "Synth")`.
 
-The window library's loop calls back into Zane, and on Windows and macOS it calls back during a window resize, while the loop call has not returned. The runner passes the app as the subject of the foreign loop method, which C hands back to each callback as its context ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8). The loop method is `mut`, so a callback declares `this App mut` and calls `this!frame(...)`.
+The window library's loop calls back into Zane, and on Windows and macOS it calls back during a window resize, while the loop call has not returned. A context, the pointer C hands back to each callback, is always of a reference type ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8), and an app is a value type. The runner therefore holds the app in a reference type of its own, `type Running<App> = #struct { app App; ... }`, and passes that as the subject of the foreign loop method. The loop method is `mut`, so a callback declares `this Running<App> mut` and calls `this.app!frame(...)`. App authors never see the wrapper.
 
 ### 6.2 Plugin hosts
 
