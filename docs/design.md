@@ -19,12 +19,12 @@ Unicode text shaping is out of scope for the first version, but the text API is 
 | --- | --- |
 | A widget is a value `struct` holding its state and configuration, with a read-only `size` method and a `mut` `draw` method that returns a `gui$Drawn`; widgets do not mutate a shared `Ui` | A widget's state lives in its parent's field, which keeps its place across frames, so no IDs are needed. Parents call children concretely and compose them through typed fields, so no dynamic dispatch is needed. A shared `Ui` that lays out a recorded tree would need stored callbacks with typed data, which Zane cannot express (§3.6) |
 | A `gui$Drawn` holds a draw list, not a pixel buffer | Pixel buffers cost memory per widget per frame, need a texture upload each on the GPU, and blur when scaled (§3.5) |
-| Layout protocol: measure, then lay out, then draw | A widget knows its size while it draws, so it tests input against the current frame and draws at its true size in one call, and a parent may skip drawing a child (§4) |
-| Widgets use local coordinates: `draw` receives a size, and the parent places the child's drawing with `d!add(r, child)` and passes `input:within(r)` | Only the parent decides where a child sits, so a widget draws and behaves identically wherever it is placed (§4.1) |
+| Layout protocol: measure, then lay out, then draw | A widget's `draw` method receives the widget's size, so it tests input against the current frame and draws at its true size in one call, and a parent may skip drawing a child (§4) |
+| Widgets use local coordinates: `draw` receives a size, and the parent places the child's drawing with `d!add(r, child)` and passes `input:within(r)` | Only the parent's `draw` method places a child, so a widget draws and behaves identically wherever it is placed (§4.1) |
 | One `gui$Drawn` type takes commands and children | Panels and scroll views mix their own commands with children in one paint order; returning the builder is a move, so no conversion step is needed (§3.4) |
 | Coordinates and sizes are logical pixels of type `gui$Px`, a `struct` that wraps a `Float`, scaled by the OS UI scale and any plugin zoom | Widgets look the same size next to the OS's controls and the host's other plugins on every screen; a length cannot be mixed up with a plain number (§4.2) |
 | An unbounded axis has an IEEE infinite maximum, `gui$unbounded`; a `size` method never returns an infinite size, and `c:fill()` guarantees it | Scroll views and natural-size measurement need "as big as you like"; IEEE arithmetic keeps `fit` and `min` correct with no special case (§4.3) |
-| A widget handles raw events itself in `draw`, tested in its own coordinates; the core library interprets no events, and the runner keeps no widget state | Nothing global needs to know all widgets; each widget's behaviour is ordinary code that anyone can write differently (§5) |
+| A widget handles raw events itself in `draw`, tested in its own coordinates; the core library interprets no events, and the runner keeps no widget state | No global registry holds all widgets; each widget's behaviour is ordinary code that anyone can write differently (§5) |
 | The `gui` package ships no layout it relies on; layout helpers live in the optional `layout` package | Layouts written by users have the same power as the library's (§4.4, §9) |
 | Apps are passive: a type with methods that a runner calls | Plugin hosts own the event loop, so the app never may; the same app then runs on desktop too (§6) |
 | Runners are generic over the app type | A method's subject may be a type parameter, so runners need no dynamic dispatch (§6) |
@@ -36,7 +36,7 @@ Unicode text shaping is out of scope for the first version, but the text API is 
 
 ## 3. Widget model
 
-A widget is a value `struct` that holds the widget's own state and configuration, with two methods: `size` returns the size the widget wants within the given constraints, and `draw` draws the widget into a space of the size its parent chose, starting at (0, 0), and returns a `gui$Drawn` value. A widget without state, such as a label, may be a plain function instead.
+A widget is a value `struct` that holds the widget's own state and configuration, with two methods: `size` returns the widget's preferred size within the given constraints, and `draw` draws the widget into a space of the size its parent assigned, starting at (0, 0), and returns a `gui$Drawn` value. A widget without state, such as a label, may be a plain function instead.
 
 ```zane
 type Knob = struct {
@@ -60,7 +60,7 @@ The sketch leaves literals unwrapped and the event handling in comments. `size` 
 
 ### 3.1 State lives in the parent's field
 
-A widget's state lives in its parent's field, and that field keeps its place across frames. A drag continues after the pointer leaves the knob because the knob itself remembers `_dragging`, so widgets need no IDs.
+A widget's state lives in its parent's field, and that field keeps its place across frames. A drag continues after the pointer leaves the knob because the knob itself stores `_dragging`, so widgets need no IDs.
 
 ### 3.2 Composition
 
@@ -83,7 +83,7 @@ Widgets and app types are value `struct`s. The `gui` package does not forbid a `
 - **No `&` fields are needed.** A widget receives the data it shows as a parameter each frame. A track list's `draw` may take `tracks List<Track>` as an extra argument, because parents call their children's methods concretely.
 - **No moves are needed.** Widgets stay in their parent's fields and are never handed between owners.
 
-Value types bring three things in return:
+Value types bring three benefits in return:
 
 - **Lists of widgets work as written.** `List<T>` requires a value element type ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §8.3), so `List<ChannelStrip>` compiles. With `#struct` widgets the list would have to be a `ListRef<ChannelStrip>`, whose elements are roaming owners ([`memory.md`](https://github.com/zane-lang/spec/blob/main/spec/memory.md) §2.1).
 - **Siblings can draw in parallel.** Two value-typed children are two disjoint locations, so a parent may spawn `this.volume!draw(...)` and `this.cutoff!draw(...)` at once ([`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.2, §4.3).
@@ -103,13 +103,13 @@ A value is copied on assignment, so `k Knob = this.volume; k!drag(...)` changes 
 
 ### 3.4 `gui$Drawn`
 
-A `gui$Drawn` holds a draw list in the widget's own coordinates, which start at (0, 0). It holds no position or size, because the parent chose the child's rectangle and already knows it.
+A `gui$Drawn` holds a draw list in the widget's own coordinates, which start at (0, 0). It holds no position or size, because the parent assigned the child's rectangle and already holds it.
 
 A widget builds its `gui$Drawn` itself, with one type for commands and children alike:
 
 - `d gui$Drawn()` starts empty, and `d!circle(...)` and the other commands (§7) append to it.
 - `d!add(r, child)` moves a child's `gui$Drawn` in, shifted by the top-left corner of `r` and clipped to the size of `r`, so a child never draws outside its space.
-- Commands and children append in one order, and that order decides what paints on top: a panel paints its background, adds its children and draws a border over them with one builder.
+- Commands and children append in one order, and that order determines what paints on top: a panel paints its background, adds its children and draws a border over them with one builder.
 
 Returning `d` is its last use, so the compiler moves it instead of copying ([`memory.md`](https://github.com/zane-lang/spec/blob/main/spec/memory.md) §2.3); moving keeps composition cheap, and the renderer flattens the tree once per frame. A `gui$Drawn` may hold a list of `gui$Drawn`, since a recursive member is boxed ([`adt.md`](https://github.com/zane-lang/spec/blob/main/spec/adt.md) §4). Relative commands cost the same as window coordinates and stay valid when a parent moves the child.
 
@@ -130,15 +130,15 @@ The alternative design records widget calls into a `Ui` tree and lays the tree o
 
 Every widget follows one protocol: measure, then lay out, then draw.
 
-1. **Measure.** A parent asks each child how big the child wants to be, by calling the child's `size` method with **constraints**: the minimum and maximum size the child may take. Nothing is drawn yet.
-2. **Lay out.** The parent chooses each child's final rectangle from the measured sizes. The parent may also choose not to draw a child at all, such as one scrolled out of view, collapsed or clipped.
+1. **Measure.** A parent gets each child's preferred size by calling the child's `size` method with **constraints**: the minimum and maximum size the child may take. Nothing is drawn yet.
+2. **Lay out.** The parent computes each child's final rectangle from the measured sizes. The parent may also skip drawing a child, such as one scrolled out of view, collapsed or clipped.
 3. **Draw.** The parent calls the `draw` method of each child it keeps with that child's final size, and places the returned `gui$Drawn` at the child's rectangle.
 
 A layout is therefore any code that turns measured sizes into rectangles, and the `gui` package ships none it relies on. A container is itself a widget: its `size` method measures its children and computes its own size from theirs, so a row nests inside a column like any other child.
 
 ### 4.1 Local coordinates
 
-Every widget draws and handles input in its own coordinates. Its space runs from (0, 0) to the size its parent chose, and only the parent decides where the widget sits, so a widget never learns its position.
+Every widget draws and handles input in its own coordinates. Its space runs from (0, 0) to the size its parent assigned, and only the parent places the widget, so a widget never receives its position.
 
 - `draw` receives a `gui$Size`, not a rectangle.
 - The parent places the child's drawing with `d!add(r, child)`, which shifts the child's commands by the top-left corner of `r` and clips them to its size.
@@ -197,17 +197,17 @@ type Constraints = struct { min Size; max Size; }
 | `c:inset(by Px)` | Both bounds shrunk by padding on every side |
 | `c:boundedWidth()`, `c:boundedHeight()` | Whether that axis has a finite maximum |
 
-An **unbounded axis** has a maximum of infinity, the package constant `gui$unbounded`, which is `Px(Float(1) / Float(0))` under IEEE 754 ([`operators.md`](https://github.com/zane-lang/spec/blob/main/spec/operators.md) §2.6). An unbounded axis lets a parent tell a child that the child may be as big as it wants on that axis. A scroll view measures its content with an unbounded height to learn how far it can scroll, and a row measures a label with an unbounded width to learn the width of its text on one line. The child still answers with a finite size, its natural size: **a `size` method never returns an infinite size.**
+An **unbounded axis** has a maximum of infinity, the package constant `gui$unbounded`, which is `Px(Float(1) / Float(0))` under IEEE 754 ([`operators.md`](https://github.com/zane-lang/spec/blob/main/spec/operators.md) §2.6). An unbounded axis lets a child take any size on that axis. A scroll view measures its content with an unbounded height to learn how far it can scroll, and a row measures a label with an unbounded width to learn the width of its text on one line. The child still answers with a finite size, its natural size: **a `size` method never returns an infinite size.**
 
 - **Most widgets never look at the maximum.** A widget with a natural size returns `c:fit(natural)`, and clamping against infinity leaves the natural size unchanged.
-- **A widget that wants all the space returns `c:fill()`,** which falls back to the minimum on an unbounded axis, so a waveform inside a scroll view never reports an infinite height.
+- **A widget that fills all the space returns `c:fill()`,** which falls back to the minimum on an unbounded axis, so a waveform inside a scroll view never reports an infinite height.
 - **A container that does arithmetic with the maximum checks the axis first.** IEEE arithmetic keeps `∞ − 8` and `math$min(300, ∞)` correct, but `∞ − ∞` gives a NaN, and a flex row sharing infinite leftover space would give every growing child an infinite width. Such a container tests `c:boundedWidth()` and gives growing children their minimum when nothing is left to share.
 
 `d!add(r, child)` stops the program with a clear message when `r` is not finite, so a container that computes a bad rectangle fails at that container and not later in the renderer.
 
 ### 4.4 Layouts in practice
 
-A layout works on sizes, not on widgets, because Zane has no dynamic dispatch: the parent measures its children, hands the sizes to the layout, and draws each child at the rectangle it gets back, so one layout serves any mix of child types. A layout's measurement and its placement must agree, as every widget's `size` and `draw` must. A row with the `layout` package (§9), inside a `draw` method whose space has the size `size`:
+A layout works on sizes, not on widgets, because Zane has no dynamic dispatch: the parent measures its children, hands the sizes to the layout, and draws each child at the rectangle it gets back, so one layout serves any mix of child types. A layout's measurement must match its placement, as every widget's `size` must match its `draw`. A row with the `layout` package (§9), inside a `draw` method whose space has the size `size`:
 
 ```zane
 c gui$Constraints = gui$Constraints.loose(size);
@@ -255,15 +255,15 @@ State that spans frames lives in the widget structs:
 
 ### 5.1 The core library interprets no events
 
-The core of the `gui` package (`gui$Input`, `gui$Drawn` and the runners) interprets nothing. `gui$Input` carries the window's raw events exactly as they arrive: key presses, text input, mouse buttons, movement and wheel. Every widget sees the same events. Helpers such as `input:pressedIn(r)` are only queries over those events and remember nothing.
+The core of the `gui` package (`gui$Input`, `gui$Drawn` and the runners) interprets nothing. `gui$Input` carries the window's raw events exactly as they arrive: key presses, text input, mouse buttons, movement and wheel. Every widget sees the same events. Helpers such as `input:pressedIn(r)` are only queries over those events and store no state.
 
-Widgets interpret events, each by its own rules. A text field decides that it is focused when a click lands inside it, and that the following key presses are meant for it. A knob decides that a press starts a drag. Tab is an ordinary key: a text field may ignore it, and a form widget may use it to move between its fields. Focus stays consistent without global bookkeeping, because each text field drops its focus when a click lands outside it.
+Widgets interpret events, each by its own rules. A text field's `draw` method marks the field focused when a click lands inside it and then takes the following key presses. A knob's `draw` method starts a drag on a press. Tab is an ordinary key: a text field may ignore it, and a form widget may use it to move between its fields. Focus stays consistent without global bookkeeping, because each text field drops its focus when a click lands outside it.
 
 A widget is free to define whatever methods it needs beyond `size` and `draw`. A text field may offer `focus` and `blur`, a list may offer `scrollTo`, and a parent calls them like any other method. None of these are concepts of the `gui` package.
 
 ### 5.2 Overlapping widgets
 
-The parent that opens a popup knows the popup's rectangle before anything draws, because sizes come first. The parent passes the widgets beneath the popup a masked input, `input:outside(popupRect)`, so they never see clicks meant for the popup.
+The parent that opens a popup has the popup's rectangle before anything draws, because sizes come first. The parent passes the widgets beneath the popup a masked input, `input:outside(popupRect)`, so they never see clicks meant for the popup.
 
 ### 5.3 The runner keeps no widget state
 
