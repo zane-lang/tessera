@@ -314,7 +314,7 @@ synth/
     synth/           package synth: the app type, its frame verb, the DSP
   bin/
     synthapp/        package synthapp: main runs the app in a desktop window
-    synthclap/       package synthclap: export clap<synth$Synth, synth$Dsp, synth$SynthInfo>;
+    synthclap/       package synthclap: export clap<synth$Synth, synth$Dsp, synth$SynthInfo, synth$Params>;
   zane.coda
 ```
 
