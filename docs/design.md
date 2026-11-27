@@ -207,9 +207,10 @@ An **unbounded axis** has a maximum of infinity, the package constant `gui$unbou
 
 ### 4.4 Layouts in practice
 
-A layout works on sizes, not on widgets, because Zane has no dynamic dispatch: the parent measures its children, hands the sizes to the layout, and draws each child at the rectangle it gets back, so one layout serves any mix of child types. A layout's measurement and its placement must agree, as every widget's `size` and `draw` must. A row with the `layout` package (§9):
+A layout works on sizes, not on widgets, because Zane has no dynamic dispatch: the parent measures its children, hands the sizes to the layout, and draws each child at the rectangle it gets back, so one layout serves any mix of child types. A layout's measurement and its placement must agree, as every widget's `size` and `draw` must. A row with the `layout` package (§9), inside a `draw` method whose space has the size `size`:
 
 ```zane
+c gui$Constraints = gui$Constraints.loose(size);
 sizes List<gui$Size> = [this.volume:size(c), this.caption:size(c)];
 rects List<gui$Rect> = layout$Row(8):place(size, sizes);
 d gui$Drawn();
@@ -372,7 +373,7 @@ The `layout` package holds optional layout helpers such as `Row`, `Column`, `Sta
 
 ## 10. Implementation order
 
-Steps 1 to 4 work with today's language and compiler.
+Steps 1, 2 and 4 work with today's language and compiler. Step 3 waits on callback contexts, which the desktop runner's loop needs (§6.1).
 
 1. `gui$Drawn`, the draw list, the CPU rasterizer and golden-image tests. No window is needed.
 2. Constraints, `gui$Px`, basic widgets with `size` and `draw` methods, tested headless.

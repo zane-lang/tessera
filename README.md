@@ -11,7 +11,7 @@ The repository holds two library packages:
 
 tessera is in the design stage: the repository holds its design and no code yet. [`docs/design.md`](docs/design.md) records the design, the decisions behind it and the order of implementation.
 
-A widget is a value `struct` with a `size` method and a `draw` method:
+A widget with state is a value `struct` with a `size` method and a `draw` method, and a widget without state may be a plain function:
 
 ```zane
 type Knob = struct {
