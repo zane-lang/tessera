@@ -319,6 +319,8 @@ synth/
   zane.coda
 ```
 
+A host-format library draws the app in the host's window with an **embedded window** that `gui` provides: a handle that opens a child view inside a native parent window, collects the view's events since the last call into a `gui$Input`, and draws a `gui$Drawn` into the view. The host owns the event loop and calls the library on a timer, so the embedded window's C code queues pugl's events in C, and the library reads the queue. No C code calls back into Zane, so the embedded window needs no callback context. [clap's design](https://github.com/zane-lang/clap/blob/main/docs/design.md) §8 describes how `clap` uses it.
+
 Three facts of the plugin design shape the `gui` package:
 
 - **The widgets live in the app.** The app lives in the instance object that the host's main-thread calls write, not in the GUI view. A host may close and reopen a plugin's window while the instance lives on, and the widgets keep their state.
@@ -380,7 +382,7 @@ Steps 1, 2 and 4 work with today's language and compiler. Step 3 waits on callba
 3. A desktop runner with pugl and the WebGPU renderer.
 4. Text: simple layout first, behind the shaping-ready API.
 5. The `layout` package's helpers.
-6. Plugin hosting through host-format libraries such as `clap`, which wait on the compiler features below.
+6. The embedded window (§6.2), and plugin hosting through host-format libraries such as `clap`, which wait on the compiler features below.
 
 The later steps rely on language features that the specification defines and the compiler does not yet implement:
 
