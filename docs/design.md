@@ -28,7 +28,7 @@ Unicode text shaping is out of scope for the first version, but the text API is 
 | The `gui` package ships no layout it relies on; layout helpers live in the optional `layout` package | Layouts written by users have the same power as the library's (§4.4, §9) |
 | Apps are passive: a type with methods that a runner calls | Plugin hosts own the event loop, so the app never may; the same app then runs on desktop too (§6) |
 | Runners are generic over the app type | A method's subject may be a type parameter, so runners need no dynamic dispatch (§6) |
-| Widgets and app types are value `struct`s by default; the `gui` package does not forbid `#struct` widgets | Widgets need no identity, references or moves; `List<T>` needs a value element type, value siblings can draw in parallel, and snapshots are defined for values (§3.3) |
+| Widgets and app types are value `struct`s by default; the `gui` package does not forbid `#struct` widgets | Widgets need no identity, references or moves; `List[T]` needs a value element type, value siblings can draw in parallel, and snapshots are defined for values (§3.3) |
 | Images and fonts are value handles into the renderer's tables, loaded through the runner's capability | A value type cannot hold a `#handle`; a stale handle names no table entry and draws nothing, so it cannot corrupt memory (§3.3) |
 | First drawing primitives: UI shapes, arcs and polylines; filled Bézier paths later | These are the primitives most UI needs (§7) |
 | No Unicode shaping now, but a shaping-ready text API | Unicode can then be added without breaking widgets (§7.1) |
@@ -64,7 +64,7 @@ A widget's state lives in its parent's field, and that field keeps its place acr
 
 ### 3.2 Composition
 
-Widgets compose through fields. A composite widget holds its parts as typed fields, and a list of like widgets is a homogeneous list, such as `List<ChannelStrip>`:
+Widgets compose through fields. A composite widget holds its parts as typed fields, and a list of like widgets is a homogeneous list, such as `List[ChannelStrip]`:
 
 ```zane
 type ChannelStrip = struct {
@@ -80,12 +80,12 @@ No container holds children of different types in one list: a parent's own code 
 Widgets and app types are value `struct`s. The `gui` package does not forbid a `#struct` widget, but its own widgets and examples use `struct`, because the widget design uses nothing that only a reference type offers:
 
 - **No identity is needed.** Nothing points at a widget; its state lives in its parent's field, and a value is mutable in place through a `mut` subject ([`memory.md`](https://github.com/zane-lang/spec/blob/main/spec/memory.md) §2.3), exactly as a `#struct` is.
-- **No `&` fields are needed.** A widget receives the data it shows as a parameter each frame. A track list's `draw` may take `tracks List<Track>` as an extra argument, because parents call their children's methods concretely.
+- **No `&` fields are needed.** A widget receives the data it shows as a parameter each frame. A track list's `draw` may take `tracks List[Track]` as an extra argument, because parents call their children's methods concretely.
 - **No moves are needed.** Widgets stay in their parent's fields and are never handed between owners.
 
 Value types bring three benefits in return:
 
-- **Lists of widgets work as written.** `List<T>` requires a value element type ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §8.3), so `List<ChannelStrip>` compiles. With `#struct` widgets the list would have to be a `ListRef<ChannelStrip>`, whose elements are roaming owners ([`memory.md`](https://github.com/zane-lang/spec/blob/main/spec/memory.md) §2.1).
+- **Lists of widgets work as written.** `List[T]` requires a value element type ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §8.3), so `List[ChannelStrip]` compiles. With `#struct` widgets the list would have to be a `ListRef[ChannelStrip]`, whose elements are roaming owners ([`memory.md`](https://github.com/zane-lang/spec/blob/main/spec/memory.md) §2.1).
 - **Siblings can draw in parallel.** Two value-typed children are two disjoint locations, so a parent may spawn `this.volume!draw(...)` and `this.cutoff!draw(...)` at once ([`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.2, §4.3).
 - **Any part of a widget tree can be read as a snapshot** across threads ([`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.4), since snapshots are defined for values.
 
@@ -211,21 +211,21 @@ A layout works on sizes, not on widgets, because Zane has no dynamic dispatch: t
 
 ```zane
 c gui$Constraints = gui$Constraints.loose(size);
-sizes List<gui$Size> = [this.volume:size(c), this.caption:size(c)];
-rects List<gui$Rect> = layout$Row(8):place(size, sizes);
+sizes List[gui$Size] = [this.volume:size(c), this.caption:size(c)];
+rects List[gui$Rect] = layout$Row(8):place(size, sizes);
 d gui$Drawn();
 d!add(rects[1], this.volume!draw(rects[1]:size(), input:within(rects[1])));
 d!add(rects[2], this.caption!draw(rects[2]:size(), input:within(rects[2])));
 ```
 
-**A layout that ignores content.** A hexagonal palette computes its cells by pure math, and its size function computes its size from the number of colours the same way; its swatches are stateless, so they are plain functions. The block argument of `i!to` writes `d`, a binding of the enclosing scope, which [`control-flow.md`](https://github.com/zane-lang/spec/blob/main/spec/control-flow.md) §2.2 allows.
+**A layout that ignores content.** A hexagonal palette computes its cells by pure math, and its size function computes its size from the number of colours the same way; its swatches are stateless, so they are plain functions. The block passed to `loop` writes `d`, a binding of the enclosing scope, which [`control-flow.md`](https://github.com/zane-lang/spec/blob/main/spec/control-flow.md) §2.2 allows.
 
 ```zane
-gui$Drawn palette(size gui$Size, input gui$Input, colors List<Color>) {
-    cells List<gui$Rect> = hexCells(size, colors:size(), 40);
+gui$Drawn palette(size gui$Size, input gui$Input, colors List[Color]) {
+    cells List[gui$Rect] = hexCells(size, colors:size(), 40);
     d gui$Drawn();
-    i Int = Int(1);
-    i!to(colors:size()) {
+    loop(colors:size()) {
+        (i);
         d!add(cells[i], swatch(cells[i]:size(), input:within(cells[i]), colors[i]));
     }
     return d;
@@ -289,7 +289,7 @@ type Synth = struct {
 
 gui$Drawn frame(this Synth, input gui$Input, size gui$Size) mut {
     c gui$Constraints = gui$Constraints.loose(size);
-    rects List<gui$Rect> = layout$Row(8):place(size, [this.volume:size(c), this.cutoff:size(c)]);
+    rects List[gui$Rect] = layout$Row(8):place(size, [this.volume:size(c), this.cutoff:size(c)]);
     d gui$Drawn();
     d!add(rects[1], this.volume!draw(rects[1]:size(), input:within(rects[1])));
     d!add(rects[2], this.cutoff!draw(rects[2]:size(), input:within(rects[2])));
@@ -303,7 +303,7 @@ Runners are generic over the app type: a method's subject may be a type paramete
 
 A desktop program's `main` obtains the window capability through a foreign variable ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1) and hands the app to the runner, as in `windows!gui$run(Synth(...), "Synth")`.
 
-The window library's loop calls back into Zane, and on Windows and macOS it calls back during a window resize, while the loop call has not returned. A context, the pointer C hands back to each callback, is always of a reference type ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8), and an app is a value type. The runner therefore holds the app in a reference type of its own, `type Running<App> = #struct { app App; ... }`, and passes that as the subject of the foreign loop method. The loop method is `mut`, so a callback declares `this Running<App> mut` and calls `this.app!frame(...)`. App authors never see the wrapper.
+The window library's loop calls back into Zane, and on Windows and macOS it calls back during a window resize, while the loop call has not returned. A context, the pointer C hands back to each callback, is always of a reference type ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8), and an app is a value type. The runner therefore holds the app in a reference type of its own, `type Running[App Type] = #struct { app App; ... }`, and passes that as the subject of the foreign loop method. The loop method is `mut`, so a callback declares `this Running[App] mut` and calls `this.app!frame(...)`. App authors never see the wrapper.
 
 ### 6.2 Plugin hosts
 
@@ -315,7 +315,7 @@ synth/
     synth/           package synth: the app type, its frame verb, the DSP
   bin/
     synthapp/        package synthapp: main runs the app in a desktop window
-    synthclap/       package synthclap: export clap<synth$Synth, synth$Dsp, synth$SynthInfo, synth$Params>;
+    synthclap/       package synthclap: export clap[synth$Synth, synth$Dsp, synth$SynthInfo, synth$Params];
   zane.coda
 ```
 
@@ -341,7 +341,7 @@ The first version draws the primitives most UI needs:
 
 Filled Bézier paths, such as an envelope curve with its area filled, come later.
 
-The GUI needs no graphics intrinsics: drawing is library code over the FFI, and intrinsics stay reserved for what the compiler must understand. The renderers pass draw lists to C as lists of C-compatible structs, which cross as `zane_span` views ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4), so vertex and command data need neither flattening into `List<F32>` nor one foreign call per command.
+The GUI needs no graphics intrinsics: drawing is library code over the FFI, and intrinsics stay reserved for what the compiler must understand. The renderers pass draw lists to C as lists of C-compatible structs, which cross as `zane_span` views ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4), so vertex and command data need neither flattening into `List[F32]` nor one foreign call per command.
 
 ### 7.1 Text that is ready for Unicode
 
