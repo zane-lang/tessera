@@ -218,7 +218,7 @@ d!add(rects[1], this.volume!draw(rects[1]:size(), input:within(rects[1])));
 d!add(rects[2], this.caption!draw(rects[2]:size(), input:within(rects[2])));
 ```
 
-**A layout that ignores content.** A hexagonal palette computes its cells by pure math, and its size function computes its size from the number of colours the same way; its swatches are stateless, so they are plain functions. The block argument of `i!to` writes `d`, a binding of the enclosing scope, which [`control-flow.md`](https://github.com/zane-lang/spec/blob/main/spec/control-flow.md) §2.2 allows.
+**A layout that ignores content.** A hexagonal palette computes its cells by pure math, and its size function computes its size from the number of colours the same way; its swatches are stateless, so they are plain functions. The block passed to `loop` writes `d`, a binding of the enclosing scope, which [`control-flow.md`](https://github.com/zane-lang/spec/blob/main/spec/control-flow.md) §2.2 allows.
 
 ```zane
 gui$Drawn palette(size gui$Size, input gui$Input, colors List[Color]) {
