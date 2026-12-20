@@ -28,7 +28,7 @@ Unicode text shaping is out of scope for the first version, but the text API is 
 | The `gui` package ships no layout it relies on; layout helpers live in the optional `layout` package | Layouts written by users have the same power as the library's (§4.4, §9) |
 | Apps are passive: a type with methods that a runner calls | Plugin hosts own the event loop, so the app never may; the same app then runs on desktop too (§6) |
 | Runners are generic over the app type | A method's subject may be a type parameter, so runners need no dynamic dispatch (§6) |
-| Widgets and app types are value `struct`s by default; the `gui` package does not forbid `#struct` widgets | Widgets need no identity, references or moves; `List[T]` needs a value element type, value siblings can draw in parallel, and snapshots are defined for values (§3.3) |
+| App types are value types, which `gui$App` requires; widgets are value `struct`s by default, and the `gui` package does not forbid `#struct` widgets | Widgets need no identity, references or moves; `List[T]` needs a value element type, value siblings can draw in parallel, and snapshots are defined for values (§3.3) |
 | Images and fonts are value handles into the renderer's tables, loaded through the runner's capability | A value type cannot hold a `#handle`; a stale handle names no table entry and draws nothing, so it cannot corrupt memory (§3.3) |
 | First drawing primitives: UI shapes, arcs and polylines; filled Bézier paths later | These are the primitives most UI needs (§7) |
 | No Unicode shaping now, but a shaping-ready text API | Unicode can then be added without breaking widgets (§7.1) |
@@ -77,7 +77,7 @@ No container holds children of different types in one list: a parent's own code 
 
 ### 3.3 Widgets are value types
 
-Widgets and app types are value `struct`s. The `gui` package does not forbid a `#struct` widget, but its own widgets and examples use `struct`, because the widget design uses nothing that only a reference type offers:
+Widgets and app types are value `struct`s. An app type must be a value type, because the runners take it through `gui$App`, which is within `Type` (§6). The `gui` package does not forbid a `#struct` widget, but its own widgets and examples use `struct`, because the widget design uses nothing that only a reference type offers:
 
 - **No identity is needed.** Nothing points at a widget; its state lives in its parent's field, and a value is mutable in place through a `mut` subject ([`memory.md`](https://github.com/zane-lang/spec/blob/main/spec/memory.md) §2.3), exactly as a `#struct` is.
 - **No `&` fields are needed.** A widget receives the data it shows as a parameter each frame. A track list's `draw` may take `tracks List[Track]` as an extra argument, because parents call their children's methods concretely.
@@ -245,7 +245,7 @@ gui$Drawn palette(size gui$Size, input gui$Input, colors List[Color]) {
 
 ## 5. Input and widget state
 
-A widget handles the frame's raw events itself. `gui$Input` holds the frame's events and the pointer's position, and a widget's `draw` method tests them in its own coordinates and updates the widget's state, with calls such as `input:pressedIn(r)`, `input:released()` and `input:mouseDelta()`. A parent passes each child `input:within(r)`, so the pointer's position arrives in the child's coordinates.
+A widget handles the frame's raw events itself. `gui$Input` holds the frame's events, the pointer's position and the frame's time (§5.4), and a widget's `draw` method tests them in its own coordinates and updates the widget's state, with calls such as `input:pressedIn(r)`, `input:released()` and `input:mouseDelta()`. A parent passes each child `input:within(r)`, so the pointer's position arrives in the child's coordinates.
 
 State that spans frames lives in the widget structs:
 
@@ -267,7 +267,17 @@ The parent that opens a popup has the popup's rectangle before anything draws, b
 
 ### 5.3 The runner keeps no widget state
 
-Each frame, the runner collects the window's events into a `gui$Input`, calls `app!frame(input, size)` with the window's size, and renders the returned `gui$Drawn`.
+Each frame, the runner reads the clock, collects the window's events into a `gui$Input`, calls `app!frame(input, size)` with the window's size, and renders the returned `gui$Drawn`.
+
+### 5.4 The frame's time arrives in the input
+
+The runner reads a monotonic clock once per frame and stores the reading in the frame's `gui$Input`. A widget reads it with `input:time()`, the frame's timestamp, and `input:delta()`, the time since the previous frame. Both are queries over the input, like `input:pressedIn(r)`, so `input:within(r)` passes them to a child unchanged. An animated knob advances by `input:delta()`, and a widget measures a hold or a double-click window by storing `input:time()` at the press and comparing a later frame's `input:time()` with it. A timestamp serves those cross-frame measurements without drift: a widget that summed deltas instead would accumulate their rounding.
+
+The runner reads the clock where it already runs C. The desktop runner reads pugl's clock (`puglGetTime`) and a host-format library reads the platform's clock in its C glue, so a frame calls no clock of its own. Time therefore reaches widgets the way events and the window's size do:
+
+- **One time per frame.** Every widget in a frame sees the same time, so two animations that start together stay in step.
+- **No capability to pass down.** Zane code reads the clock through `@capabilities$Clock` ([`effects.md`](https://github.com/zane-lang/spec/blob/main/spec/effects.md) §6.6), so a widget that read the clock itself would need that capability passed through every parent. The input already reaches every widget.
+- **Deterministic tests.** A test builds a `gui$Input` with chosen times and draws a widget across frames, so an animation's frames are golden outputs like any other drawing.
 
 ## 6. Apps and runners
 
@@ -297,17 +307,24 @@ gui$Drawn frame(this Synth, input gui$Input, size gui$Size) mut {
 }
 ```
 
-Runners are generic over the app type: a method's subject may be a type parameter ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.7), and the runner reaches the app, a veiled value, through its verbs alone ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.8). A runner therefore calls `app!frame(input, size)` with no dynamic dispatch. The compiler reports an app type that lacks a verb the runner calls where that type enters the runner, such as the `gui$run` call.
+Runners are generic over the app type. The `gui` package declares the kind of app types, with the one requirement a runner calls ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.11):
+
+```zane
+kind App = Type;
+Drawn frame(this App, input Input, size Size) mut;
+```
+
+A runner takes the app as a parameter of kind `gui$App`, such as the parameter `app A App` of `gui$run`, and reaches the app, a veiled value, only through the requirement ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.8). It therefore calls `app!frame(input, size)` with no dynamic dispatch. A type satisfies `gui$App` when its home package declares a matching `frame` ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.12), and the compiler reports a type that does not where the type enters the runner, such as the `gui$run` call, naming the missing `frame` ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.6). `gui$App` is within `Type`, so an app type is a value type (§3.3). A host-format library declares a kind of its own that requires the same `frame`, so one app type satisfies both.
 
 ### 6.1 The desktop runner
 
 A desktop program's `main` obtains the window capability through a foreign variable ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1) and hands the app to the runner, as in `windows!gui$run(Synth(...), "Synth")`.
 
-The window library's loop calls back into Zane, and on Windows and macOS it calls back during a window resize, while the loop call has not returned. A context, the pointer C hands back to each callback, is always of a reference type ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8), and an app is a value type. The runner therefore holds the app in a reference type of its own, `type Running[App Type] = #struct { app App; ... }`, and passes that as the subject of the foreign loop method. The loop method is `mut`, so a callback declares `this Running[App] mut` and calls `this.app!frame(...)`. App authors never see the wrapper.
+The window library's loop calls back into Zane, and on Windows and macOS it calls back during a window resize, while the loop call has not returned. A context, the pointer C hands back to each callback, is always of a reference type ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8), and an app is a value type. The runner therefore holds the app in a reference type of its own, `type Running[A App] = #struct { app A; ... }`, and passes that as the subject of the foreign loop method. The loop method is `mut`, so a callback declares `this Running[A] mut` and calls `this.app!frame(...)`. App authors never see the wrapper.
 
 ### 6.2 Plugin hosts
 
-A plugin is a dynamic library: a project's plugin package in `bin/` names, in an `export` line, the host-format library whose exported lambdas go into the file ([`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §8). A host-format library such as [`clap`](https://github.com/zane-lang/clap) is a parameterized package that takes the app type as an argument ([`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §2.6) and runs the app through the same `frame` method the desktop runner calls. The project layout keeps the app in `lib/` once and adds one root per host:
+A plugin is a dynamic library: a project's plugin package in `bin/` names, in an `export` line, the host-format library whose exported lambdas go into the file ([`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §8). A host-format library such as [`clap`](https://github.com/zane-lang/clap) is a parameterized package that takes the app type as its argument, and reads the plugin's other types and facts through the app type's associated members ([`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §2.6) and runs the app through the same `frame` method the desktop runner calls. The project layout keeps the app in `lib/` once and adds one root per host:
 
 ```text
 synth/
@@ -315,7 +332,7 @@ synth/
     synth/           package synth: the app type, its frame verb, the DSP
   bin/
     synthapp/        package synthapp: main runs the app in a desktop window
-    synthclap/       package synthclap: export clap[synth$Synth, synth$Dsp, synth$SynthInfo, synth$Params];
+    synthclap/       package synthclap: export clap[synth$Synth];
   zane.coda
 ```
 
@@ -395,4 +412,4 @@ The later steps rely on language features that the specification defines and the
 | Several calls on C-held objects at once | A host's main thread and audio thread calling one plugin instance | [`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.7 |
 | Parameterized packages | Host-format libraries written once for every app | [`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §2.6 |
 
-Two needs fall to the compiler's runtime rather than to the language: a monotonic clock for animation, and a runtime that starts once per loaded dynamic library and joins its threads before the host unloads the file.
+One need falls to the compiler's runtime rather than to the language: a runtime that starts once per loaded dynamic library and joins its threads before the host unloads the file. Animation needs no clock from the runtime, because the runner puts the frame's time into the input (§5.4).
