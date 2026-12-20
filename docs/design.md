@@ -28,7 +28,7 @@ Unicode text shaping is out of scope for the first version, but the text API is 
 | The `gui` package ships no layout it relies on; layout helpers live in the optional `layout` package | Layouts written by users have the same power as the library's (§4.4, §9) |
 | Apps are passive: a type with methods that a runner calls | Plugin hosts own the event loop, so the app never may; the same app then runs on desktop too (§6) |
 | Runners are generic over the app type | A method's subject may be a type parameter, so runners need no dynamic dispatch (§6) |
-| App types are value types, which the `gui$App` kind requires; widgets are value `struct`s by default, and the `gui` package does not forbid `#struct` widgets | Widgets need no identity, references or moves; `List[T]` needs a value element type, value siblings can draw in parallel, and snapshots are defined for values (§3.3) |
+| App types are value types, which `gui$App` requires; widgets are value `struct`s by default, and the `gui` package does not forbid `#struct` widgets | Widgets need no identity, references or moves; `List[T]` needs a value element type, value siblings can draw in parallel, and snapshots are defined for values (§3.3) |
 | Images and fonts are value handles into the renderer's tables, loaded through the runner's capability | A value type cannot hold a `#handle`; a stale handle names no table entry and draws nothing, so it cannot corrupt memory (§3.3) |
 | First drawing primitives: UI shapes, arcs and polylines; filled Bézier paths later | These are the primitives most UI needs (§7) |
 | No Unicode shaping now, but a shaping-ready text API | Unicode can then be added without breaking widgets (§7.1) |
@@ -77,7 +77,7 @@ No container holds children of different types in one list: a parent's own code 
 
 ### 3.3 Widgets are value types
 
-Widgets and app types are value `struct`s. An app type must be a value type, because the runners take it through the `gui$App` kind, which is within `Type` (§6). The `gui` package does not forbid a `#struct` widget, but its own widgets and examples use `struct`, because the widget design uses nothing that only a reference type offers:
+Widgets and app types are value `struct`s. An app type must be a value type, because the runners take it through `gui$App`, which is within `Type` (§6). The `gui` package does not forbid a `#struct` widget, but its own widgets and examples use `struct`, because the widget design uses nothing that only a reference type offers:
 
 - **No identity is needed.** Nothing points at a widget; its state lives in its parent's field, and a value is mutable in place through a `mut` subject ([`memory.md`](https://github.com/zane-lang/spec/blob/main/spec/memory.md) §2.3), exactly as a `#struct` is.
 - **No `&` fields are needed.** A widget receives the data it shows as a parameter each frame. A track list's `draw` may take `tracks List[Track]` as an extra argument, because parents call their children's methods concretely.
@@ -314,7 +314,7 @@ kind App = Type;
 Drawn frame(this App, input Input, size Size) mut;
 ```
 
-A runner takes the app as a parameter of this kind, such as the parameter `app A App` of `gui$run`, and reaches the app, a veiled value, only through the requirement ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.8). It therefore calls `app!frame(input, size)` with no dynamic dispatch. A type satisfies `gui$App` when its home package declares a matching `frame` ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.12), and the compiler reports a type that does not where the type enters the runner, such as the `gui$run` call, naming the missing `frame` ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.6). `gui$App` is within `Type`, so an app type is a value type (§3.3). A host-format library declares a kind of its own that requires the same `frame`, so one app type satisfies both.
+A runner takes the app as a parameter of kind `gui$App`, such as the parameter `app A App` of `gui$run`, and reaches the app, a veiled value, only through the requirement ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.8). It therefore calls `app!frame(input, size)` with no dynamic dispatch. A type satisfies `gui$App` when its home package declares a matching `frame` ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.12), and the compiler reports a type that does not where the type enters the runner, such as the `gui$run` call, naming the missing `frame` ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.6). `gui$App` is within `Type`, so an app type is a value type (§3.3). A host-format library declares a kind of its own that requires the same `frame`, so one app type satisfies both.
 
 ### 6.1 The desktop runner
 
