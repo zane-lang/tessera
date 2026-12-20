@@ -245,7 +245,7 @@ gui$Drawn palette(size gui$Size, input gui$Input, colors List[Color]) {
 
 ## 5. Input and widget state
 
-A widget handles the frame's raw events itself. `gui$Input` holds the frame's events and the pointer's position, and a widget's `draw` method tests them in its own coordinates and updates the widget's state, with calls such as `input:pressedIn(r)`, `input:released()` and `input:mouseDelta()`. A parent passes each child `input:within(r)`, so the pointer's position arrives in the child's coordinates.
+A widget handles the frame's raw events itself. `gui$Input` holds the frame's events, the pointer's position and the frame's time (§5.4), and a widget's `draw` method tests them in its own coordinates and updates the widget's state, with calls such as `input:pressedIn(r)`, `input:released()` and `input:mouseDelta()`. A parent passes each child `input:within(r)`, so the pointer's position arrives in the child's coordinates.
 
 State that spans frames lives in the widget structs:
 
@@ -267,7 +267,17 @@ The parent that opens a popup has the popup's rectangle before anything draws, b
 
 ### 5.3 The runner keeps no widget state
 
-Each frame, the runner collects the window's events into a `gui$Input`, calls `app!frame(input, size)` with the window's size, and renders the returned `gui$Drawn`.
+Each frame, the runner reads the clock, collects the window's events into a `gui$Input`, calls `app!frame(input, size)` with the window's size, and renders the returned `gui$Drawn`.
+
+### 5.4 The frame's time arrives in the input
+
+The runner reads a monotonic clock once per frame and stores the reading in the frame's `gui$Input`. A widget reads it with `input:time()`, the frame's timestamp, and `input:delta()`, the time since the previous frame. Both are queries over the input, like `input:pressedIn(r)`, so `input:within(r)` passes them to a child unchanged. An animated knob advances by `input:delta()`, and a widget measures a hold or a double-click window by storing `input:time()` at the press and comparing a later frame's `input:time()` with it. A timestamp serves those cross-frame measurements without drift: a widget that summed deltas instead would accumulate their rounding.
+
+The runner reads the clock where it already runs C. The desktop runner reads pugl's clock (`puglGetTime`) and a host-format library reads the platform's clock in its C glue, so a frame calls no clock of its own. Time therefore reaches widgets the way events and the window's size do:
+
+- **One time per frame.** Every widget in a frame sees the same time, so two animations that start together stay in step.
+- **No capability to pass down.** Zane code reads the clock through `@capabilities$Clock` ([`effects.md`](https://github.com/zane-lang/spec/blob/main/spec/effects.md) §6.6), so a widget that read the clock itself would need that capability passed through every parent. The input already reaches every widget.
+- **Deterministic tests.** A test builds a `gui$Input` with chosen times and draws a widget across frames, so an animation's frames are golden outputs like any other drawing.
 
 ## 6. Apps and runners
 
@@ -395,4 +405,4 @@ The later steps rely on language features that the specification defines and the
 | Several calls on C-held objects at once | A host's main thread and audio thread calling one plugin instance | [`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.7 |
 | Parameterized packages | Host-format libraries written once for every app | [`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §2.6 |
 
-Two needs fall to the compiler's runtime rather than to the language: a monotonic clock for animation, and a runtime that starts once per loaded dynamic library and joins its threads before the host unloads the file.
+One need falls to the compiler's runtime rather than to the language: a runtime that starts once per loaded dynamic library and joins its threads before the host unloads the file. Animation needs no clock from the runtime, because the runner puts the frame's time into the input (§5.4).
