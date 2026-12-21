@@ -63,12 +63,16 @@ Float _distance(this _Shape, x Float, y Float) {
 }
 
 // The distance to a rectangle whose corners round by the radius of the
-// quadrant the point lies in, each radius at most half the shorter side.
+// quadrant the point lies in, each radius at most half the shorter side. An
+// empty rectangle covers nothing.
 Float _roundBox(p _Prim, x Float, y Float) {
 	cx Float = (p.x0 + p.x1) / 2.0;
 	cy Float = (p.y0 + p.y1) / 2.0;
 	hx Float = math$abs(p.x1 - p.x0) / 2.0;
 	hy Float = math$abs(p.y1 - p.y0) / 2.0;
+	if(~(Float(0) < hx) or ~(Float(0) < hy)) {
+		return _infinity();
+	}
 	px Float = x - cx;
 	py Float = y - cy;
 	r Float = p.r0;
@@ -134,6 +138,10 @@ Float _arc(this _Shape, x Float, y Float) {
 // Whether the direction `(px, py)` lies between the arc's start and end,
 // going the way the sweep runs.
 Bool _inSector(this _Shape, px Float, py Float) {
+	// A sweep of zero has no sector, only its round ends.
+	if(~(Float(0) < this.sweep)) {
+		return Bool(false);
+	}
 	afterStart Float = this.startX * py - this.startY * px;
 	beforeEnd Float = px * this.endY - py * this.endX;
 	if(~(_pi() < this.sweep)) {
