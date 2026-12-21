@@ -1,0 +1,123 @@
+package gui;
+
+import std.core$;
+import std.math;
+
+// The widgets the package ships. Each is ordinary code over `Drawn`, `Input`
+// and `Constraints`, so a program can write its own with the same power
+// (design §3).
+
+Color _track() => Color.rgb(58, 64, 77);
+Color _face() => Color.rgb(38, 42, 52);
+Color _lit() => Color.rgb(86, 156, 255);
+Color _mark() => Color.rgb(236, 239, 244);
+
+/// A rotary knob for a value from 0 to 1. Dragging up raises the value, and
+/// a drag of 200 logical pixels covers the whole range.
+type Knob = struct {
+	value Float;
+	_dragging Bool;
+}
+
+Knob(value Float) => init{ value = _clamp(value); _dragging = Bool(false); }
+
+/// 48 by 48 logical pixels, where the constraints allow it.
+Size size(this Knob, c Constraints) => c:fit(Size(48, 48));
+
+/// True while the user drags the knob.
+Bool dragging(this Knob) => this._dragging;
+
+Drawn draw(this Knob, size Size, input Input) mut {
+	// The frame of the press moves nothing: its motion may precede the press.
+	if(this._dragging) {
+		this.value = _clamp(this.value - input:mouseDelta().y.value / 200.0);
+	}
+	if(input:pressedIn(Rect(0, 0, size))) {
+		this._dragging = Bool(true);
+	}
+	if(input:released()) {
+		this._dragging = Bool(false);
+	}
+	// The scale runs clockwise over three quarters of a turn, from the lower
+	// left to the lower right.
+	start Float = _pi() * 0.75;
+	sweep Float = _pi() * 1.5;
+	center Point = Point(size.width / Float(2), size.height / Float(2));
+	radius Px = _smaller(size.width, size.height) / Float(2) - Px(Float(3));
+	d Drawn();
+	d!circle(center, radius * Float(0.72), _face());
+	d!arc(center, radius, start, sweep, 4, _track());
+	d!arc(center, radius, start, sweep * this.value, 4, _lit());
+	angle Float = start + sweep * this.value;
+	tip Point = Point(math$cos(angle) * radius, math$sin(angle) * radius);
+	d!line(center + _scaledPoint(tip, Float(0.3)), center + _scaledPoint(tip, Float(0.6)), 3, _mark());
+	return d;
+}
+
+/// A push button. `clicked` is true for the one frame in which the user
+/// releases the left button over it, after a press over it.
+type Button = struct {
+	clicked Bool;
+	_held Bool;
+}
+
+Button() => init{ clicked = Bool(false); _held = Bool(false); }
+
+/// 72 by 28 logical pixels, where the constraints allow it.
+Size size(this Button, c Constraints) => c:fit(Size(72, 28));
+
+Drawn draw(this Button, size Size, input Input) mut {
+	r Rect = Rect(0, 0, size);
+	over Bool = input:over(r);
+	if(input:pressedIn(r)) {
+		this._held = Bool(true);
+	}
+	this.clicked = this._held and over and input:released();
+	if(input:released()) {
+		this._held = Bool(false);
+	}
+	d Drawn();
+	d!rect(r, Radii(6), _buttonFill(this._held and over, over));
+	d!border(r, Radii(6), 1, _track());
+	return d;
+}
+
+Color _buttonFill(down Bool, over Bool) {
+	if(down) {
+		return _lit();
+	}
+	if(over) {
+		return _track();
+	}
+	return _face();
+}
+
+/// An on-off switch, which a press flips.
+type Toggle = struct {
+	on Bool;
+}
+
+Toggle(on Bool) => init{ on; }
+
+/// 40 by 22 logical pixels, where the constraints allow it.
+Size size(this Toggle, c Constraints) => c:fit(Size(40, 22));
+
+Drawn draw(this Toggle, size Size, input Input) mut {
+	r Rect = Rect(0, 0, size);
+	if(input:pressedIn(r)) {
+		this.on = ~this.on;
+	}
+	radius Px = _smaller(size.width, size.height) / Float(2);
+	fill Color = _track();
+	x Px = radius;
+	if(this.on) {
+		fill = _lit();
+		x = size.width - radius;
+	}
+	d Drawn();
+	d!rect(r, Radii(radius), fill);
+	d!circle(Point(x, size.height / Float(2)), radius - Px(Float(3)), _mark());
+	return d;
+}
+
+Point _scaledPoint(p Point, by Float) => Point(p.x * by, p.y * by);

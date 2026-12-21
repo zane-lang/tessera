@@ -265,7 +265,7 @@ A widget is free to define whatever methods it needs beyond `size` and `draw`. A
 
 ### 5.2 Overlapping widgets
 
-The parent that opens a popup has the popup's rectangle before anything draws, because sizes come first. The parent passes the widgets beneath the popup a masked input, `input:outside(popupRect)`, so they never see clicks meant for the popup.
+The parent that opens a popup has the popup's rectangle before anything draws, because sizes come first. The parent passes the widgets beneath the popup a masked input, `input:outside(popupRect)`, so they never see clicks meant for the popup. `outside` leaves out the presses and the scrolling inside the rectangle, and `over` answers false while the pointer is inside it. Releases and motions stay, so a drag that began beneath the popup still ends when the user releases the button over it.
 
 ### 5.3 The runner keeps no widget state
 
@@ -280,6 +280,26 @@ The runner reads the clock where it already runs C. The desktop runner reads pug
 - **One time per frame.** Every widget in a frame sees the same time, so two animations that start together stay in step.
 - **No capability to pass down.** Zane code reads the clock through `@capabilities$Clock` ([`effects.md`](https://github.com/zane-lang/spec/blob/main/spec/effects.md) §6.6), so a widget that read the clock itself would need that capability passed through every parent. The input already reaches every widget.
 - **Deterministic tests.** A test builds a `gui$Input` with chosen times and draws a widget across frames, so an animation's frames are golden outputs like any other drawing.
+
+### 5.5 The queries of `gui$Input`
+
+A runner or a test builds the input with `gui$Input(pointer, events, time, delta)`: the pointer's position when the frame began, the frame's `gui$Event` values in order, and the frame's time in seconds. Widgets read it with these queries:
+
+| Query | Result |
+| --- | --- |
+| `events` | the raw events: `motion`, `press`, `release`, `wheel`, `key` and `text` |
+| `within(r)` | the input for a child at `r` (§4.1) |
+| `outside(r)` | the input for the widgets beneath a popup at `r` (§5.2) |
+| `pointer()`, `over(r)` | the pointer's position when the frame ended, and whether it is inside `r` with no popup above it |
+| `pressedIn(r)`, `pressedIn(r, button)` | whether the left button, or `button`, went down inside `r` |
+| `released()`, `released(button)` | whether the left button, or `button`, went up anywhere |
+| `mouseDelta()`, `scrolled()` | the distance the pointer moved and the wheel scrolled during the frame |
+| `typed()` | the text the user typed during the frame |
+| `time()`, `delta()` | the frame's timestamp and the time since the previous frame, in seconds |
+
+### 5.6 The widgets `gui` ships
+
+`gui$Knob`, `gui$Button` and `gui$Toggle` are ordinary code over the public API, so a program can write its own with the same power. A widget reports its value and its clicks through its fields: a parent reads `this.gain.value` after drawing the knob, and `this.ok.clicked` is true for the one frame in which the user releases the button over it. The button has no caption until text arrives in step 4.
 
 ## 6. Apps and runners
 

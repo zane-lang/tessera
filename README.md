@@ -9,7 +9,7 @@ The design has two library packages:
 | `gui` | The widget protocol: `gui$Drawn`, `gui$Input`, `gui$Constraints`, the length type `gui$Px`, the drawing primitives, the text API, the renderers and the desktop runner |
 | `layout` | Optional layout helpers, such as `layout$Row`, that turn measured sizes into rectangles; `gui` never depends on them |
 
-[`docs/design.md`](docs/design.md) records the design, the decisions behind it and the order of implementation. The repository builds step 1 of the design's §10: the `gui` package holds the geometry types, the draw list `gui$Drawn` with its drawing primitives, and the CPU renderer `gui$CpuRenderer`, which draws a `gui$Drawn` into pixels that golden-image tests compare. `gui$Input`, `gui$Constraints`, the text API, the desktop runner and the `layout` package arrive in the later steps.
+[`docs/design.md`](docs/design.md) records the design, the decisions behind it and the order of implementation. The repository builds steps 1 and 2 of the design's §10: the `gui` package holds the geometry types, the draw list `gui$Drawn` with its drawing primitives, the CPU renderer `gui$CpuRenderer`, which draws a `gui$Drawn` into pixels that golden-image tests compare, `gui$Constraints`, `gui$Input`, and the widgets `gui$Knob`, `gui$Button` and `gui$Toggle`. The text API, the desktop runner and the `layout` package arrive in the later steps.
 
 ## Building and testing
 
