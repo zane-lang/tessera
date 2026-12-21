@@ -1,0 +1,53 @@
+package test;
+
+import std.core$;
+
+/// Records the checks a test program runs. Each check prints `yes` or a
+/// report as it runs, and `finish` aborts when any check failed, so the
+/// program ends with a failing status and `zane test` fails.
+type Checks = #struct {
+	_console Console;
+	_count Int;
+	_failures Int;
+	_failed String;
+}
+
+Checks(console &@capabilities$Console) => init{
+	_console = Console(console);
+	_count = Int(0);
+	_failures = Int(0);
+	_failed = String("");
+}
+
+Unit pass(this Checks) mut {
+	this._count = this._count + 1;
+	this._console!print("yes");
+	return Unit();
+}
+
+Unit fail(this Checks, report String) mut {
+	this._count = this._count + 1;
+	this._failures = this._failures + 1;
+	this._failed = this._failed + " " + String(this._count);
+	this._console!print("no: " + report);
+	return Unit();
+}
+
+Unit check(this Checks, ok Bool, what String) mut {
+	ran Bool = if(ok) {
+		this!pass();
+	}
+	ran:else() {
+		this!fail(what);
+	}
+	return Unit();
+}
+
+/// Aborts when any check failed, with a message that counts the failed
+/// checks and lists their numbers.
+Unit?@primitives$String finish(this Checks) {
+	if(0 < this._failures) {
+		abort @primitives$String(String(this._failures) + " of " + String(this._count) + " checks failed:" + this._failed);
+	}
+	return Unit();
+}

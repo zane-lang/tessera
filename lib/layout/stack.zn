@@ -1,0 +1,42 @@
+package layout;
+
+import std.core$;
+import gui;
+
+/// Children on top of each other in the same space. The container adds their
+/// drawings in order, so the last child covers the others.
+type Stack = struct {
+	horizontal Align;
+	vertical Align;
+}
+
+/// A stack that stretches every child over the container.
+Stack() => init{ horizontal = Align.stretch; vertical = Align.stretch; }
+Stack(horizontal Align, vertical Align) => init{ horizontal; vertical; }
+
+/// The size that fits the widest and the tallest child.
+gui$Size measure(this Stack, sizes List[gui$Size]) {
+	width gui$Px = _zero();
+	height gui$Px = _zero();
+	in(sizes) {
+		(s);
+		width = _larger(width, s.width);
+		height = _larger(height, s.height);
+	}
+	return gui$Size(width, height);
+}
+
+/// One rectangle per child, in a container of the size `size`.
+List[gui$Rect] place(this Stack, size gui$Size, sizes List[gui$Size]) {
+	content gui$Size = this:measure(sizes);
+	width gui$Px = _bounded(size.width, content.width);
+	height gui$Px = _bounded(size.height, content.height);
+	rects List[gui$Rect] = List(gui$Rect);
+	in(sizes) {
+		(s);
+		x _Span = _aligned(this.horizontal, width, s.width);
+		y _Span = _aligned(this.vertical, height, s.height);
+		rects!push(gui$Rect(x.start, y.start, x.extent, y.extent));
+	}
+	return rects;
+}

@@ -1,0 +1,69 @@
+package layout;
+
+import std.core$;
+import std.math;
+import gui;
+
+/// Children in rows of `columns` equally wide cells, `gap` apart on both
+/// axes. Each row is as tall as its tallest child, and a child fills its
+/// cell.
+type Grid = struct {
+	columns Int;
+	gap gui$Px;
+}
+
+/// A grid of `columns` columns, at least one.
+Grid(columns Int, gap gui$Px) => init{ columns = math$max(columns, 1); gap; }
+
+/// The size that fits children of `sizes` in cells as wide as the widest
+/// child.
+gui$Size measure(this Grid, sizes List[gui$Size]) {
+	if(sizes:size() == 0) {
+		return gui$Size(0, 0);
+	}
+	widest gui$Px = _zero();
+	height gui$Px = ~this.gap;
+	in(sizes) {
+		(s);
+		widest = _larger(widest, s.width);
+	}
+	in(this:_rows(sizes)) {
+		(row);
+		height = height + row + this.gap;
+	}
+	return gui$Size(widest * Float(this.columns) + this.gap * Float(this.columns - 1), height);
+}
+
+/// One rectangle per child, in a container of the size `size`. The columns
+/// share the container's width, and the rows start at its top.
+List[gui$Rect] place(this Grid, size gui$Size, sizes List[gui$Size]) {
+	width gui$Px = _bounded(size.width, this:measure(sizes).width);
+	cell gui$Px = _larger(_zero(), (width - this.gap * Float(this.columns - 1)) / Float(this.columns));
+	rows List[gui$Px] = this:_rows(sizes);
+	rects List[gui$Rect] = List(gui$Rect);
+	y gui$Px = _zero();
+	loop(sizes:size()) {
+		(i);
+		row Int = (i - 1) / this.columns + 1;
+		column Int = math$rem(i - 1, this.columns);
+		if(column == 0 and 1 < row) {
+			y = y + rows[row - 1] + this.gap;
+		}
+		rects!push(gui$Rect((cell + this.gap) * Float(column), y, cell, rows[row]));
+	}
+	return rects;
+}
+
+// The height of each row.
+List[gui$Px] _rows(this Grid, sizes List[gui$Size]) {
+	rows List[gui$Px] = List(gui$Px);
+	loop(sizes:size()) {
+		(i);
+		if(math$rem(i - 1, this.columns) == 0) {
+			rows!push(_zero());
+		}
+		last Int = rows:size();
+		rows[last] = _larger(rows[last], sizes[i].height);
+	}
+	return rows;
+}

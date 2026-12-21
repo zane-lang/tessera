@@ -447,7 +447,17 @@ Windows, the GPU and the clipboard are foreign capabilities ([`ffi.md`](https://
 
 ## 9. The `layout` package
 
-The `layout` package holds optional layout helpers such as `Row`, `Column`, `Stack`, `Flex` and `Grid`. They are ordinary code that anyone can replace, and `gui` never imports `layout`. Each helper works on sizes (§4.4): it takes the container's size and the children's measured sizes, and returns one `gui$Rect` per child, as `layout$Row(8):place(size, sizes)` does. Making a container's measurement agree with its placement stays the programmer's job, as for every widget. The exact API of the helpers is decided when the package is written.
+The `layout` package holds optional layout helpers such as `Row`, `Column`, `Stack`, `Flex` and `Grid`. They are ordinary code that anyone can replace, and `gui` never imports `layout`. Each helper works on sizes (§4.4): it takes the container's size and the children's measured sizes, and returns one `gui$Rect` per child, as `layout$Row(8):place(size, sizes)` does. Each helper also has `measure(sizes)`, which returns the size that fits the children, so a container's `size` method and its `draw` method use one helper and agree.
+
+| Helper | Placement |
+| --- | --- |
+| `Row(gap)`, `Row(gap, align)` | side by side at the measured widths |
+| `Column(gap)`, `Column(gap, align)` | one below the other at the measured heights |
+| `Flex.row(gap, grow)`, `Flex.column(gap, grow)`, each also with `align` | as a row or a column, with the leftover space shared by the weights in `grow` |
+| `Stack()`, `Stack(horizontal, vertical)` | on top of each other in the same space |
+| `Grid(columns, gap)` | in rows of equally wide cells, each row as tall as its tallest child |
+
+`layout$Align` is `start`, `center`, `end` or `stretch`. `Row` and `Column` align children at the start by default, and `Flex` and `Stack` stretch them. On an unbounded axis, `place` uses the children's measured extent, so every rectangle is finite. A child larger than its container keeps its size, and `d!add` clips the child to its own rectangle, not to the container's.
 
 ## 10. Implementation order
 
