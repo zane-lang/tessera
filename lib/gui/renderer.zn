@@ -23,9 +23,9 @@ Color at(this Pixels, column Int, row Int) {
 }
 
 /// The renderer that draws on the CPU: it turns a draw list into pixels,
-/// which golden-image tests compare (design §8). It keeps its own image
-/// table, so a test loads images into it as a program loads them into the
-/// desktop runner's renderer (design §3.3).
+/// which golden-image tests compare (design §8). It keeps its own tables
+/// of images and fonts, so a test loads them into it as a program loads them
+/// into the desktop runner's renderer (design §3.3, §7.1).
 type CpuRenderer = struct {
 	_images List[Pixels];
 	// The font files, the standard font first.
@@ -35,8 +35,8 @@ type CpuRenderer = struct {
 CpuRenderer() => init{ _images = List(Pixels); _fonts = List([String(_fontStandard())]); }
 
 /// Adds the TrueType or OpenType font in `file` to the renderer's table and
-/// returns the font. Aborts when the decoder cannot read the file. The
-/// decoder does not check the offsets in a font file, so `file` must come
+/// returns the font. Aborts when the decoder cannot read the file, or when
+/// the font maps no character. The decoder does not check the offsets in a font file, so `file` must come
 /// from a source the program trusts.
 Font?Unit loadFont(this CpuRenderer, file String) mut {
 	font Font = Font._read(this._fonts:size() + 1, file);
@@ -185,6 +185,10 @@ Unit draw(this _Canvas, p _Prim, renderer CpuRenderer) mut {
 // across the line, and its baseline moves to the nearest pixel edge, which
 // keeps horizontal stems sharp.
 Unit _glyph(this _Canvas, p _Prim, file String) mut {
+	// An infinite or NaN position has no pixel.
+	if(~Rect(Px(p.x0), Px(p.y0), Px(p.r0), Px(p.r0)):isFinite()) {
+		return Unit();
+	}
 	left Float = math$floor(p.x0);
 	baseline Int = Int.truncate(math$floor(p.y0 + 0.5));
 	bitmap String = String(_fontGlyph(file, I32.wrap(p.glyph), F32.round(p.r0), F32.round(p.x0 - left), F32.round(Float(0))));
