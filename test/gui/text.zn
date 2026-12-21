@@ -31,6 +31,9 @@ Unit texts(this Checks) mut {
 	this!check(run:gui$offsetAt(run:gui$cursor(Int(3))) == 3 and run:gui$offsetAt(gui$Point(900, 0)) == 6, "a point finds the nearest cursor position");
 	this!check(lines:gui$offsetAt(gui$Point(0, 25)) == 3 and lines:gui$offsetAt(gui$Point(900, 5)) == 2 and lines:gui$offsetAt(gui$Point(900, 900)) == 7, "a point finds its line");
 
+	this!check(gui$nextCursor(mixed, Int(~3)) == 1, "an offset before the text counts as its start");
+	this!check(near(font:gui$lineHeight(16), one.height) and lines.lineHeight == one.height, "a line is as high as the font's line height");
+
 	size gui$Size(96, 64);
 	d gui$Drawn = backdrop(size);
 	d!gui$text("Tessera", font, 20, gui$Point(6, 4), ink());
@@ -39,6 +42,18 @@ Unit texts(this Checks) mut {
 	this!golden("text", render(d, size));
 	renderer gui$CpuRenderer();
 	this!golden("text@2x", renderer:gui$render(d, size, Float(2)));
+
+	placed gui$Drawn = backdrop(size);
+	placed!gui$text(gui$TextRun("Tessera", font, 20), gui$Point(6, 4), ink());
+	direct gui$Drawn = backdrop(size);
+	direct!gui$text("Tessera", font, 20, gui$Point(6, 4), ink());
+	this!check(String(render(placed, size).rgba) == String(render(direct, size).rgba), "a laid-out run draws as its text does");
+	odd gui$Drawn = backdrop(size);
+	odd!gui$text("Tessera", font, 0, gui$Point(6, 4), ink());
+	odd!gui$text("Tessera", font, ~20, gui$Point(6, 4), ink());
+	odd!gui$text("Tessera", font, 100000, gui$Point(6, 4), ink());
+	odd!gui$text("Tessera", font, gui$unbounded, gui$Point(6, 4), ink());
+	this!check(String(render(odd, size).rgba) == String(render(backdrop(size), size).rgba), "a font size that is not positive, too large or infinite draws nothing");
 
 	// Inter Bold with its digits alone, so a letter draws glyph 0.
 	file String = this._files:read("test/gui/fonts/digits.otf") ? e {
@@ -99,6 +114,16 @@ Unit textFields(this Checks) mut {
 		gui$Event.text("a")
 	]), Float(0), Float(0)));
 	this!check(field.text == "abcd" and field.focused, "a field applies a frame's events in order");
+	field!gui$draw(size, keyFrame(gui$KeyPress.end));
+	field!gui$draw(size, typeFrame("e\nf\t"));
+	this!check(field.text == "abcdef" and field:gui$cursor() == 6, "a field leaves control characters out of typed text");
+	broken gui$TextField = gui$TextField("a\nb");
+	spaced gui$TextField = gui$TextField("a b");
+	this!check(String(shown(broken!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true))), size).rgba) == String(shown(spaced!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true))), size).rgba), "a field draws a line feed as a space");
+	under gui$TextField = gui$TextField("a");
+	under!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
+	under!gui$draw(size, clickFrame(gui$Point(200, 10), Bool(true)):gui$outside(gui$Rect(190, 0, 20, 20)));
+	this!check(under.focused, "a click in a popup keeps the focus beneath it");
 	field.text = String("x");
 	this!check(field:gui$cursor() == 1, "the cursor stays inside a text the parent shortens");
 	return Unit();

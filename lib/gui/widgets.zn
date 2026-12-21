@@ -4,7 +4,7 @@ import std.core$;
 import std.math;
 
 // The widgets the package ships. Each draws with the commands of `Drawn` and
-// reads `Input` through its public queries, so a program can write its own
+// reads the public fields and queries of `Input`, so a program can write its own
 // with the same power (design §5.6).
 
 Color _track() => Color.rgb(58, 64, 77);
@@ -151,7 +151,8 @@ Drawn draw(this Toggle, size Size, input Input) mut {
 
 /// A line of text the user edits. A click inside the field focuses it and
 /// places the cursor, and a click elsewhere drops the focus. The focused
-/// field takes the typed text and the keys that move the cursor or delete.
+/// field takes the typed text, without its control characters, and the keys
+/// that move the cursor or delete. It draws a line feed in `text` as a space.
 type TextField = struct {
 	text String;
 	focused Bool;
@@ -165,7 +166,8 @@ TextField(text String) => init{ text; focused = Bool(false); _cursor = text:byte
 /// The cursor's position, a byte offset into the text.
 Int cursor(this TextField) => math$min(this._cursor, this.text:byteCount());
 
-/// 160 logical pixels wide and one line high, where the constraints allow it.
+/// 160 logical pixels wide and one line high, with 6 logical pixels above and
+/// below the line, where the constraints allow it.
 Size size(this TextField, c Constraints) => c:fit(Size(Px(Float(160)), standardFont:lineHeight(_fontSize()) + Px(Float(12))));
 
 Drawn draw(this TextField, size Size, input Input) mut {
@@ -178,7 +180,7 @@ Drawn draw(this TextField, size Size, input Input) mut {
 		this!_edit(e, r, padding);
 	}
 	focused Bool = this.focused;
-	run TextRun(this.text, standardFont, _fontSize());
+	run TextRun = _oneLine(this.text);
 	caret Px = run:cursor(this._cursor).x;
 	// Scrolls by the least distance that shows the cursor, and never past the
 	// end of the text.
@@ -208,7 +210,7 @@ Unit _edit(this TextField, e Event, r Rect, padding Px) mut => match (e) {
 		if(c.button == MouseButton.left) {
 			this.focused = r:contains(c.at);
 			if(r:contains(c.at)) {
-				run TextRun(this.text, standardFont, _fontSize());
+				run TextRun = _oneLine(this.text);
 				this._cursor = run:offsetAt(Point(c.at.x - padding + this._scroll, 0));
 			}
 		}
@@ -218,11 +220,8 @@ Unit _edit(this TextField, e Event, r Rect, padding Px) mut => match (e) {
 		if(~this.focused) {
 			return Unit();
 		}
-		// Control characters are keys, not text.
-		if(~t:isEmpty() and 32 <= Int(t:byteAt(Int(1))) and ~(Int(t:byteAt(Int(1))) == 127)) {
-			at Int = this._cursor;
-			this!_replace(at, at, t);
-		}
+		at Int = this._cursor;
+		this!_replace(at, at, _printable(t));
 		return Unit();
 	}
 	k key {
@@ -232,6 +231,34 @@ Unit _edit(this TextField, e Event, r Rect, padding Px) mut => match (e) {
 		return Unit();
 	}
 	[motion, release, wheel] => Unit();
+}
+
+// The text laid out on one line: each line feed becomes a space, which keeps
+// every byte offset.
+TextRun _oneLine(text String) {
+	bytes List[U8] = List(U8);
+	loop(text:byteCount()) {
+		(i);
+		byte U8 = text:byteAt(i);
+		if(Int(byte) == 10) {
+			byte = U8(32);
+		}
+		bytes!push(byte);
+	}
+	return TextRun(String(bytes), standardFont, _fontSize());
+}
+
+// `text` without its ASCII control characters, which are keys, not text. No
+// byte of a longer UTF-8 character has the value of one.
+String _printable(text String) {
+	bytes List[U8] = List(U8);
+	loop(text:byteCount()) {
+		(i);
+		byte U8 = text:byteAt(i);
+		guard(Int(byte) < 32 or Int(byte) == 127);
+		bytes!push(byte);
+	}
+	return String(bytes);
 }
 
 Unit _press(this TextField, code Int) mut {

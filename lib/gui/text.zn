@@ -35,7 +35,8 @@ type _Stop = struct {
 _Stop(offset Int, at Point) => init{ offset; at; }
 
 /// Lays out `text` from left to right, one glyph per code point. A line feed
-/// starts a new line, and nothing wraps.
+/// starts a new line, and nothing wraps. The renderers draw no glyph of a
+/// run whose `fontSize` is not a finite number above 0.
 TextRun(text String, font Font, fontSize Px) {
 	glyphs List[Glyph] = List(Glyph);
 	stops List[_Stop] = List(_Stop);
@@ -110,8 +111,12 @@ Int offsetAt(this TextRun, p Point) {
 /// The cursor position after `offset` in `text`, or the end of the text.
 /// Every widget moves its cursor through this function and
 /// `previousCursor`, which step over one code point; a later version can
-/// step over a whole grapheme cluster (design §7.1).
+/// step over a whole grapheme cluster (design §7.1). An offset below 0
+/// counts as 0.
 Int nextCursor(text String, offset Int) {
+	if(offset < 0) {
+		return nextCursor(text, Int(0));
+	}
 	if(text:byteCount() <= offset) {
 		return text:byteCount();
 	}

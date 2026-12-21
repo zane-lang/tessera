@@ -15,6 +15,10 @@
 
 #define LAST_CODE_POINT 0x1FFFF
 
+/* The largest size a glyph is drawn at, in pixels per em. It bounds the
+   bitmap's memory and keeps every coordinate inside an `int`. */
+#define LARGEST_SIZE 8192.0f
+
 static void tessera_put(uint8_t *at, int32_t value) {
   uint32_t v = (uint32_t)value;
   for (int i = 0; i < 4; i++) at[i] = (uint8_t)(v >> (8 * i));
@@ -71,7 +75,7 @@ zane_bytes tessera_font_metrics(zane_bytes font) {
 zane_bytes tessera_font_glyph(zane_bytes font, int32_t glyph, float size, float shift_x, float shift_y) {
   zane_bytes out = {0, 0};
   stbtt_fontinfo info;
-  if (!tessera_font_open(font, &info) || glyph < 0 || glyph >= info.numGlyphs || !(size > 0.0f)) return out;
+  if (!tessera_font_open(font, &info) || glyph < 0 || glyph >= info.numGlyphs || !(size > 0.0f && size <= LARGEST_SIZE)) return out;
   float scale = stbtt_ScaleForMappingEmToPixels(&info, size);
   int x0, y0, x1, y1;
   stbtt_GetGlyphBitmapBoxSubpixel(&info, glyph, scale, scale, shift_x, shift_y, &x0, &y0, &x1, &y1);
