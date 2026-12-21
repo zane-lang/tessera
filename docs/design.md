@@ -203,7 +203,7 @@ An **unbounded axis** has a maximum of infinity, the package constant `gui$unbou
 - **A widget that fills all the space returns `c:fill()`,** which falls back to the minimum on an unbounded axis, so a waveform inside a scroll view never reports an infinite height.
 - **A container that does arithmetic with the maximum checks the axis first.** IEEE arithmetic keeps `∞ − 8` and `math$min(300, ∞)` correct, but `∞ − ∞` gives a NaN, and a flex row sharing infinite leftover space would give every growing child an infinite width. Such a container tests `c:boundedWidth()` and gives growing children their minimum when nothing is left to share.
 
-`d!add(r, child)` skips the child when `r` is not finite: the child draws nothing, and the rest of the frame draws as usual. A mistake in one container therefore leaves a gap in the window and does not end the program, which in a plugin would end the host's whole process ([`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §6.3). A container that wants to react to a bad rectangle tests it with `r:isFinite()` before it calls `add`.
+`d!add(r, child)` skips the child when `r` is not finite: the child draws nothing, and the rest of the frame draws as usual. A mistake in one container therefore leaves a gap in the window and does not end the program, which in a plugin would end the host's whole process ([`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §6.3). A container's author can test a rectangle with `r:isFinite()` before the call to `add`.
 
 ### 4.4 Layouts in practice
 
