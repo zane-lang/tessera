@@ -291,6 +291,7 @@ A runner or a test builds the input with `gui$Input(pointer, events, time, delta
 | `pointer()`, `over(r)` | the pointer's position when the frame ended, and whether it is inside `r` with no popup above it |
 | `pressedIn(r)`, `pressedIn(r, button)` | whether the left button, or `button`, went down inside `r` |
 | `released()`, `released(button)` | whether the left button, or `button`, went up anywhere |
+| `releasedIn(r)` | whether the left button went up inside `r`, where no popup covers it |
 | `mouseDelta()`, `scrolled()` | the distance the pointer moved and the wheel scrolled during the frame |
 | `typed()` | the text the user typed during the frame |
 | `time()`, `delta()` | the frame's timestamp and the time since the previous frame, in seconds |

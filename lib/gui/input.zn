@@ -17,9 +17,12 @@ Bool ==(left MouseButton, right MouseButton) => left._number == right._number;
 type Click = struct {
 	at Point;
 	button MouseButton;
+	// Whether a widget above covers the position (`outside`).
+	_covered Bool;
 }
 
-Click(at Point, button MouseButton) => init{ at; button; }
+Click(at Point, button MouseButton) => init{ at; button; _covered = Bool(false); }
+Click._made(at Point, button MouseButton, covered Bool) => init{ at; button; _covered = covered; }
 
 /// A key that went down or up. `code` is the Unicode code point the key
 /// types without modifiers.
@@ -101,7 +104,7 @@ Input outside(this Input, r Rect) {
 		(e);
 		at = _after(e, at);
 		if(~_blocked(e, at, r)) {
-			events!push(e);
+			events!push(_coveredBy(e, r));
 		}
 	}
 	covered Bool = this._covered or r:contains(this._to);
@@ -113,9 +116,16 @@ Input._made(events List[Event], from Point, to Point, covered Bool, time Float, 
 
 Event _shifted(e Event, by Point) => match (e) {
 	p motion => Event.motion(p + by);
-	c press => Event.press(Click(c.at + by, c.button));
-	c release => Event.release(Click(c.at + by, c.button));
+	c press => Event.press(Click._made(c.at + by, c.button, c._covered));
+	c release => Event.release(Click._made(c.at + by, c.button, c._covered));
 	[wheel, key, text] => e;
+}
+
+// `e` as the widgets beneath a popup at `r` see it: a release inside `r` is
+// covered, so `releasedIn` does not count it.
+Event _coveredBy(e Event, r Rect) => match (e) {
+	c release => Event.release(Click._made(c.at, c.button, c._covered or r:contains(c.at)));
+	[motion, press, wheel, key, text] => e;
 }
 
 // Whether `outside(r)` leaves `e` out; `at` is the pointer's position at `e`.
@@ -157,6 +167,19 @@ Bool released(this Input, button MouseButton) {
 		(e);
 		found = found or match (e) {
 			c release => c.button == button;
+			[motion, press, wheel, key, text] => Bool(false);
+		}
+	}
+	return found;
+}
+
+/// Whether the left button went up inside `r`, where no popup covers it.
+Bool releasedIn(this Input, r Rect) {
+	found Bool = Bool(false);
+	in(this.events) {
+		(e);
+		found = found or match (e) {
+			c release => c.button == MouseButton.left and ~c._covered and r:contains(c.at);
 			[motion, press, wheel, key, text] => Bool(false);
 		}
 	}
