@@ -86,6 +86,19 @@ Unit textFields(this Checks) mut {
 	this!golden("field-scrolled", shown(field!gui$draw(size, idle()), size));
 	field!gui$draw(size, clickFrame(gui$Point(10, 90), Bool(true)));
 	this!check(~field.focused, "a click elsewhere drops the focus");
+	// One frame types, clicks before the text and types again.
+	field!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
+	field.text = String("bc");
+	shorter gui$TextField = gui$TextField("bc");
+	shorter!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
+	this!check(String(shown(field!gui$draw(size, idle()), size).rgba) == String(shown(shorter!gui$draw(size, idle()), size).rgba), "a shortened text scrolls back into view");
+	field!gui$draw(size, gui$Input(gui$Point(0, 0), List([
+		gui$Event.text("d"),
+		gui$Event.press(gui$Click(gui$Point(2, 10), gui$MouseButton.left)),
+		gui$Event.motion(gui$Point(90, 90)),
+		gui$Event.text("a")
+	]), Float(0), Float(0)));
+	this!check(field.text == "abcd" and field.focused, "a field applies a frame's events in order");
 	field.text = String("x");
 	this!check(field:gui$cursor() == 1, "the cursor stays inside a text the parent shortens");
 	return Unit();

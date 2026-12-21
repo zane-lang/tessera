@@ -38,6 +38,7 @@ Unit inputs(this Checks) mut {
 	this!check(samePoint(input:gui$mouseDelta(), gui$Point(10, 20)), "the delta covers the whole frame");
 	this!check(input:gui$pressedIn(r) and ~input:gui$pressedIn(gui$Rect(0, 0, 10, 10)), "a press counts only inside its rectangle");
 	this!check(~input:gui$pressedIn(r, gui$MouseButton.right), "a press counts only for its button");
+	this!check(input:gui$pressed() and ~idle():gui$pressed(), "pressed finds a press anywhere");
 	this!check(~input:gui$released(), "a frame without a release reports none");
 	this!check(samePoint(input:gui$scrolled(), gui$Point(0, 12)), "wheel events add up");
 	this!check(input:gui$typed() == "ab", "text events join in order");

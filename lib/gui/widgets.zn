@@ -173,25 +173,19 @@ Drawn draw(this TextField, size Size, input Input) mut {
 	padding Px = Px(Float(8));
 	// The parent may have set a shorter text since the last frame.
 	this._cursor = this:cursor();
-	if(input:pressed()) {
-		this.focused = input:pressedIn(r);
-	}
-	if(input:pressedIn(r)) {
-		before TextRun(this.text, standardFont, _fontSize());
-		this._cursor = before:offsetAt(Point(input:pointer().x - padding + this._scroll, 0));
+	in(input.events) {
+		(e);
+		this!_edit(e, r, padding);
 	}
 	focused Bool = this.focused;
-	if(focused) {
-		in(input.events) {
-			(e);
-			this!_edit(e);
-		}
-	}
 	run TextRun(this.text, standardFont, _fontSize());
 	caret Px = run:cursor(this._cursor).x;
-	// Scrolls by the least distance that shows the cursor.
+	// Scrolls by the least distance that shows the cursor, and never past the
+	// end of the text.
 	inner Rect = Rect(padding, 0, _larger(Px(Float(0)), size.width - padding * Float(2)), size.height);
-	this._scroll = _larger(Px(Float(0)), _larger(caret - inner.width + Px(Float(1)), _smaller(this._scroll, caret)));
+	room Px = inner.width - Px(Float(1));
+	kept Px = _smaller(this._scroll, _smaller(caret, run.size.width - room));
+	this._scroll = _larger(Px(Float(0)), _larger(caret - room, kept));
 	line Drawn();
 	top Px = (size.height - run.lineHeight) / Float(2);
 	line!text(run, Point(~this._scroll, top), _mark());
@@ -207,8 +201,23 @@ Drawn draw(this TextField, size Size, input Input) mut {
 	return d;
 }
 
-Unit _edit(this TextField, e Event) mut => match (e) {
+// Applies one event to the field, which covers `r`. Its text starts `padding`
+// from the left edge.
+Unit _edit(this TextField, e Event, r Rect, padding Px) mut => match (e) {
+	c press {
+		if(c.button == MouseButton.left) {
+			this.focused = r:contains(c.at);
+			if(r:contains(c.at)) {
+				run TextRun(this.text, standardFont, _fontSize());
+				this._cursor = run:offsetAt(Point(c.at.x - padding + this._scroll, 0));
+			}
+		}
+		return Unit();
+	}
 	t text {
+		if(~this.focused) {
+			return Unit();
+		}
 		// Control characters are keys, not text.
 		if(~t:isEmpty() and 32 <= Int(t:byteAt(Int(1))) and ~(Int(t:byteAt(Int(1))) == 127)) {
 			at Int = this._cursor;
@@ -217,12 +226,12 @@ Unit _edit(this TextField, e Event) mut => match (e) {
 		return Unit();
 	}
 	k key {
-		if(k.down) {
+		if(k.down and this.focused) {
 			this!_press(k.code);
 		}
 		return Unit();
 	}
-	[motion, press, release, wheel] => Unit();
+	[motion, release, wheel] => Unit();
 }
 
 Unit _press(this TextField, code Int) mut {
