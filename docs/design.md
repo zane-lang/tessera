@@ -203,9 +203,7 @@ An **unbounded axis** has a maximum of infinity, the package constant `gui$unbou
 - **A widget that fills all the space returns `c:fill()`,** which falls back to the minimum on an unbounded axis, so a waveform inside a scroll view never reports an infinite height.
 - **A container that does arithmetic with the maximum checks the axis first.** IEEE arithmetic keeps `∞ − 8` and `math$min(300, ∞)` correct, but `∞ − ∞` gives a NaN, and a flex row sharing infinite leftover space would give every growing child an infinite width. Such a container tests `c:boundedWidth()` and gives growing children their minimum when nothing is left to share.
 
-`d!add(r, child)` stops the program when `r` is not finite, so a container that computes a bad rectangle fails at that container and not later in the renderer.
-
-> **Open question.** Neither the spec nor std offers library code a verb that stops the program with a message: a stop comes only from the runtime, such as an index outside a list, and printing needs a `Console` that `add` does not receive. The build stops at a rectangle that is not finite through an index outside an empty list, in one private helper, so the program stops at the right container but without the message. A stop that carries a message needs a decision in the spec: a std verb such as `stop(message String)` over a new intrinsic, or `add` aborting instead.
+`d!add(r, child)` skips the child when `r` is not finite: the child draws nothing, and the rest of the frame draws as usual. A mistake in one container therefore leaves a gap in the window and does not end the program, which in a plugin would end the host's whole process ([`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §6.3). A container's author can test a rectangle with `r:isFinite()` before the call to `add`.
 
 ### 4.4 Layouts in practice
 
@@ -294,6 +292,7 @@ A runner or a test builds the input with `gui$Input(pointer, events, time, delta
 | `pressedIn(r)`, `pressedIn(r, button)` | whether the left button, or `button`, went down inside `r` |
 | `pressed()` | whether the left button went down anywhere |
 | `released()`, `released(button)` | whether the left button, or `button`, went up anywhere |
+| `releasedIn(r)` | whether the left button went up inside `r`, where no popup covers it |
 | `mouseDelta()`, `scrolled()` | the distance the pointer moved and the wheel scrolled during the frame |
 | `typed()` | the text the user typed during the frame |
 | `time()`, `delta()` | the frame's timestamp and the time since the previous frame, in seconds |

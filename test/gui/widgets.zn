@@ -89,6 +89,23 @@ Unit widgets(this Checks) mut {
 	knob!gui$draw(size, clickFrame(gui$Point(24, ~400), Bool(false)));
 	knob!gui$draw(size, dragFrame(gui$Point(24, 0), gui$Point(24, 100)));
 	this!check(~knob:gui$dragging() and knob.value == Float(1), "a release outside the knob ends the drag");
+	// A whole gesture in one frame: only the motion between the press and
+	// the release counts.
+	quick gui$Knob = gui$Knob(Float(0));
+	left gui$MouseButton = gui$MouseButton.left;
+	quick!gui$draw(size, gui$Input(gui$Point(24, 200), List([
+		gui$Event.motion(gui$Point(24, 24)),
+		gui$Event.press(gui$Click(gui$Point(24, 24), left)),
+		gui$Event.motion(gui$Point(24, ~26)),
+		gui$Event.release(gui$Click(gui$Point(24, ~26), left)),
+		gui$Event.motion(gui$Point(24, ~200))
+	]), Float(0), Float(0)));
+	this!check(quick.value == Float(0.25) and ~quick:gui$dragging(), "a knob turns only between press and release");
+	// A toggle too low for its thumb draws none.
+	low gui$Size(8, 4);
+	flat gui$Toggle = gui$Toggle(Bool(false));
+	flatPixels gui$Pixels = render(flat!gui$draw(low, idle()), low);
+	this!check(flatPixels:gui$at(Int(2), Int(2)) == flatPixels:gui$at(Int(5), Int(2)), "a tiny toggle draws no thumb");
 	outside gui$Knob = gui$Knob(Float(0.5));
 	outside!gui$draw(size, clickFrame(gui$Point(60, 24), Bool(true)));
 	this!check(~outside:gui$dragging(), "a press outside the knob starts nothing");
@@ -110,6 +127,19 @@ Unit widgets(this Checks) mut {
 	button!gui$draw(wide, clickFrame(gui$Point(10, 10), Bool(true)));
 	button!gui$draw(wide, clickFrame(gui$Point(10, 90), Bool(false)));
 	this!check(~button.clicked, "a release outside the button is no click");
+
+	// A release over the button is a click wherever the pointer goes next, and a
+	// popup over the button keeps the click.
+	button!gui$draw(wide, clickFrame(gui$Point(10, 10), Bool(true)));
+	leaving gui$Input = gui$Input(gui$Point(10, 10), List([
+		gui$Event.release(gui$Click(gui$Point(10, 10), left)),
+		gui$Event.motion(gui$Point(10, 90))
+	]), Float(0), Float(0));
+	button!gui$draw(wide, leaving);
+	this!check(button.clicked, "motion after the release keeps the click");
+	button!gui$draw(wide, clickFrame(gui$Point(10, 10), Bool(true)));
+	button!gui$draw(wide, leaving:gui$outside(gui$Rect(0, 0, 20, 20)));
+	this!check(~button.clicked, "a release over a popup is no click beneath it");
 
 	small gui$Size(40, 22);
 	toggle gui$Toggle = gui$Toggle(Bool(false));
