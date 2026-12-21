@@ -1,0 +1,170 @@
+package gui;
+
+import std.core$;
+import std.math;
+
+// A primitive's shape, prepared for `coverage`. Each shape has a signed
+// distance: negative inside, positive outside, in physical pixels. A
+// pixel's coverage is the part of a one-pixel ramp across the edge that
+// lies inside, except for a shadow, whose coverage falls off smoothly
+// across its blur width. The WebGPU shader evaluates the same
+// distances (design §8), so both renderers draw the same edges.
+type _Shape = struct {
+	prim _Prim;
+	// An arc's normalized start and end directions, and its sweep, which is
+	// never negative.
+	startX Float;
+	startY Float;
+	endX Float;
+	endY Float;
+	sweep Float;
+}
+
+_Shape(p _Prim) {
+	start Float = p.r1;
+	sweep Float = p.r2;
+	if(sweep < Float(0)) {
+		start = start + sweep;
+		sweep = ~sweep;
+	}
+	return _Shape(p, math$cos(start), math$sin(start), math$cos(start + sweep), math$sin(start + sweep), sweep);
+}
+
+_Shape(prim _Prim, startX Float, startY Float, endX Float, endY Float, sweep Float) => init{ prim; startX; startY; endX; endY; sweep; }
+
+/// The part of the pixel whose centre is `(x, y)` that the shape covers,
+/// from 0 to 1.
+Float coverage(this _Shape, x Float, y Float) {
+	p _Prim = this.prim;
+	if(p.shape == _shadowShape()) {
+		blur Float = math$max(p.blur, Float(1));
+		return _smooth(0.5 - _roundBox(p, x, y) / blur);
+	}
+	distance Float = this:_distance(x, y);
+	return _clamp(0.5 - distance);
+}
+
+Float _distance(this _Shape, x Float, y Float) {
+	p _Prim = this.prim;
+	if(p.shape == _rectShape() or p.shape == _imageShape()) {
+		d Float = _roundBox(p, x, y);
+		if(Float(0) < p.stroke) {
+			return math$abs(d + p.stroke / 2.0) - p.stroke / 2.0;
+		}
+		return d;
+	}
+	if(p.shape == _ellipseShape()) {
+		return _ellipse(p, x, y);
+	}
+	if(p.shape == _arcShape()) {
+		return this:_arc(x, y);
+	}
+	return _segment(p, x, y);
+}
+
+// The distance to a rectangle whose corners round by the radius of the
+// quadrant the point lies in, each radius at most half the shorter side.
+Float _roundBox(p _Prim, x Float, y Float) {
+	cx Float = (p.x0 + p.x1) / 2.0;
+	cy Float = (p.y0 + p.y1) / 2.0;
+	hx Float = math$abs(p.x1 - p.x0) / 2.0;
+	hy Float = math$abs(p.y1 - p.y0) / 2.0;
+	px Float = x - cx;
+	py Float = y - cy;
+	r Float = p.r0;
+	if(Float(0) < px) {
+		r = p.r1;
+	}
+	if(Float(0) < py) {
+		r = p.r3;
+		if(Float(0) < px) {
+			r = p.r2;
+		}
+	}
+	r = math$min(math$max(r, Float(0)), math$min(hx, hy));
+	qx Float = math$abs(px) - hx + r;
+	qy Float = math$abs(py) - hy + r;
+	outside Float = _length(math$max(qx, Float(0)), math$max(qy, Float(0)));
+	return math$min(math$max(qx, qy), Float(0)) + outside - r;
+}
+
+// The distance to the ellipse inside the box, from the implicit function
+// divided by the length of its gradient, which is exact on the edge and
+// needs only square roots.
+Float _ellipse(p _Prim, x Float, y Float) {
+	cx Float = (p.x0 + p.x1) / 2.0;
+	cy Float = (p.y0 + p.y1) / 2.0;
+	a Float = math$abs(p.x1 - p.x0) / 2.0;
+	b Float = math$abs(p.y1 - p.y0) / 2.0;
+	if(~(Float(0) < a) or ~(Float(0) < b)) {
+		return _infinity();
+	}
+	px Float = x - cx;
+	py Float = y - cy;
+	if(a == b) {
+		return _length(px, py) - a;
+	}
+	k0 Float = _length(px / a, py / b);
+	k1 Float = _length(px / (a * a), py / (b * b));
+	if(~(Float(0) < k1)) {
+		return ~math$min(a, b);
+	}
+	return k0 * (k0 - 1.0) / k1;
+}
+
+// The distance to a stroked arc with round ends: to the ring inside the
+// arc's sector, and to the nearer end's centre outside it.
+Float _arc(this _Shape, x Float, y Float) {
+	p _Prim = this.prim;
+	px Float = x - p.x0;
+	py Float = y - p.y0;
+	half Float = p.stroke / 2.0;
+	ring Float = math$abs(_length(px, py) - p.r0) - half;
+	if(~(this.sweep < 2.0 * _pi())) {
+		return ring;
+	}
+	if(this:_inSector(px, py)) {
+		return ring;
+	}
+	toStart Float = _length(px - this.startX * p.r0, py - this.startY * p.r0);
+	toEnd Float = _length(px - this.endX * p.r0, py - this.endY * p.r0);
+	return math$min(toStart, toEnd) - half;
+}
+
+// Whether the direction `(px, py)` lies between the arc's start and end,
+// going the way the sweep runs.
+Bool _inSector(this _Shape, px Float, py Float) {
+	afterStart Float = this.startX * py - this.startY * px;
+	beforeEnd Float = px * this.endY - py * this.endX;
+	if(~(_pi() < this.sweep)) {
+		return ~(afterStart < Float(0)) and ~(beforeEnd < Float(0));
+	}
+	// A sweep past half a turn is the whole circle less the sector from the
+	// end round to the start, which is less than half a turn.
+	afterEnd Float = this.endX * py - this.endY * px;
+	beforeStart Float = px * this.startY - py * this.startX;
+	return ~(Float(0) < afterEnd and Float(0) < beforeStart);
+}
+
+// The distance to a line segment with round ends.
+Float _segment(p _Prim, x Float, y Float) {
+	ax Float = x - p.x0;
+	ay Float = y - p.y0;
+	bx Float = p.x1 - p.x0;
+	by Float = p.y1 - p.y0;
+	length Float = bx * bx + by * by;
+	h Float = Float(0);
+	if(Float(0) < length) {
+		h = _clamp((ax * bx + ay * by) / length);
+	}
+	return _length(ax - bx * h, ay - by * h) - p.stroke / 2.0;
+}
+
+Float _pi() => Float(3.141592653589793);
+
+Float _clamp(v Float) => math$min(math$max(v, Float(0)), Float(1));
+
+Float _smooth(v Float) {
+	t Float = _clamp(v);
+	return t * t * (3.0 - 2.0 * t);
+}

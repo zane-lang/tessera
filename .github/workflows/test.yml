@@ -1,0 +1,49 @@
+# Builds tessera and runs its test packages with the `zane` command, which
+# installs the compiler that zane.coda pins and fetches std from source.
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # The version of the `zane` command, which installs and runs the compiler.
+  # The compiler's own version comes from the `zane-version` row of zane.coda.
+  ZANE_VERSION: v0.21
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The installer's own steps, pinned to one release: download the
+      # binary and the release's checksums, and refuse a binary whose
+      # SHA-256 differs.
+      - name: Install zane
+        run: |
+          base="https://github.com/zane-lang/zane/releases/download/$ZANE_VERSION"
+          curl -fsSL --proto '=https' "$base/zane-linux-x86_64" -o zane-linux-x86_64
+          curl -fsSL --proto '=https' "$base/SHA256SUMS" -o SHA256SUMS
+          grep ' zane-linux-x86_64$' SHA256SUMS | sha256sum --check --strict
+          install -D -m 755 zane-linux-x86_64 "$HOME/.local/bin/zane"
+          rm zane-linux-x86_64 SHA256SUMS
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install the pinned compiler
+        run: zane toolchain install "$(awk '$1 == "zane-version" { print $2 }' zane.coda)"
+      - name: Run the test packages
+        run: zane test
+      # A failing golden-image check writes the image it drew beside the
+      # golden one; the artifact lets a reviewer compare the two.
+      - name: Keep the images of failing golden checks
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: golden-actual
+          path: test/**/*.actual.png
+          if-no-files-found: ignore

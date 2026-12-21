@@ -1,0 +1,79 @@
+package gui;
+
+import std.core$;
+
+/// A colour: red, green, blue and alpha, each from 0 to 1. The three colour
+/// channels are sRGB values with straight (not premultiplied) alpha, and the
+/// renderers blend in sRGB space, as browsers and most UI toolkits do.
+type Color = struct {
+	red Float;
+	green Float;
+	blue Float;
+	alpha Float;
+}
+
+Color(red Float, green Float, blue Float, alpha Float) => init{ red; green; blue; alpha; }
+
+Bool ==(left Color, right Color) =>
+	left.red == right.red and left.green == right.green and left.blue == right.blue and left.alpha == right.alpha;
+
+/// An opaque colour from three 8-bit channels, 0 to 255.
+Color.rgb(red Int, green Int, blue Int) => Color(Float(red) / 255.0, Float(green) / 255.0, Float(blue) / 255.0, Float(1));
+
+/// A colour from three 8-bit channels and an alpha from 0 to 1.
+Color.rgba(red Int, green Int, blue Int, alpha Float) => Color(Float(red) / 255.0, Float(green) / 255.0, Float(blue) / 255.0, alpha);
+
+/// The colour with its alpha multiplied by `opacity`.
+Color fade(this Color, opacity Float) => Color(this.red, this.green, this.blue, this.alpha * opacity);
+
+/// How a shape is filled: one colour, or a gradient between two colours.
+/// A linear gradient runs from `from` to `to`; a radial one from `from`, its
+/// centre, out to `radius`. Past either end the end colour continues.
+type Paint = struct {
+	_style Int;
+	_from Point;
+	_to Point;
+	_radius Px;
+	_first Color;
+	_last Color;
+}
+
+Paint.solid(color Color) => init{
+	_style = Int(0);
+	_from = Point(0, 0);
+	_to = Point(0, 0);
+	_radius = Px(Float(0));
+	_first = color;
+	_last = color;
+}
+
+Paint.linear(from Point, to Point, first Color, last Color) => init{
+	_style = Int(1);
+	_from = from;
+	_to = to;
+	_radius = Px(Float(0));
+	_first = first;
+	_last = last;
+}
+
+Paint.radial(center Point, radius Px, first Color, last Color) => init{
+	_style = Int(2);
+	_from = center;
+	_to = center;
+	_radius = radius;
+	_first = first;
+	_last = last;
+}
+
+implicit Paint(color Color) => Paint.solid(color);
+
+/// The radius of each corner of a rectangle, clockwise from the top left.
+type Radii = struct {
+	topLeft Px;
+	topRight Px;
+	bottomRight Px;
+	bottomLeft Px;
+}
+
+Radii(topLeft Px, topRight Px, bottomRight Px, bottomLeft Px) => init{ topLeft; topRight; bottomRight; bottomLeft; }
+Radii(all Px) => init{ topLeft = all; topRight = all; bottomRight = all; bottomLeft = all; }

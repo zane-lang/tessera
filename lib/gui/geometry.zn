@@ -1,0 +1,76 @@
+package gui;
+
+import std.core$;
+
+/// A length in logical pixels (design §4.2). One logical pixel covers as many
+/// physical pixels as the screen's UI scale, so a widget measured in `Px`
+/// looks the same size on every screen. `Px` wraps a `Float` so that a length
+/// cannot be mixed up with a plain number: only literals convert to it
+/// implicitly, and `Px(f)` and `p.value` cross on purpose.
+type Px = struct {
+	value Float;
+}
+
+Px(value Float) => init{ value; }
+implicit Px(literal @concepts$Int) => init{ value = Float(literal); }
+implicit Px(literal @concepts$Float) => init{ value = Float(literal); }
+
+Px +(left Px, right Px) => Px(left.value + right.value);
+Px ~(p Px) => Px(~p.value);
+Px *(left Px, right Float) => Px(left.value * right);
+Px *(left Float, right Px) => Px(left * right.value);
+Px /(left Px, right Float) => Px(left.value / right);
+Float /(left Px, right Px) => left.value / right.value;
+Bool ==(left Px, right Px) => left.value == right.value;
+Bool <(left Px, right Px) => left.value < right.value;
+
+/// The length as text, such as `2.5px`, for interpolation and `String(...)`.
+implicit @primitives$String(p Px) => @primitives$String(String(p.value) + "px");
+
+/// A width and a height in logical pixels.
+type Size = struct {
+	width Px;
+	height Px;
+}
+
+Size(width Px, height Px) => init{ width; height; }
+
+/// A position in logical pixels, in some widget's own coordinates.
+type Point = struct {
+	x Px;
+	y Px;
+}
+
+Point(x Px, y Px) => init{ x; y; }
+
+Point +(left Point, right Point) => Point(left.x + right.x, left.y + right.y);
+Point ~(p Point) => Point(~p.x, ~p.y);
+
+/// A rectangle: its top-left corner and its size, in logical pixels.
+type Rect = struct {
+	x Px;
+	y Px;
+	width Px;
+	height Px;
+}
+
+Rect(x Px, y Px, width Px, height Px) => init{ x; y; width; height; }
+Rect(x Px, y Px, size Size) => init{ x; y; width = size.width; height = size.height; }
+Rect(origin Point, size Size) => init{ x = origin.x; y = origin.y; width = size.width; height = size.height; }
+
+Size size(this Rect) => Size(this.width, this.height);
+Point origin(this Rect) => Point(this.x, this.y);
+
+/// Whether `p` lies inside the rectangle: on its left or top edge, or
+/// strictly before its right and bottom edges.
+Bool contains(this Rect, p Point) =>
+	~(p.x < this.x) and p.x < this.x + this.width and ~(p.y < this.y) and p.y < this.y + this.height;
+
+/// The rectangle shrunk by `by` on every side.
+Rect inset(this Rect, by Px) => Rect(this.x + by, this.y + by, this.width - by - by, this.height - by - by);
+
+/// Whether every coordinate is a finite number, neither infinite nor NaN.
+Bool isFinite(this Rect) => _finite(this.x.value) and _finite(this.y.value) and _finite(this.width.value) and _finite(this.height.value);
+
+// `v - v` is 0 for every finite `v`, and NaN for an infinity or a NaN.
+Bool _finite(v Float) => v - v == Float(0);
