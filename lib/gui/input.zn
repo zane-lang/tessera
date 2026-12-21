@@ -46,8 +46,8 @@ type Event = variant {
 
 /// The events of one frame, the pointer's position and the frame's time
 /// (design §5). Every position is in the coordinates of the widget that
-/// receives the input. The queries only read the events: `Input` stores no
-/// widget state and interprets nothing.
+/// receives the input. The queries only read the events, and `Input`
+/// stores no widget state.
 type Input = struct {
 	events List[Event];
 	// The pointer when the frame began and when it ended.

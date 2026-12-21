@@ -3,9 +3,9 @@ package gui;
 import std.core$;
 import std.math;
 
-// The widgets the package ships. Each is ordinary code over `Drawn`, `Input`
-// and `Constraints`, so a program can write its own with the same power
-// (design §3).
+// The widgets the package ships. Each draws with the commands of `Drawn` and
+// reads `Input` through its public queries, so a program can write its own
+// with the same power (design §5.6).
 
 Color _track() => Color.rgb(58, 64, 77);
 Color _face() => Color.rgb(38, 42, 52);
@@ -54,8 +54,8 @@ Drawn draw(this Knob, size Size, input Input) mut {
 	return d;
 }
 
-/// A push button. `clicked` is true for the one frame in which the user
-/// releases the left button over it, after a press over it.
+/// A push button. `draw` sets `clicked`: true when the user released the left
+/// button over the widget in that frame, after a press over it.
 type Button = struct {
 	clicked Bool;
 	_held Bool;
