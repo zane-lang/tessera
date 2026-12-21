@@ -9,6 +9,8 @@ Unit?@primitives$String main(console @capabilities$Console, files @capabilities$
 	checks!geometry();
 	checks!drawLists();
 	checks!pngFiles();
+	checks!damagedPng();
+	checks!emptyShapes();
 	checks!primitives();
 	checks!composition();
 	return checks:finish() ? message {
@@ -97,6 +99,47 @@ Unit pngFiles(this Checks) mut {
 		return this!pass();
 	}
 	this!fail("text that is no PNG file aborts the decoder");
+	return Unit();
+}
+
+// Drawings with nothing to paint leave the paper as it was.
+Unit emptyShapes(this Checks) mut {
+	size gui$Size(16, 16);
+	bare gui$Pixels = render(backdrop(size), size);
+	d gui$Drawn = backdrop(size);
+	d!gui$border(gui$Rect(2, 2, 12, 12), 0, ink());
+	d!gui$line(gui$Point(2, 8.5), gui$Point(14, 8.5), 0, ink());
+	d!gui$rect(gui$Rect(4.5, 2, 0, 12), ink());
+	this!check(String(render(d, size).rgba) == String(bare.rgba), "strokes of no width and empty rectangles paint nothing");
+
+	renderer gui$CpuRenderer();
+	empty gui$Image = renderer!gui$load(gui$Pixels.blank(Int(0), Int(0)));
+	pixel gui$Image = renderer!gui$load(gui$Pixels.blank(Int(1), Int(1)));
+	images gui$Drawn = backdrop(size);
+	images!gui$image(empty, gui$Rect(2, 2, 12, 12));
+	images!gui$image(pixel, gui$Rect(4.5, 2, 0, 12));
+	this!check(String(renderer:gui$render(images, size, Float(1)).rgba) == String(bare.rgba), "an empty image paints nothing");
+
+	// An arc of no sweep is one round dot at its start.
+	dot gui$Drawn = backdrop(size);
+	dot!gui$arc(gui$Point(8.5, 8.5), 5, Float(0), Float(0), 2, ink());
+	p gui$Pixels = render(dot, size);
+	this!check(p:gui$at(Int(14), Int(9)) == ink() and p:gui$at(Int(4), Int(9)) == paper(), "an arc of no sweep paints only its start");
+	return Unit();
+}
+
+// A PNG file whose header survives and whose pixel data ends early.
+Unit damagedPng(this Checks) mut {
+	whole List[U8] = render(backdrop(gui$Size(4, 3)), gui$Size(4, 3)):gui$png():bytes();
+	cut List[U8] = List(U8);
+	loop(45) {
+		(i);
+		cut!push(whole[i]);
+	}
+	broken gui$Pixels = gui$Pixels.fromPng(String(cut)) ? e {
+		return this!pass();
+	}
+	this!fail("a PNG file with damaged pixel data aborts the decoder");
 	return Unit();
 }
 

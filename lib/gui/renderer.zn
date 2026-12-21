@@ -150,6 +150,9 @@ Unit draw(this _Canvas, p _Prim, renderer CpuRenderer) mut {
 			return Unit();
 		}
 		source Pixels = renderer._images[p.image];
+		if(source.width < 1 or source.height < 1) {
+			return Unit();
+		}
 		this!_cover(p, span, shape, source);
 		return Unit();
 	}
