@@ -55,8 +55,8 @@ Unit geometry(this Checks) mut {
 	this!check(moved.x == gui$Px(Float(~3)) and moved.y == gui$Px(Float(~6)), "points add and negate");
 	again gui$Rect = gui$Rect(r:gui$origin(), r:gui$size());
 	this!check(again.x == r.x and again.y == r.y and again.width == r.width and again.height == r.height, "a rectangle rebuilds from its origin and size");
-	// `add` stops the program at a rectangle that is not finite; `isFinite`
-	// is the test it makes.
+	// `add` skips a child whose rectangle is not finite; `isFinite` is the
+	// test it makes.
 	infinite gui$Px = gui$Px(Float(1) / Float(0));
 	this!check(r:gui$isFinite(), "a rectangle of numbers is finite");
 	this!check(~gui$Rect(0, 0, infinite, 4):gui$isFinite(), "an infinite width is not finite");
@@ -74,6 +74,16 @@ Unit drawLists(this Checks) mut {
 	this!check(p.width == 32 and p.height == 32, "a 32 by 32 drawing renders 32 by 32 pixels");
 	this!check(p:gui$at(Int(13), Int(13)) == accent(), "a child draws at its rectangle");
 	this!check(p:gui$at(Int(12), Int(12)) == paper(), "nothing draws before the child's rectangle");
+	// A child at a rectangle that is not finite is skipped, and a later
+	// sibling still draws.
+	infinite gui$Px = gui$Px(Float(1) / Float(0));
+	bad gui$Drawn = backdrop(gui$Size(32, 32));
+	bad!gui$add(gui$Rect(0, 0, infinite, 32), child);
+	bad!gui$add(gui$Rect(infinite - infinite, 0, 32, 32), child);
+	untouched gui$Pixels = render(backdrop(gui$Size(32, 32)), gui$Size(32, 32));
+	this!check(String(render(bad, gui$Size(32, 32)).rgba) == String(untouched.rgba), "a child at an infinite or NaN rectangle draws nothing");
+	bad!gui$add(gui$Rect(12, 12, 8, 8), child);
+	this!check(String(render(bad, gui$Size(32, 32)).rgba) == String(p.rgba), "a sibling after a skipped child still draws");
 	// Scaling doubles the physical size and keeps the logical layout.
 	renderer gui$CpuRenderer();
 	big gui$Pixels = renderer:gui$render(d, gui$Size(32, 32), Float(2));
