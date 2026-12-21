@@ -320,7 +320,7 @@ A runner takes the app as a parameter of kind `gui$App`, such as the parameter `
 
 A desktop program's `main` obtains the window capability through a foreign variable ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1) and hands the app to the runner, as in `windows!gui$run(Synth(...), "Synth")`.
 
-The window library's loop calls back into Zane, and on Windows and macOS it calls back during a window resize, while the loop call has not returned. A context, the pointer C hands back to each callback, is always of a reference type ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8), and an app is a value type. The runner therefore holds the app in a reference type of its own, `type Running[A App] = #struct { app A; ... }`, and passes that as the subject of the foreign loop method. The loop method is `mut`, so a callback declares `this Running[A] mut` and calls `this.app!frame(...)`. App authors never see the wrapper.
+The window library's loop calls back into Zane, and on Windows and macOS it calls back during a window resize, while the loop call has not returned. A context, the pointer C hands back to each callback, is always of a reference type ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8), and an app is a value type. The runner therefore holds the app in a reference type of its own, `type Running[A App] = #struct { app A; ... }`, and passes that as the subject of the foreign loop method. The loop method is generic over `A`, which it may be because `A` appears only inside the type of its context, and C receives every context as the same `void *` ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.1). The loop method is `mut`, so a callback declares `this Running[A] mut` and calls `this.app!frame(...)`. App authors never see the wrapper.
 
 ### 6.2 Plugin hosts
 
@@ -407,6 +407,7 @@ The later steps rely on language features that the specification defines and the
 | --- | --- | --- |
 | Lists of C-compatible structs crossing as `zane_span` | Passing draw lists to the renderer in one call; step 1 works without them by flattening | [`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4 |
 | A foreign method's subject as the context of its callbacks | The desktop runner's loop, which calls back during a window resize | [`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8 |
+| A foreign method generic over its context | The desktop runner's loop method over `Running[A]` | [`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.1 |
 | Veiled values | Runners generic over the app type | [`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.8 |
 | Plugin packages, exported lambdas and C-held objects | Every plugin host | [`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §8 |
 | Several calls on C-held objects at once | A host's main thread and audio thread calling one plugin instance | [`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.7 |
