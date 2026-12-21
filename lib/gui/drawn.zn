@@ -221,22 +221,14 @@ Unit image(this Drawn, image Image, r Rect) mut {
 
 /// Places a child's drawing at `r`: the child's commands move by the
 /// top-left corner of `r` and are clipped to its size, so a child never
-/// draws outside its space (design §4.1). A rectangle that is not finite
-/// stops the program here, at the container that computed it (design §4.3).
+/// draws outside its space (design §4.1). A child whose rectangle is not
+/// finite draws nothing, and the rest of the drawing is unaffected (design
+/// §4.3).
 Unit add(this Drawn, r Rect, child Drawn) mut {
 	if(~r:isFinite()) {
-		_stop();
+		return Unit();
 	}
 	this._items!push(_Item.child(_Child(r, child)));
-	return Unit();
-}
-
-// Stops the program. Neither the spec nor std offers a stop that carries a
-// message yet, so this stops through an index outside an empty list
-// (docs/design.md §4.3 records the question).
-Unit _stop() {
-	none List[Int] = List(Int);
-	gone Int = none[Int(1)];
 	return Unit();
 }
 
