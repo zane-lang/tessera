@@ -29,22 +29,20 @@ Size size(this Knob, c Constraints) => c:fit(Size(48, 48));
 Bool dragging(this Knob) => this._dragging;
 
 Drawn draw(this Knob, size Size, input Input) mut {
-	// The frame of the press moves nothing: its motion may precede the press.
-	if(this._dragging) {
-		this.value = _clamp(this.value - input:mouseDelta().y.value / 200.0);
-	}
-	if(input:pressedIn(Rect(0, 0, size))) {
-		this._dragging = Bool(true);
-	}
-	if(input:released()) {
-		this._dragging = Bool(false);
+	// The events in order, so only the motion between the press and the
+	// release turns the knob.
+	r Rect = Rect(0, 0, size);
+	at Point = input:pointer() + ~input:mouseDelta();
+	in(input.events) {
+		(e);
+		at = this!_follow(e, at, r);
 	}
 	// The scale runs clockwise over three quarters of a turn, from the lower
 	// left to the lower right.
 	start Float = _pi() * 0.75;
 	sweep Float = _pi() * 1.5;
 	center Point = Point(size.width / Float(2), size.height / Float(2));
-	radius Px = _smaller(size.width, size.height) / Float(2) - Px(Float(3));
+	radius Px = _larger(Px(Float(0)), _smaller(size.width, size.height) / Float(2) - Px(Float(3)));
 	d Drawn();
 	d!circle(center, radius * Float(0.72), _face());
 	d!arc(center, radius, start, sweep, 4, _track());
@@ -53,6 +51,29 @@ Drawn draw(this Knob, size Size, input Input) mut {
 	tip Point = Point(math$cos(angle) * radius, math$sin(angle) * radius);
 	d!line(center + _scaledPoint(tip, Float(0.3)), center + _scaledPoint(tip, Float(0.6)), 3, _mark());
 	return d;
+}
+
+// Applies one event to the knob, and returns the pointer's position after it.
+Point _follow(this Knob, e Event, at Point, r Rect) mut => match (e) {
+	p motion {
+		if(this._dragging) {
+			this.value = _clamp(this.value - (p.y - at.y).value / 200.0);
+		}
+		return p;
+	}
+	c press {
+		if(c.button == MouseButton.left and r:contains(c.at)) {
+			this._dragging = Bool(true);
+		}
+		return c.at;
+	}
+	c release {
+		if(c.button == MouseButton.left) {
+			this._dragging = Bool(false);
+		}
+		return c.at;
+	}
+	[wheel, key, text] => at;
 }
 
 /// A push button. `draw` sets `clicked`: true when the user released the left
@@ -78,7 +99,7 @@ Drawn draw(this Button, size Size, input Input) mut {
 	if(input:pressedIn(r)) {
 		this._held = Bool(true);
 	}
-	this.clicked = this._held and over and input:released();
+	this.clicked = this._held and input:releasedIn(r);
 	if(input:released()) {
 		this._held = Bool(false);
 	}
@@ -124,7 +145,7 @@ Drawn draw(this Toggle, size Size, input Input) mut {
 	}
 	d Drawn();
 	d!rect(r, Radii(radius), fill);
-	d!circle(Point(x, size.height / Float(2)), radius - Px(Float(3)), _mark());
+	d!circle(Point(x, size.height / Float(2)), _larger(Px(Float(0)), radius - Px(Float(3))), _mark());
 	return d;
 }
 
@@ -152,25 +173,19 @@ Drawn draw(this TextField, size Size, input Input) mut {
 	padding Px = Px(Float(8));
 	// The parent may have set a shorter text since the last frame.
 	this._cursor = this:cursor();
-	if(input:pressed()) {
-		this.focused = input:pressedIn(r);
-	}
-	if(input:pressedIn(r)) {
-		before TextRun(this.text, standardFont, _fontSize());
-		this._cursor = before:offsetAt(Point(input:pointer().x - padding + this._scroll, 0));
+	in(input.events) {
+		(e);
+		this!_edit(e, r, padding);
 	}
 	focused Bool = this.focused;
-	if(focused) {
-		in(input.events) {
-			(e);
-			this!_edit(e);
-		}
-	}
 	run TextRun(this.text, standardFont, _fontSize());
 	caret Px = run:cursor(this._cursor).x;
-	// Scrolls by the least distance that shows the cursor.
+	// Scrolls by the least distance that shows the cursor, and never past the
+	// end of the text.
 	inner Rect = Rect(padding, 0, _larger(Px(Float(0)), size.width - padding * Float(2)), size.height);
-	this._scroll = _larger(Px(Float(0)), _larger(caret - inner.width + Px(Float(1)), _smaller(this._scroll, caret)));
+	room Px = inner.width - Px(Float(1));
+	kept Px = _smaller(this._scroll, _smaller(caret, run.size.width - room));
+	this._scroll = _larger(Px(Float(0)), _larger(caret - room, kept));
 	line Drawn();
 	top Px = (size.height - run.lineHeight) / Float(2);
 	line!text(run, Point(~this._scroll, top), _mark());
@@ -186,8 +201,23 @@ Drawn draw(this TextField, size Size, input Input) mut {
 	return d;
 }
 
-Unit _edit(this TextField, e Event) mut => match (e) {
+// Applies one event to the field, which covers `r`. Its text starts `padding`
+// from the left edge.
+Unit _edit(this TextField, e Event, r Rect, padding Px) mut => match (e) {
+	c press {
+		if(c.button == MouseButton.left) {
+			this.focused = r:contains(c.at);
+			if(r:contains(c.at)) {
+				run TextRun(this.text, standardFont, _fontSize());
+				this._cursor = run:offsetAt(Point(c.at.x - padding + this._scroll, 0));
+			}
+		}
+		return Unit();
+	}
 	t text {
+		if(~this.focused) {
+			return Unit();
+		}
 		// Control characters are keys, not text.
 		if(~t:isEmpty() and 32 <= Int(t:byteAt(Int(1))) and ~(Int(t:byteAt(Int(1))) == 127)) {
 			at Int = this._cursor;
@@ -196,12 +226,12 @@ Unit _edit(this TextField, e Event) mut => match (e) {
 		return Unit();
 	}
 	k key {
-		if(k.down) {
+		if(k.down and this.focused) {
 			this!_press(k.code);
 		}
 		return Unit();
 	}
-	[motion, press, release, wheel] => Unit();
+	[motion, release, wheel] => Unit();
 }
 
 Unit _press(this TextField, code Int) mut {
