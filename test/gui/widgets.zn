@@ -97,8 +97,9 @@ Unit widgets(this Checks) mut {
 
 	wide gui$Size(72, 28);
 	room gui$Constraints = gui$Constraints.loose(gui$Size(200, 200));
-	button gui$Button();
-	this!check(sameSize(button:gui$size(room), wide), "a button has a natural size");
+	button gui$Button("Play");
+	natural gui$Size = button:gui$size(room);
+	this!check(natural.width == gui$textSize("Play", gui$standardFont, 13).width + gui$Px(Float(24)), "a button is as wide as its caption and padding");
 	this!golden("button", shown(button!gui$draw(wide, idle()), wide));
 	this!golden("button-held", shown(button!gui$draw(wide, clickFrame(gui$Point(10, 10), Bool(true))), wide));
 	this!check(~button.clicked, "a press alone is no click");

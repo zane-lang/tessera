@@ -38,14 +38,16 @@ type _Child = struct {
 
 _Child(rect Rect, drawn Drawn) => init{ rect; drawn; }
 
-// The shapes a primitive takes. Every renderer draws each one from the same
-// signed distance (shape.zn), so every renderer draws the same edges.
+// The shapes a primitive takes. Every renderer draws each one but a glyph
+// from the same signed distance (shape.zn), so every renderer draws the same
+// edges. A glyph's coverage comes from the font (font.h).
 Int _rectShape() => Int(1);
 Int _shadowShape() => Int(2);
 Int _ellipseShape() => Int(3);
 Int _arcShape() => Int(4);
 Int _segmentShape() => Int(5);
 Int _imageShape() => Int(6);
+Int _glyphShape() => Int(7);
 
 // One primitive, laid out for the renderers. Coordinates are logical pixels
 // in the drawing's own space until flattening moves them to window space.
@@ -55,7 +57,9 @@ Int _imageShape() => Int(6);
 // `stroke` is a border's or a line's width, 0 for a filled shape; the
 // paint's `style` is 0 solid, 1 linear and 2 radial, from `(gx0, gy0)` to
 // `(gx1, gy1)` or out to `gr`; the clip rectangle runs from `(cx0, cy0)` to
-// `(cx1, cy1)`, and a pixel is drawn only when its centre lies inside it.
+// `(cx1, cy1)`, and a pixel is drawn only when its centre lies inside it. A
+// glyph has its origin at `(x0, y0)`, its font size in `r0`, its number in
+// `glyph` and its font in `font`.
 type _Prim = struct {
 	shape Int;
 	x0 Float;
@@ -81,6 +85,8 @@ type _Prim = struct {
 	cx1 Float;
 	cy1 Float;
 	image Int;
+	font Int;
+	glyph Int;
 }
 
 _Prim(shape Int) => init{
@@ -108,6 +114,8 @@ _Prim(shape Int) => init{
 	cx1 = _infinity();
 	cy1 = _infinity();
 	image = Int(0);
+	font = Int(0);
+	glyph = Int(0);
 }
 
 Float _infinity() => Float(1) / Float(0);
@@ -218,6 +226,24 @@ Unit image(this Drawn, image Image, r Rect) mut {
 	p.image = image.id;
 	return this!_push(p);
 }
+
+/// Draws the laid-out text `run` with its top-left corner at `at`.
+Unit text(this Drawn, run TextRun, at Point, color Color) mut {
+	in(run.glyphs) {
+		(g);
+		origin Point = at + g.origin;
+		p _Prim = _boxed(_glyphShape(), Rect(origin.x, origin.y, 0, 0), Paint.solid(color));
+		p.r0 = run.fontSize.value;
+		p.font = run.font;
+		p.glyph = g.id;
+		this!_push(p);
+	}
+	return Unit();
+}
+
+/// Lays out `text` and draws it with its top-left corner at `at`.
+Unit text(this Drawn, text String, font Font, fontSize Px, at Point, color Color) mut =>
+	this!text(TextRun(text, font, fontSize), at, color);
 
 /// Places a child's drawing at `r`: the child's commands move by the
 /// top-left corner of `r` and are clipped to its size, so a child never

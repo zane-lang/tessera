@@ -11,6 +11,7 @@ Color _track() => Color.rgb(58, 64, 77);
 Color _face() => Color.rgb(38, 42, 52);
 Color _lit() => Color.rgb(86, 156, 255);
 Color _mark() => Color.rgb(236, 239, 244);
+Px _fontSize() => Px(Float(13));
 
 /// A rotary knob for a value from 0 to 1. Dragging up raises the value, and
 /// a drag of 200 logical pixels covers the whole range.
@@ -57,14 +58,19 @@ Drawn draw(this Knob, size Size, input Input) mut {
 /// A push button. `draw` sets `clicked`: true when the user released the left
 /// button over the widget in that frame, after a press over it.
 type Button = struct {
+	caption String;
 	clicked Bool;
 	_held Bool;
 }
 
-Button() => init{ clicked = Bool(false); _held = Bool(false); }
+Button(caption String) => init{ caption; clicked = Bool(false); _held = Bool(false); }
 
-/// 72 by 28 logical pixels, where the constraints allow it.
-Size size(this Button, c Constraints) => c:fit(Size(72, 28));
+/// The caption's size with 12 logical pixels on the left and right and 6
+/// above and below, where the constraints allow it.
+Size size(this Button, c Constraints) {
+	text Size = textSize(this.caption, standardFont, _fontSize());
+	return c:fit(Size(text.width + Px(Float(24)), text.height + Px(Float(12))));
+}
 
 Drawn draw(this Button, size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
@@ -79,6 +85,8 @@ Drawn draw(this Button, size Size, input Input) mut {
 	d Drawn();
 	d!rect(r, Radii(6), _buttonFill(this._held and over, over));
 	d!border(r, Radii(6), 1, _track());
+	run TextRun(this.caption, standardFont, _fontSize());
+	d!text(run, Point((size.width - run.size.width) / Float(2), (size.height - run.size.height) / Float(2)), _mark());
 	return d;
 }
 
@@ -118,6 +126,115 @@ Drawn draw(this Toggle, size Size, input Input) mut {
 	d!rect(r, Radii(radius), fill);
 	d!circle(Point(x, size.height / Float(2)), radius - Px(Float(3)), _mark());
 	return d;
+}
+
+/// A line of text the user edits. A click inside the field focuses it and
+/// places the cursor, and a click elsewhere drops the focus. The focused
+/// field takes the typed text and the keys that move the cursor or delete.
+type TextField = struct {
+	text String;
+	focused Bool;
+	// The cursor's byte offset, and how far the text has scrolled left.
+	_cursor Int;
+	_scroll Px;
+}
+
+TextField(text String) => init{ text; focused = Bool(false); _cursor = text:byteCount(); _scroll = Px(Float(0)); }
+
+/// The cursor's position, a byte offset into the text.
+Int cursor(this TextField) => math$min(this._cursor, this.text:byteCount());
+
+/// 160 logical pixels wide and one line high, where the constraints allow it.
+Size size(this TextField, c Constraints) => c:fit(Size(Px(Float(160)), standardFont:lineHeight(_fontSize()) + Px(Float(12))));
+
+Drawn draw(this TextField, size Size, input Input) mut {
+	r Rect = Rect(0, 0, size);
+	padding Px = Px(Float(8));
+	// The parent may have set a shorter text since the last frame.
+	this._cursor = this:cursor();
+	if(input:pressed()) {
+		this.focused = input:pressedIn(r);
+	}
+	if(input:pressedIn(r)) {
+		before TextRun(this.text, standardFont, _fontSize());
+		this._cursor = before:offsetAt(Point(input:pointer().x - padding + this._scroll, 0));
+	}
+	focused Bool = this.focused;
+	if(focused) {
+		in(input.events) {
+			(e);
+			this!_edit(e);
+		}
+	}
+	run TextRun(this.text, standardFont, _fontSize());
+	caret Px = run:cursor(this._cursor).x;
+	// Scrolls by the least distance that shows the cursor.
+	inner Rect = Rect(padding, 0, _larger(Px(Float(0)), size.width - padding * Float(2)), size.height);
+	this._scroll = _larger(Px(Float(0)), _larger(caret - inner.width + Px(Float(1)), _smaller(this._scroll, caret)));
+	line Drawn();
+	top Px = (size.height - run.lineHeight) / Float(2);
+	line!text(run, Point(~this._scroll, top), _mark());
+	edge Color = _track();
+	if(focused) {
+		line!rect(Rect(caret - this._scroll, top, 1, run.lineHeight), _lit());
+		edge = _lit();
+	}
+	d Drawn();
+	d!rect(r, Radii(4), _face());
+	d!add(inner, line);
+	d!border(r, Radii(4), 1, edge);
+	return d;
+}
+
+Unit _edit(this TextField, e Event) mut => match (e) {
+	t text {
+		// Control characters are keys, not text.
+		if(~t:isEmpty() and 32 <= Int(t:byteAt(Int(1))) and ~(Int(t:byteAt(Int(1))) == 127)) {
+			at Int = this._cursor;
+			this!_replace(at, at, t);
+		}
+		return Unit();
+	}
+	k key {
+		if(k.down) {
+			this!_press(k.code);
+		}
+		return Unit();
+	}
+	[motion, press, release, wheel] => Unit();
+}
+
+Unit _press(this TextField, code Int) mut {
+	at Int = this._cursor;
+	before Int = previousCursor(this.text, at);
+	after Int = nextCursor(this.text, at);
+	if(code == KeyPress.backspace) {
+		return this!_replace(before, at, String(""));
+	}
+	if(code == KeyPress.delete) {
+		return this!_replace(at, after, String(""));
+	}
+	if(code == KeyPress.left) {
+		this._cursor = before;
+	}
+	if(code == KeyPress.right) {
+		this._cursor = after;
+	}
+	if(code == KeyPress.home) {
+		this._cursor = Int(0);
+	}
+	if(code == KeyPress.end) {
+		this._cursor = this.text:byteCount();
+	}
+	return Unit();
+}
+
+// Replaces the bytes between two offsets and puts the cursor after them.
+Unit _replace(this TextField, from Int, to Int, with String) mut {
+	count Int = this.text:byteCount();
+	this.text = this.text:slice(Int(1), from) + with + this.text:slice(to + 1, count - to);
+	this._cursor = from + with:byteCount();
+	return Unit();
 }
 
 Point _scaledPoint(p Point, by Float) => Point(p.x * by, p.y * by);

@@ -22,13 +22,27 @@ type Click = struct {
 Click(at Point, button MouseButton) => init{ at; button; }
 
 /// A key that went down or up. `code` is the Unicode code point the key
-/// types without modifiers.
+/// types without modifiers, or one of the constants below for a key that
+/// types none.
 type KeyPress = struct {
 	code Int;
 	down Bool;
 }
 
 KeyPress(code Int, down Bool) => init{ code; down; }
+
+KeyPress.backspace Int(8);
+KeyPress.tab Int(9);
+KeyPress.enter Int(13);
+KeyPress.escape Int(27);
+KeyPress.delete Int(127);
+// Keys without a code point take codes from Unicode's private use area.
+KeyPress.end Int(57395);
+KeyPress.home Int(57396);
+KeyPress.left Int(57397);
+KeyPress.up Int(57398);
+KeyPress.right Int(57399);
+KeyPress.down Int(57400);
 
 /// One raw event of the window, in the order the window reported it.
 type Event = variant {
@@ -130,6 +144,19 @@ Point pointer(this Input) => this._to;
 
 /// Whether the pointer is inside `r`, and no popup covers it there.
 Bool over(this Input, r Rect) => ~this._covered and r:contains(this._to);
+
+/// Whether the left button went down, wherever the pointer was.
+Bool pressed(this Input) {
+	found Bool = Bool(false);
+	in(this.events) {
+		(e);
+		found = found or match (e) {
+			c press => c.button == MouseButton.left;
+			[motion, release, wheel, key, text] => Bool(false);
+		}
+	}
+	return found;
+}
 
 /// Whether the left button went down inside `r`.
 Bool pressedIn(this Input, r Rect) => this:pressedIn(r, MouseButton.left);

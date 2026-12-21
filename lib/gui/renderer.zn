@@ -28,9 +28,24 @@ Color at(this Pixels, column Int, row Int) {
 /// desktop runner's renderer (design §3.3).
 type CpuRenderer = struct {
 	_images List[Pixels];
+	// The font files, the standard font first.
+	_fonts List[String];
 }
 
-CpuRenderer() => init{ _images = List(Pixels); }
+CpuRenderer() => init{ _images = List(Pixels); _fonts = List([String(_fontStandard())]); }
+
+/// Adds the TrueType or OpenType font in `file` to the renderer's table and
+/// returns the font. Aborts when the decoder cannot read the file. The
+/// decoder does not check the offsets in a font file, so `file` must come
+/// from a source the program trusts.
+Font?Unit loadFont(this CpuRenderer, file String) mut {
+	font Font = Font._read(this._fonts:size() + 1, file);
+	if(font._glyphs:size() == 0) {
+		abort Unit();
+	}
+	this._fonts!push(file);
+	return font;
+}
 
 /// Adds `pixels` to the renderer's table, one physical pixel per logical
 /// pixel, and returns the handle that draws it.
@@ -143,6 +158,12 @@ _Span _reach(p _Prim, width Int, height Int) {
 }
 
 Unit draw(this _Canvas, p _Prim, renderer CpuRenderer) mut {
+	if(p.shape == _glyphShape()) {
+		if(p.font < 1 or renderer._fonts:size() < p.font) {
+			return Unit();
+		}
+		return this!_glyph(p, renderer._fonts[p.font]);
+	}
 	span _Span = _reach(p, this.width, this.height);
 	shape _Shape = _Shape(p);
 	if(p.shape == _imageShape()) {
@@ -157,6 +178,35 @@ Unit draw(this _Canvas, p _Prim, renderer CpuRenderer) mut {
 		return Unit();
 	}
 	this!_cover(p, span, shape, Pixels.blank(Int(0), Int(0)));
+	return Unit();
+}
+
+// Draws a glyph from its coverage. The glyph keeps its fraction of a pixel
+// across the line, and its baseline moves to the nearest pixel edge, which
+// keeps horizontal stems sharp.
+Unit _glyph(this _Canvas, p _Prim, file String) mut {
+	left Float = math$floor(p.x0);
+	baseline Int = Int.truncate(math$floor(p.y0 + 0.5));
+	bitmap String = String(_fontGlyph(file, I32.wrap(p.glyph), F32.round(p.r0), F32.round(p.x0 - left), F32.round(Float(0))));
+	if(bitmap:byteCount() < 16) {
+		return Unit();
+	}
+	x Int = Int.truncate(left) + _int32(bitmap, Int(0));
+	y Int = baseline + _int32(bitmap, Int(4));
+	width Int = _int32(bitmap, Int(8));
+	loop(_int32(bitmap, Int(12))) {
+		(i);
+		row Int = y + i;
+		cy Float = Float(row) - 0.5;
+		guard(row < 1 or this.height < row or cy < p.cy0 or ~(cy < p.cy1));
+		loop(width) {
+			(j);
+			column Int = x + j;
+			cx Float = Float(column) - 0.5;
+			guard(column < 1 or this.width < column or cx < p.cx0 or ~(cx < p.cx1));
+			this!_blend(column, row, p.first, Float(Int(bitmap:byteAt(16 + (i - 1) * width + j))) / 255.0);
+		}
+	}
 	return Unit();
 }
 

@@ -1,0 +1,178 @@
+package gui;
+
+import std.core$;
+import std.math;
+
+/// One glyph of a laid-out run: its number in the font, and its origin on
+/// the baseline, measured from the top-left corner of the run.
+type Glyph = struct {
+	id Int;
+	origin Point;
+}
+
+Glyph(id Int, origin Point) => init{ id; origin; }
+
+/// A text laid out in one font and size: its glyphs in place, its size and
+/// its cursor positions. A cursor position is a byte offset into the UTF-8
+/// text, from 0 before the first byte to the text's length. A shaping
+/// library can produce the same type, so no widget depends on how the
+/// glyphs were chosen (design §7.1).
+type TextRun = struct {
+	font Int;
+	fontSize Px;
+	glyphs List[Glyph];
+	size Size;
+	lineHeight Px;
+	_stops List[_Stop];
+}
+
+// A place the cursor may stand: a byte offset, and the top of its line.
+type _Stop = struct {
+	offset Int;
+	at Point;
+}
+
+_Stop(offset Int, at Point) => init{ offset; at; }
+
+/// Lays out `text` from left to right, one glyph per code point. A line feed
+/// starts a new line, and nothing wraps.
+TextRun(text String, font Font, fontSize Px) {
+	glyphs List[Glyph] = List(Glyph);
+	stops List[_Stop] = List(_Stop);
+	height Px = font:lineHeight(fontSize);
+	ascent Px = fontSize * (font.ascent + font.lineGap / 2.0);
+	pen Point = Point(0, 0);
+	width Px = Px(Float(0));
+	offset Int = Int(0);
+	loop(text:byteCount()) {
+		(i);
+		// The bytes inside a character start no glyph of their own.
+		guard(i <= offset);
+		stops!push(_Stop(offset, pen));
+		c _Character = _decode(text, offset);
+		offset = offset + c.length;
+		newLine Bool = c.code == 10;
+		if(newLine) {
+			pen = Point(Px(Float(0)), pen.y + height);
+		}
+		if(~newLine) {
+			glyph _FontGlyph = font:_glyph(c.code);
+			glyphs!push(Glyph(glyph.glyph, Point(pen.x, pen.y + ascent)));
+			pen = Point(pen.x + fontSize * glyph.advance, pen.y);
+			width = _larger(width, pen.x);
+		}
+	}
+	stops!push(_Stop(offset, pen));
+	return init{ font = font.id; fontSize; glyphs; size = Size(width, pen.y + height); lineHeight = height; _stops = stops; }
+}
+
+/// The size of `text` in `font` at `fontSize`, for a widget's `size` method.
+Size textSize(text String, font Font, fontSize Px) {
+	return TextRun(text, font, fontSize).size;
+}
+
+/// The top of the cursor at the byte offset `offset`, measured from the
+/// top-left corner of the run; the cursor is one `lineHeight` tall. An
+/// offset inside a character gives the position before it.
+Point cursor(this TextRun, offset Int) {
+	at Point = Point(0, 0);
+	in(this._stops) {
+		(s);
+		if(s.offset <= offset) {
+			at = s.at;
+		}
+	}
+	return at;
+}
+
+/// The byte offset of the cursor position nearest to the point `p`: on the
+/// line at the height of `p`, or on the nearest line.
+Int offsetAt(this TextRun, p Point) {
+	last Px = this._stops[this._stops:size()].at.y;
+	best Int = Int(0);
+	distance Px = unbounded;
+	in(this._stops) {
+		(s);
+		below Bool = s.at.y + this.lineHeight <= p.y and s.at.y < last;
+		above Bool = p.y < s.at.y and Px(Float(0)) < s.at.y;
+		away Px = p.x - s.at.x;
+		if(away < Px(Float(0))) {
+			away = ~away;
+		}
+		if(~below and ~above and away < distance) {
+			best = s.offset;
+			distance = away;
+		}
+	}
+	return best;
+}
+
+/// The cursor position after `offset` in `text`, or the end of the text.
+/// Every widget moves its cursor through this function and
+/// `previousCursor`, which step over one code point; a later version can
+/// step over a whole grapheme cluster (design §7.1).
+Int nextCursor(text String, offset Int) {
+	if(text:byteCount() <= offset) {
+		return text:byteCount();
+	}
+	return offset + _decode(text, offset).length;
+}
+
+/// The cursor position before `offset` in `text`, or 0 at the start.
+Int previousCursor(text String, offset Int) {
+	before Int = Int(0);
+	at Int = Int(0);
+	loop(math$min(offset, text:byteCount())) {
+		(i);
+		guard(i <= at);
+		before = at;
+		at = nextCursor(text, at);
+	}
+	return before;
+}
+
+// A character decoded from UTF-8: its code point and its length in bytes.
+type _Character = struct {
+	code Int;
+	length Int;
+}
+
+_Character(code Int, length Int) => init{ code; length; }
+
+// The character after the first `offset` bytes. A byte that starts no valid
+// character decodes alone as U+FFFD, the replacement character.
+_Character _decode(text String, offset Int) {
+	first Int = Int(text:byteAt(offset + 1));
+	invalid _Character(Int(65533), Int(1));
+	if(first < 128) {
+		return _Character(first, Int(1));
+	}
+	length Int = Int(2);
+	code Int = first - 192;
+	least Int = Int(128);
+	if(224 <= first) {
+		length = Int(3);
+		code = first - 224;
+		least = Int(2048);
+	}
+	if(240 <= first) {
+		length = Int(4);
+		code = first - 240;
+		least = Int(65536);
+	}
+	if(first < 194 or 244 < first or text:byteCount() < offset + length) {
+		return invalid;
+	}
+	whole Bool = Bool(true);
+	loop(2, length) {
+		(i);
+		next Int = Int(text:byteAt(offset + i));
+		whole = whole and 128 <= next and next < 192;
+		code = code * 64 + next - 128;
+	}
+	surrogate Bool = 55296 <= code and code < 57344;
+	if(~whole or code < least or 1114111 < code or surrogate) {
+		return invalid;
+	}
+	return _Character(code, length);
+}
