@@ -29,6 +29,21 @@ c [
     system   Xext                                         *-linux-*
     system   m                                            *-linux-*
     system   dl                                           *-linux-*
+    system   user32                                       *-windows-*
+    system   gdi32                                        *-windows-*
+    system   dwmapi                                       *-windows-*
+    system   shell32                                      *-windows-*
+    system   shlwapi                                      *-windows-*
+    system   ws2_32                                       *-windows-*
+    system   userenv                                      *-windows-*
+    system   bcrypt                                       *-windows-*
+    system   ntdll                                        *-windows-*
+    system   ole32                                        *-windows-*
+    system   oleaut32                                     *-windows-*
+    system   opengl32                                     *-windows-*
+    system   d3dcompiler_47                               *-windows-*
+    system   propsys                                      *-windows-*
+    system   unwind                                       *-windows-*
     archive  "https://github.com/zane-lang/tessera/releases/download/wgpu-native-v29.0.1.1/libwgpu_native-linux-x86_64.a#sha256=011dc082d31c060202e519548fdc2163974b3d2042e64be95f5d143ce03dfbd4"  x86_64-*-linux-*
     archive  "https://github.com/zane-lang/tessera/releases/download/wgpu-native-v29.0.1.1/libwgpu_native-linux-aarch64.a#sha256=15b28059923b0d65e560ac40b35cfec1b8dc94f35383adadb5ac1eb7f890b64c"  aarch64-*-linux-*
     archive  "https://github.com/zane-lang/tessera/releases/download/wgpu-native-v29.0.1.1/libwgpu_native-windows-x86_64.a#sha256=0b5206ac8313a33d5f276417328ed8d077e1c0cc1b25f3a700da6dd0f284b326"  x86_64-*-windows-*
