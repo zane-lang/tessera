@@ -36,8 +36,8 @@ CpuRenderer() => init{ _images = List(Pixels); _fonts = List([String(_fontStanda
 
 /// Adds the TrueType or OpenType font in `file` to the renderer's table and
 /// returns the font. Aborts when the decoder cannot read the file, or when
-/// the font maps no character. The decoder does not check the offsets in a font file, so `file` must come
-/// from a source the program trusts.
+/// the font maps no character. The decoder does not check the offsets in a
+/// font file, so `file` must come from a source the program trusts.
 Font?Unit loadFont(this CpuRenderer, file String) mut {
 	font Font = Font._read(this._fonts:size() + 1, file);
 	if(font._glyphs:size() == 0) {

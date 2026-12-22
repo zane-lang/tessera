@@ -100,7 +100,7 @@ type Running[A App] = #struct {
 	_app A;
 	_windows &Windows;
 	// The pointer and the time of the last frame; `_time` is negative before
-	// the first one.
+	// the first frame.
 	_pointer Point;
 	_time Float;
 }

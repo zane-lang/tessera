@@ -51,7 +51,7 @@ struct tessera_gpu {
   size_t quad_capacity;
   WGPUTexture atlas;
   WGPUBindGroup frame_group;
-  /* The texture of each image, made by its first use, and the blank one that
+  /* The texture of each image, made by its first use, and the blank texture that
      stands in where a quad needs none. */
   image_texture *images;
   size_t image_count;
@@ -460,9 +460,9 @@ typedef struct {
 
 static float limited(float v) { return v < -1e6f ? -1e6f : v > 1e6f ? 1e6f : v; }
 
-/* The quads of `list` that draw something. A glyph's box becomes its pixels,
+/* The quads of `list` that cover a pixel. A glyph's box becomes its pixels,
    and its `gx0` and `gy0` its place in the atlas. The clip's infinite sides
-   become finite, since WGSL promises no infinities. */
+   become finite, since a WGSL compiler may assume that no value is infinite. */
 static prepared prepare(tessera_gpu *gpu, zane_span list) {
   prepared out = {larger(NULL, list.count + 1, sizeof(tessera_quad)), 0, false};
   const tessera_quad *from = list.data;

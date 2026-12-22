@@ -340,7 +340,25 @@ A runner takes the app as a parameter of kind `gui$App`, such as the parameter `
 
 ### 6.1 The desktop runner
 
-A desktop program's `main` obtains the window capability through a foreign variable ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1) and hands the app to the runner, as in `windows!gui$run(Synth(...), "Synth")`.
+A desktop program's `main` obtains the window capability through a foreign variable ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1) and hands the app to the runner, through a `gui$Desktop`:
+
+```zane
+Unit?@primitives$String main(windows gui$Windows) {
+    desktop gui$Desktop(windows);
+    ran Unit = desktop!gui$run(Synth(...), "Synth") ? reason {
+        abort @primitives$String(reason);
+    }
+    return ran;
+}
+```
+
+`gui$Desktop` is a reference type that holds the capability, as `Console` does in `std`. The runner keeps a reference to the capability while the loop runs, and a method cannot keep its own subject, so `run` is not a method of `gui$Windows`. `run` returns when the user closes the window. It aborts with a reason when the window cannot open or the GPU fails. Its optional last argument is the window's size in logical pixels, 800 by 600 without it.
+
+`gui$Desktop` also holds the GPU renderer's tables: `desktop!load(pixels)` adds an image and `desktop!loadFont(file)` adds a font (§3.3, §7.1). `desktop!render(d, size, scale)` draws a `gui$Drawn` on the GPU into pixels, without a window.
+
+The runner draws one frame each time the display shows one, and at most 250 a second on a display that makes no frame wait. A wheel's line scrolls 48 logical pixels. The window is black where the app draws nothing.
+
+The runner supports Linux with X11, and Windows on x86-64. On macOS every verb of `gui$Desktop` that draws aborts or draws nothing, because pugl's macOS code is Objective-C, which the toolchain does not compile, so pugl needs an `archive` row there.
 
 The window library's loop calls back into Zane, and on Windows and macOS it calls back during a window resize, while the loop call has not returned. A context, the pointer C hands back to each callback, is always of a reference type ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8), and an app is a value type. The runner therefore holds the app in a reference type of its own, `type Running[A App] = #struct { app A; ... }`, and passes that as the subject of the foreign loop method. The loop method is generic over `A`, which it may be because `A` appears only inside the type of its context, and C receives every context as the same `void *` ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.1). The loop method is `mut`, so a callback declares `this Running[A] mut` and calls `this.app!frame(...)`. App authors never see the wrapper.
 
@@ -380,7 +398,7 @@ The first version draws the primitives most UI needs:
 
 Filled Bézier paths, such as an envelope curve with its area filled, come later.
 
-The GUI needs no graphics intrinsics: drawing is library code over the FFI, and intrinsics stay reserved for what the compiler must understand. The WebGPU renderer (step 3) passes draw lists to C as lists of C-compatible structs, which cross as `zane_span` views ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4), so vertex and command data need neither flattening into `List[F32]` nor one foreign call per command.
+The GUI needs no graphics intrinsics: drawing is library code over the FFI, and intrinsics stay reserved for what the compiler must understand. The WebGPU renderer passes draw lists to C as lists of C-compatible structs, which cross as `zane_span` views ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4), so vertex and command data need neither flattening into `List[F32]` nor one foreign call per command.
 
 ### 7.1 Text that is ready for Unicode
 
@@ -395,7 +413,7 @@ A widget whose size depends on its text measures the text with `gui$textSize(tex
 | Name | Result |
 | --- | --- |
 | `gui$standardFont` | the font the package ships, a subset of Inter Regular for Latin, Greek and Cyrillic text; every renderer holds it as font 1 |
-| `renderer!loadFont(file)` | the font in a TrueType or OpenType file, added to the renderer's table; aborts when `stb_truetype` cannot read the file or the font maps no character |
+| `renderer!loadFont(file)` | the font in a TrueType or OpenType file, added to the renderer's table; `renderer` is a `gui$CpuRenderer` or a `gui$Desktop`. It aborts when `stb_truetype` cannot read the file or the font maps no character |
 | `gui$TextRun(text, font, fontSize)` | the laid-out text: its glyphs, its `size` and its cursor positions |
 | `run:cursor(offset)`, `run:offsetAt(p)` | the place of the cursor at a byte offset, and the offset nearest to a point |
 | `gui$nextCursor(text, offset)`, `gui$previousCursor(text, offset)` | the cursor positions around `offset`; both step over one code point |
@@ -422,7 +440,7 @@ Each command takes its geometry in the widget's own logical pixels, and a fill t
 
 ## 8. Rendering stack
 
-The stack has five layers, each reached through Zane's C interface. These are recommendations, not yet tried.
+The stack has five layers, each reached through Zane's C interface. The build uses pugl, `wgpu-native`, `stb_truetype` and the CPU renderer. FreeType, HarfBuzz and ThorVG are recommendations, not yet tried.
 
 | Layer | Recommendation | Reason |
 | --- | --- | --- |
@@ -436,11 +454,21 @@ The toolchain compiles only C17 from source ([`ffi.md`](https://github.com/zane-
 
 ### 8.1 The CPU renderer
 
-`gui$CpuRenderer` flattens a `gui$Drawn` into one list of primitives in window coordinates, each with its clip rectangle, and draws each primitive except a glyph from a signed distance: a rounded rectangle, an ellipse, a stroked arc and a line segment, with gradients and images as paints over them. For each of these shapes, a pixel's coverage is the part of a one-pixel ramp across the edge that lies inside the shape. A shadow is a rounded rectangle whose coverage falls off smoothly across its blur width instead, and a pixel is clipped by whether its centre lies inside the clip rectangle. The WebGPU renderer of step 3 evaluates the same distances, so the two renderers draw the same edges.
+`gui$CpuRenderer` flattens a `gui$Drawn` into one list of primitives in window coordinates, each with its clip rectangle, and draws each primitive except a glyph from a signed distance: a rounded rectangle, an ellipse, a stroked arc and a line segment, with gradients and images as paints over them. For each of these shapes, a pixel's coverage is the part of a one-pixel ramp across the edge that lies inside the shape. A shadow is a rounded rectangle whose coverage falls off smoothly across its blur width instead, and a pixel is clipped by whether its centre lies inside the clip rectangle. The WebGPU renderer (§8.2) evaluates the same distances, so the two renderers draw the same edges.
 
-A glyph's coverage comes from `stb_truetype` instead, for a size of at most 8192 physical pixels per em; a larger glyph does not draw. The renderer moves the baseline to the nearest pixel edge, which keeps horizontal stems sharp, and keeps the glyph's fraction of a pixel along the line.
+A glyph's coverage comes from `stb_truetype` instead, for a size of at most 8192 physical pixels per em; a larger glyph does not draw. The renderer moves the baseline to the nearest pixel edge, which keeps horizontal stems sharp, and moves the glyph to the nearest quarter of a pixel along the line, so the WebGPU renderer keeps at most four images of a glyph at one size.
 
 The renderer is Zane code, so a test runs it anywhere. Golden images are PNG files, which the vendored `stb_image_write` and `stb_image` encode and decode through foreign verbs that write only the memory they allocate. A golden check allows a difference of 2 in each channel, because arcs use `sin` and `cos`, whose results may differ between platforms ([`math.md`](https://github.com/zane-lang/spec/blob/main/spec/math.md) §2.2).
+
+### 8.2 The WebGPU renderer
+
+`gui$Desktop` draws the same list of primitives as the CPU renderer. Zane passes the whole list to C in one call, and one shader draws each primitive as an instanced quad. Both renderers take glyph coverage from the same C function, and the WebGPU renderer keeps it in an atlas of 2048 by 2048 pixels. A glyph too large for the atlas does not draw. An image or a rendered picture has at most 8192 pixels a side.
+
+The test package `test/desktop` draws scenes with both renderers and compares the pixels. It allows a difference of 3 in each channel, because the GPU computes in 32-bit floats and the CPU renderer in 64-bit ones. The tests need a Vulkan or OpenGL driver, which may be Mesa's software driver, and no window.
+
+Each program that imports `gui` links the desktop runner, including one that draws only with `gui$CpuRenderer`. On Linux a build therefore needs the X11 development files.
+
+### 8.3 Foreign capabilities
 
 Windows, the GPU and the clipboard are foreign capabilities ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1). A frame that touches them is therefore never folded at compile time, and a reader sees which code touches the screen.
 

@@ -9,7 +9,43 @@ The design divides the library into two packages:
 | `gui` | The widget protocol: `gui$Drawn`, `gui$Input`, `gui$Constraints`, the length type `gui$Px`, the drawing primitives, the text API, the renderers and the desktop runner |
 | `layout` | Optional layout helpers, such as `layout$Row`, that turn measured sizes into rectangles; `gui` never depends on them |
 
-[`docs/design.md`](docs/design.md) records the design, the decisions behind it and the order of implementation. The repository builds steps 1, 2, 4 and 5 of the design's §10: the `gui` package holds the geometry types, the draw list `gui$Drawn` with its drawing primitives, the CPU renderer `gui$CpuRenderer`, which draws a `gui$Drawn` into pixels that golden-image tests compare, `gui$Constraints`, `gui$Input`, text layout with `gui$TextRun` and `gui$standardFont`, and the widgets `gui$Knob`, `gui$Button`, `gui$Toggle` and `gui$TextField`. The `layout` package holds `layout$Row`, `layout$Column`, `layout$Flex`, `layout$Stack` and `layout$Grid`. The desktop runner arrives in step 3.
+[`docs/design.md`](docs/design.md) records the design, the decisions behind it and the order of implementation. The repository builds steps 1 to 5 of the design's §10: the `gui` package holds the geometry types, the draw list `gui$Drawn` with its drawing primitives, the CPU renderer `gui$CpuRenderer`, which draws a `gui$Drawn` into pixels that golden-image tests compare, `gui$Constraints`, `gui$Input`, text layout with `gui$TextRun` and `gui$standardFont`, the desktop runner `gui$Desktop`, which opens a window and draws on the GPU, and the widgets `gui$Knob`, `gui$Button`, `gui$Toggle` and `gui$TextField`. The `layout` package holds `layout$Row`, `layout$Column`, `layout$Flex`, `layout$Stack` and `layout$Grid`.
+
+## Running an app in a window
+
+An app is a value type with a `frame` method. `gui$Desktop` runs it:
+
+```zane
+package hello;
+
+import std.core$;
+import gui$;
+
+type Hello = struct {
+	solo Toggle;
+}
+
+Hello(solo Toggle) => init{ solo; }
+
+Drawn frame(this Hello, input Input, size Size) mut {
+	free Constraints = Constraints.loose(size);
+	place Rect = Rect(Point(20, 20), this.solo:size(free));
+	d Drawn();
+	d!rect(Rect(0, 0, size), Color.rgb(24, 26, 32));
+	d!add(place, this.solo!draw(place:size(), input:within(place)));
+	return d;
+}
+
+Unit?@primitives$String main(windows Windows) {
+	desktop Desktop(windows);
+	ran Unit = desktop!run(Hello(Toggle(Bool(true))), "Hello") ? reason {
+		abort @primitives$String(reason);
+	}
+	return ran;
+}
+```
+
+The runner works on Linux with X11 and on Windows. macOS is not supported yet.
 
 ## Building and testing
 
@@ -20,7 +56,15 @@ zane toolchain install "$(awk '$1 == "zane-version" { print $2 }' zane.coda)"
 zane test
 ```
 
-The test package `test/layout` checks the rectangles the layouts compute. The test package `test/gui` draws scenes with the CPU renderer and compares each image with a PNG file in `test/gui/golden/`. A check fails when a channel of any pixel differs by more than 2. A failing check writes the image it drew as `NAME.actual.png` beside the golden image. When the golden image is missing, the check writes it from the run and fails, so a person looks at every new image before it becomes the reference.
+On Linux, every program that imports `gui` needs the X11 development files, and `test/desktop` needs a Vulkan driver. On Debian and Ubuntu:
+
+```sh
+sudo apt-get install libx11-dev libxcursor-dev libxrandr-dev libxext-dev mesa-vulkan-drivers
+```
+
+A build for another architecture needs that architecture's X11 files, and a C compiler that finds them in `ZANE_CC`.
+
+The test package `test/desktop` draws scenes on the GPU and compares them with the CPU renderer's pixels. The test package `test/layout` checks the rectangles the layouts compute. The test package `test/gui` draws scenes with the CPU renderer and compares each image with a PNG file in `test/gui/golden/`. A check fails when a channel of any pixel differs by more than 2. A failing check writes the image it drew as `NAME.actual.png` beside the golden image. When the golden image is missing, the check writes it from the run and fails, so a person looks at every new image before it becomes the reference.
 
 A widget with state is a value `struct` with a `size` method and a `draw` method, and a widget without state may be a plain function:
 
