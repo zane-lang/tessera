@@ -62,6 +62,8 @@ struct tessera_gpu {
   glyph_slot *glyphs;
   size_t glyph_count, glyph_capacity;
   int atlas_x, atlas_y, atlas_row;
+  /* Whether the last frame found the surface lost. */
+  bool lost;
   char error[TESSERA_ERROR];
 };
 
@@ -77,6 +79,10 @@ static void *larger(void *old, size_t count, size_t size) {
   if (grown == NULL) abort();
   return grown;
 }
+
+/* wgpu-native starts no thread of its own: it runs each callback inside the
+   call that finds the result, on the caller's thread. The callbacks below
+   therefore write plain fields. */
 
 /* What a request for an adapter or a device answered. */
 typedef struct {
@@ -101,16 +107,19 @@ static void on_device(WGPURequestDeviceStatus status, WGPUDevice device, WGPUStr
   if (status != WGPURequestDeviceStatus_Success) describe(a->error, "the GPU refused a device", message);
 }
 
+/* Records why the renderer stops. The first reason stays. */
+static void report(tessera_gpu *gpu, const char *what, WGPUStringView detail) {
+  if (gpu->error[0] == 0) describe(gpu->error, what, detail);
+}
+
 static void on_error(WGPUDevice const *device, WGPUErrorType type, WGPUStringView message, void *userdata, void *unused) {
   (void)device, (void)type, (void)unused;
-  tessera_gpu *gpu = userdata;
-  if (gpu->error[0] == 0) describe(gpu->error, "the GPU reported an error", message);
+  report(userdata, "the GPU reported an error", message);
 }
 
 static void on_lost(WGPUDevice const *device, WGPUDeviceLostReason reason, WGPUStringView message, void *userdata, void *unused) {
   (void)device, (void)unused;
-  tessera_gpu *gpu = userdata;
-  if (reason != WGPUDeviceLostReason_Destroyed && gpu->error[0] == 0) describe(gpu->error, "the GPU was lost", message);
+  if (reason != WGPUDeviceLostReason_Destroyed) report(userdata, "the GPU was lost", message);
 }
 
 static void *awaited(tessera_gpu *gpu, answer *a) {
@@ -586,16 +595,25 @@ void tessera_gpu_present(tessera_gpu *gpu, zane_span quads) {
   wgpuSurfaceGetCurrentTexture(gpu->surface, &current);
   if (current.status != WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal &&
       current.status != WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal) {
-    /* The window changed under the surface, or shows nothing now. The next
-       frame draws into a surface configured again. */
     if (current.texture != NULL) wgpuTextureRelease(current.texture);
-    if (current.status != WGPUSurfaceGetCurrentTextureStatus_Timeout) tessera_gpu_resize(gpu, gpu->width, gpu->height);
+    bool lost = current.status == WGPUSurfaceGetCurrentTextureStatus_Lost;
+    if (lost && gpu->lost)
+      report(gpu, "the GPU lost the window's surface", text(""));
+    else if (lost || current.status == WGPUSurfaceGetCurrentTextureStatus_Outdated)
+      /* The window changed under the surface. The next frame draws into a
+         surface configured again. */
+      tessera_gpu_resize(gpu, gpu->width, gpu->height);
+    else if (current.status == WGPUSurfaceGetCurrentTextureStatus_Error)
+      report(gpu, "the GPU cannot draw into the window", text(""));
+    /* A timeout or a hidden window needs nothing: the next frame may draw. */
+    gpu->lost = lost;
     return;
   }
+  gpu->lost = false;
   WGPUTextureView view = wgpuTextureCreateView(current.texture, NULL);
   draw(gpu, view, (WGPUColor){0, 0, 0, 1}, quads, NULL, NULL);
   wgpuTextureViewRelease(view);
-  wgpuSurfacePresent(gpu->surface);
+  if (wgpuSurfacePresent(gpu->surface) != WGPUStatus_Success) report(gpu, "the GPU cannot show the window's frame", text(""));
   wgpuTextureRelease(current.texture);
 }
 
@@ -633,18 +651,16 @@ zane_bytes tessera_failure(const tessera_windows *windows) {
   return (zane_bytes){(const uint8_t *)windows->failure, strlen(windows->failure)};
 }
 
-/* The renderer for images, made by its first use, or null with the reason in
-   `failure`. */
-static tessera_gpu *offscreen_gpu(tessera_windows *windows) {
+bool tessera_offscreen(tessera_windows *windows) {
   if (windows->offscreen == NULL) {
     char error[TESSERA_ERROR];
     windows->offscreen = tessera_gpu_new(windows, NULL, error);
     if (windows->offscreen == NULL) failed(windows, error);
   }
-  return windows->offscreen;
+  return windows->offscreen != NULL;
 }
 
-static tessera_gpu *gpu_of(tessera_windows *windows, bool offscreen) { return offscreen ? offscreen_gpu(windows) : windows->window; }
+static tessera_gpu *gpu_of(tessera_windows *windows, bool offscreen) { return offscreen ? windows->offscreen : windows->window; }
 
 int32_t tessera_missing(tessera_windows *windows, zane_span quads, int32_t after, bool offscreen) {
   tessera_gpu *gpu = gpu_of(windows, offscreen);
@@ -686,8 +702,8 @@ static void on_mapped(WGPUMapAsyncStatus status, WGPUStringView message, void *u
 
 zane_bytes tessera_render(tessera_windows *windows, zane_span quads, int32_t width, int32_t height) {
   if (width < 1 || height < 1 || width > LARGEST_SIDE || height > LARGEST_SIDE) return failed(windows, "an image has from 1 to 8192 pixels a side");
-  tessera_gpu *gpu = offscreen_gpu(windows);
-  if (gpu == NULL) return (zane_bytes){NULL, 0};
+  tessera_gpu *gpu = windows->offscreen;
+  if (gpu == NULL) return failed(windows, "the renderer for images is not open");
   gpu->width = (uint32_t)width;
   gpu->height = (uint32_t)height;
   size_t row = ((size_t)width * 4 + 255) / 256 * 256, size = row * (size_t)height;

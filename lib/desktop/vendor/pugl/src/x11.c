@@ -1106,20 +1106,33 @@ getAtomProperty(const PuglView* const view,
   int           actualFormat = 0;
   unsigned long bytesAfter   = 0;
 
-  return (XGetWindowProperty(view->world->impl->display,
-                             window,
-                             property,
-                             0,
-                             LONG_MAX,
-                             False,
-                             XA_ATOM,
-                             &actualType,
-                             &actualFormat,
-                             numValues,
-                             &bytesAfter,
-                             (unsigned char**)values) == Success)
-           ? PUGL_SUCCESS
-           : PUGL_FAILURE;
+  if (XGetWindowProperty(view->world->impl->display,
+                         window,
+                         property,
+                         0,
+                         LONG_MAX,
+                         False,
+                         XA_ATOM,
+                         &actualType,
+                         &actualFormat,
+                         numValues,
+                         &bytesAfter,
+                         (unsigned char**)values) != Success) {
+    return PUGL_FAILURE;
+  }
+
+  // An absent property has no type, and succeeds with no values
+  if (actualType != None &&
+      (actualType != XA_ATOM || actualFormat != 32 || bytesAfter)) {
+    if (*values) {
+      XFree(*values);
+    }
+    *values    = NULL;
+    *numValues = 0;
+    return PUGL_FAILURE;
+  }
+
+  return PUGL_SUCCESS;
 }
 
 static PuglX11Clipboard*
@@ -1200,6 +1213,11 @@ setClipboardFormats(PuglView* const         view,
   }
 
   board->numFormats = 0;
+
+  // Keep the arrays for an empty list, since realloc may free them for size 0
+  if (!numFormats) {
+    return PUGL_SUCCESS;
+  }
 
   // Enlarge formats array
   Atom* const newFormats =

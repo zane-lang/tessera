@@ -33,6 +33,15 @@ void *tessera_metal_layer(const PuglView *view);
    common displays, whose own wait then paces the loop. */
 #define SHORTEST_FRAME (1.0 / 250.0)
 
+/* `puglUpdate` returns at once for a shorter wait than this, in seconds. On
+   Windows it also returns this much before the end of a longer one. */
+#define SHORTEST_WAIT 0.002
+#if defined(_WIN32)
+#  define EARLY_RETURN SHORTEST_WAIT
+#else
+#  define EARLY_RETURN 0.0
+#endif
+
 /* The timer that draws while the window system holds the loop, as Windows
    and macOS do while the user resizes a window. */
 enum { RESIZE_TIMER = 1 };
@@ -50,6 +59,8 @@ typedef struct {
   size_t event_count, event_capacity;
   uint32_t width, height;
   double scale;
+  /* When the last frame began, in seconds. */
+  double began;
   bool closed, drew;
 } window;
 
@@ -84,7 +95,8 @@ static void frame(window *w) {
   zane_span span = {events, w->event_count};
   /* `on_frame` runs no event loop, so no event arrives until it returns. */
   w->event_count = 0;
-  w->on_frame(w->app, span, w->width / w->scale, w->height / w->scale, w->scale, puglGetTime(w->world));
+  w->began = puglGetTime(w->world);
+  w->on_frame(w->app, span, w->width / w->scale, w->height / w->scale, w->scale, w->began);
   w->drew = true;
   if (tessera_gpu_error(w->gpu) != NULL) w->closed = true;
 }
@@ -200,11 +212,10 @@ static void run(window *w, tessera_windows *windows, const char *title, double w
      presents. `wait` paces the loop where nothing else does. */
   double wait = 0.0;
   while (!w->closed) {
-    double start = puglGetTime(w->world);
     w->drew = false;
     puglUpdate(w->world, wait);
-    double spent = puglGetTime(w->world) - start - wait;
-    wait = !w->drew ? FRAME_PERIOD : spent < SHORTEST_FRAME ? SHORTEST_FRAME - fmax(spent, 0.0) : 0.0;
+    double left = w->began + SHORTEST_FRAME - puglGetTime(w->world);
+    wait = !w->drew ? FRAME_PERIOD : left > 0.0 ? fmax(left, SHORTEST_WAIT) + EARLY_RETURN : 0.0;
   }
   windows->window = NULL;
   const char *reported = tessera_gpu_error(w->gpu);

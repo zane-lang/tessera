@@ -568,7 +568,9 @@ initMouseEvent(PuglEvent* event,
 
   if (press) {
     SetCapture(view->impl->hwnd);
-  } else {
+  } else if (!(GetKeyState(VK_LBUTTON) < 0 || GetKeyState(VK_RBUTTON) < 0 ||
+               GetKeyState(VK_MBUTTON) < 0 || GetKeyState(VK_XBUTTON1) < 0 ||
+               GetKeyState(VK_XBUTTON2) < 0)) {
     ReleaseCapture();
   }
 
@@ -604,7 +606,7 @@ static uint32_t
 puglDecodeUTF16(const wchar_t* buf, const int len)
 {
   const uint32_t c0 = buf[0];
-  const uint32_t c1 = buf[0];
+  const uint32_t c1 = len > 1 ? buf[1] : 0U;
   if (c0 >= 0xD800U && c0 < 0xDC00U) {
     if (len < 2) {
       return 0xFFFD; // Surrogate, but length is only 1
@@ -670,17 +672,35 @@ initKeyEvent(PuglKeyEvent* event,
 static void
 initCharEvent(PuglEvent* event, PuglView* view, WPARAM wParam, LPARAM lParam)
 {
-  const wchar_t utf16[2] = {(wchar_t)(wParam & 0xFFFFU),
-                            (wchar_t)((wParam >> 16U) & 0xFFFFU)};
+  // Each message has one code unit, so a surrogate pair arrives as two
+  const wchar_t unit = (wchar_t)(wParam & 0xFFFFU);
+  const wchar_t high = view->impl->highSurrogate;
+
+  view->impl->highSurrogate = 0;
+  if (unit >= 0xD800U && unit < 0xDC00U) {
+    view->impl->highSurrogate = unit;
+    return;
+  }
+
+  wchar_t utf16[2] = {unit, 0};
+  int     len      = 1;
+  if (unit >= 0xDC00U && unit < 0xE000U) {
+    if (!high) {
+      return;
+    }
+
+    utf16[0] = high;
+    utf16[1] = unit;
+    len      = 2;
+  }
 
   initKeyEvent(&event->key, view, true, wParam, lParam);
   event->type           = PUGL_TEXT;
-  event->text.character = puglDecodeUTF16(utf16, 2);
+  event->text.character = puglDecodeUTF16(utf16, len);
 
-  if (!WideCharToMultiByte(
-        CP_UTF8, 0, utf16, 2, event->text.string, 8, NULL, NULL)) {
-    memset(event->text.string, 0, 8);
-  }
+  memset(event->text.string, 0, 8);
+  WideCharToMultiByte(
+    CP_UTF8, 0, utf16, len, event->text.string, 8, NULL, NULL);
 }
 
 static bool

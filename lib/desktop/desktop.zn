@@ -11,6 +11,7 @@ type Windows = #extern{ cType = "tessera_windows"; global = "tessera_desktop"; }
 @primitives$I32 _loadImage(this Windows, width @primitives$I32, height @primitives$I32, rgba @primitives$String) mut foreign "tessera_load_image";
 @primitives$I32 _loadFont(this Windows, file @primitives$String) mut foreign "tessera_load_font";
 @primitives$Unit _present(this Windows, quads @primitives$List[_Quad]) mut foreign "tessera_present";
+@primitives$Bool _offscreen(this Windows) mut foreign "tessera_offscreen";
 @primitives$I32 _missing(this Windows, quads @primitives$List[_Quad], after @primitives$I32, offscreen @primitives$Bool) mut foreign "tessera_missing";
 @primitives$Bool _place(this Windows, quads @primitives$List[_Quad], index @primitives$I32, coverage @primitives$String, offscreen @primitives$Bool) mut foreign "tessera_place";
 @primitives$Unit _forget(this Windows, offscreen @primitives$Bool) mut foreign "tessera_forget";
@@ -67,6 +68,9 @@ Font?Unit loadFont(this Desktop, file String) mut {
 Pixels?String render(this Desktop, d Drawn, size Size, scale Float) mut {
 	width Int = Int.truncate(math$ceil(size.width.value * scale));
 	height Int = Int.truncate(math$ceil(size.height.value * scale));
+	if(~Bool(this._windows!_offscreen())) {
+		abort String(this._windows:_failure());
+	}
 	quads @primitives$List[_Quad] = _quads(d, scale);
 	this._windows!_prepare(quads, Bool(true));
 	rgba String = String(this._windows!_render(quads, _side(width), _side(height)));
@@ -335,6 +339,10 @@ Bool _fill(this Windows, quads @primitives$List[_Quad], offscreen Bool) mut {
 		if(~(number == font)) {
 			font = number;
 			file = String(this:_fontFile(q.font));
+			// C keeps no file for the shipped font.
+			if(number == 1) {
+				file = standardFontFile();
+			}
 		}
 		x Float = Float(F32(q.x0));
 		coverage String = glyphCoverage(file, Int(I32(q.glyph)), Float(F32(q.r0)), x - math$floor(x));

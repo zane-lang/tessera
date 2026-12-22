@@ -39,6 +39,7 @@ struct PuglInternalsImpl {
   bool            maximized;
   bool            fullscreen;
   bool            activated;
+  wchar_t         highSurrogate;
 };
 
 PUGL_API PuglWinPFD

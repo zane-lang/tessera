@@ -53,11 +53,15 @@ zane_bytes tessera_run(void *app, zane_bytes title, double width, double height,
    functions, `offscreen` picks the renderer for images, and false the renderer
    of the window whose frame is running, and `quads` is a list of `tessera_quad`s.
 
+   The verbs with `offscreen` use the renderer for images when it is true, and
+   the window's otherwise. `tessera_offscreen` makes the renderer for images
+   when there is none, and returns whether there is one.
    `tessera_missing` returns the number, counted from 1, of the first quad
    after the first `after` ones whose glyph the atlas lacks, or 0 when there
    is none. `tessera_place` adds the glyph of quad number `index`, from the
    bytes of `glyphCoverage` in font.zn, and returns false when the atlas is
    full. `tessera_forget` empties the atlas. */
+bool tessera_offscreen(tessera_windows *windows);
 int32_t tessera_missing(tessera_windows *windows, zane_span quads, int32_t after, bool offscreen);
 bool tessera_place(tessera_windows *windows, zane_span quads, int32_t index, zane_bytes coverage, bool offscreen);
 void tessera_forget(tessera_windows *windows, bool offscreen);
@@ -75,5 +79,6 @@ void tessera_present(tessera_windows *windows, zane_span quads);
    `tessera_failure` then returns the reason. */
 zane_bytes tessera_render(tessera_windows *windows, zane_span quads, int32_t width, int32_t height);
 
-/* Why the last `tessera_render` drew nothing. */
+/* Why the last `tessera_offscreen` made no renderer, or the last
+   `tessera_render` drew nothing. */
 zane_bytes tessera_failure(const tessera_windows *windows);

@@ -198,6 +198,12 @@ Unit texts(this Scenes) mut {
 	bold!gui$text("12a", digits, 20, gui$Point(6, 4), ink());
 	this!same("a loaded font", bold, size);
 
+	// The shipped font's glyphs here are new to the atlas.
+	mixed gui$Drawn = backdrop(size);
+	mixed!gui$text("12a", digits, 21, gui$Point(6, 4), ink());
+	mixed!gui$text("Standard", gui$standardFont, 17, gui$Point(6, 34), ink());
+	this!same("the shipped font after a loaded one", mixed, size);
+
 	bad Bool = Bool(false);
 	refused gui$Font = this.gpu!desktop$loadFont("no font") ? e {
 		bad = Bool(true);
