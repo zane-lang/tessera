@@ -41,3 +41,14 @@ gui$Drawn draw(this Knob, size gui$Size, input gui$Input) mut {
 ```
 
 Host-format libraries, such as [`clap`](https://github.com/zane-lang/clap), run a tessera app inside a plugin host.
+
+## License
+
+tessera's own code is under the [MIT No Attribution](LICENSE) license, so a program may include it without a notice. These components keep licenses of their own, and whoever distributes a program that contains one follows that license:
+
+| Component | Where | License |
+| --- | --- | --- |
+| [Inter](https://github.com/rsms/inter), the standard font | `lib/gui/vendor/inter.h`, `test/gui/fonts/` | [SIL Open Font License 1.1](lib/gui/vendor/inter-LICENSE.txt) |
+| [stb](https://github.com/nothings/stb) | `lib/gui/vendor/stb_*.h` | Public domain or MIT, at the user's choice; each file ends with the text |
+| [wgpu-native](https://github.com/gfx-rs/wgpu-native) | The prebuilt libraries of a `native-N` release | [MIT](native/licenses/wgpu-native-LICENSE.MIT.txt) or [Apache 2.0](native/licenses/wgpu-native-LICENSE.APACHE.txt), at the user's choice |
+| [pugl](https://github.com/lv2/pugl) | The prebuilt libraries of a `native-N` release | [ISC](native/licenses/pugl-COPYING.txt) |
