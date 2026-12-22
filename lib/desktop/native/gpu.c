@@ -250,8 +250,6 @@ static WGPURenderPipeline new_pipeline(tessera_gpu *gpu) {
   return pipeline;
 }
 
-/* The surface's format whose bytes the display shows as they are, since the
-   shader's colours are sRGB values already. */
 /* How frames reach the display. Fifo waits for the display, which paces the
    desktop runner's loop. A host's timer paces an embedded view, and a wait
    would hold up the host's own window, so a mode that never waits comes
@@ -265,6 +263,8 @@ static WGPUPresentMode choose_present_mode(const WGPUSurfaceCapabilities *can, b
   return chosen;
 }
 
+/* The surface's format whose bytes the display shows as they are, since the
+   shader's colours are sRGB values already. */
 static bool choose_format(tessera_gpu *gpu, bool paced, char *error) {
   gpu->format = WGPUTextureFormat_RGBA8Unorm;
   if (gpu->surface == NULL) return true;

@@ -1,6 +1,7 @@
 /* A view inside a window that a host owns, such as a plugin's editor. The
-   host owns the event loop too, so every function here returns at once, and
-   the program calls them from the host's timer. */
+   host owns the event loop too, so the functions here return at once, and
+   the program calls them from the host's timer. Only opening a view waits,
+   until the GPU is ready. */
 
 #include <math.h>
 #include <stdio.h>
@@ -28,7 +29,7 @@ struct tessera_embedded {
   bool hidden;
   /* Whether pugl still has to report the size after a change. */
   bool unreported;
-  /* The renderer that `tessera_present` drew with before this frame. */
+  /* `windows->window` before this frame. */
   tessera_gpu *outer;
 };
 
@@ -87,9 +88,16 @@ static void show(tessera_embedded *e) {
 #endif
 }
 
-static void resize(tessera_embedded *e) {
+static void set_size(tessera_embedded *e) {
   e->unreported = true;
   puglSetSizeHint(e->view.view, PUGL_CURRENT_SIZE, tessera_view_span(&e->view, e->width), tessera_view_span(&e->view, e->height));
+}
+
+static void resize(tessera_embedded *e) {
+  if (!is_open(e)) return;
+  guard(e);
+  set_size(e);
+  unguard();
 }
 
 tessera_embedded *tessera_embedded_new(tessera_windows *windows) {
@@ -122,7 +130,7 @@ zane_bytes tessera_embedded_open(tessera_embedded *e, int64_t parent, double wid
   guard(e);
   puglSetParent(e->view.view, (PuglNativeView)parent);
   if (tessera_view_open(&e->view, e->windows, width, height, false, error)) {
-    resize(e);
+    set_size(e);
     show(e);
   } else {
     tessera_view_close(&e->view);
@@ -140,13 +148,13 @@ double tessera_embedded_scale(tessera_embedded *e) {
 void tessera_embedded_set_scale(tessera_embedded *e, double scale) {
   if (!(scale > 0.0) || !isfinite(scale)) return;
   e->view.host_scale = e->view.scale = scale;
-  if (is_open(e)) resize(e);
+  resize(e);
 }
 
 void tessera_embedded_resize(tessera_embedded *e, double width, double height) {
   e->width = width;
   e->height = height;
-  if (is_open(e)) resize(e);
+  resize(e);
 }
 
 void tessera_embedded_set_hidden(tessera_embedded *e, bool hidden) {

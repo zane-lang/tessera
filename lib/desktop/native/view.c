@@ -100,6 +100,10 @@ bool tessera_view_connect(tessera_view *v, PuglWorldType type, void *handle, Pug
   if (type == PUGL_MODULE) snprintf(name, sizeof name, "tessera-%p", (void *)&tessera_desktop);
   puglSetWorldString(v->world, PUGL_CLASS_NAME, name);
   v->view = puglNewView(v->world);
+  if (v->view == NULL) {
+    snprintf(error, TESSERA_ERROR, "the window system gives no view");
+    return false;
+  }
   puglSetHandle(v->view, handle);
 #if defined(__APPLE__)
   puglSetBackend(v->view, tessera_metal_backend());

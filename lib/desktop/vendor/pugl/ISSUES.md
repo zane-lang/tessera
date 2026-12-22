@@ -60,12 +60,12 @@ These matter for a view embedded in a host's window. tessera's C code avoids the
 
 ### Embedded views on macOS
 
-Found by reading `src/mac.m`. Nobody has reproduced these.
+Found by reading pugl's `src/mac.m` at the commit that `native/pins.sh` names. Nobody has reproduced these.
 
 - `puglHide` and `puglShow` change only a window of pugl's own, so they do not hide or show an embedded view. `embedded.c` sends `setHidden:` to the view.
 - `puglRealize` gives the draw view of an embedded view no size. `embedded.c` sets the size after it opens the view.
 - pugl reports a new size or scale only when the view next draws. `embedded.c` asks for a redraw until the report arrives.
-- Two plugins with a copy of pugl each define Objective-C classes with the same names, such as `PuglWrapperView`. The Objective-C runtime then logs a warning. Each copy should still use its own classes, because the compiled code refers to them directly.
+- Two plugins with a copy of pugl each define Objective-C classes with the same names, such as `PuglWrapperView` and tessera's own `TesseraMetalView`. The Objective-C runtime then logs a warning. Each copy should still use its own classes, because the compiled code refers to them directly.
 
 ## Not changed
 

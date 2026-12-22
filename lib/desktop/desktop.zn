@@ -157,7 +157,7 @@ Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, sca
 /// A view inside a window that a host owns, such as a plugin's editor in the
 /// window of an audio program (design §6.2). The host runs the event loop, so
 /// the program calls `input` and `draw` from the host's timer, on the thread
-/// that runs the host's windows. No method waits.
+/// that runs the host's windows. Only `open` waits, until the GPU is ready.
 type Embedded = #struct {
 	_view View;
 	_windows &Windows;
@@ -211,13 +211,14 @@ Unit?String open(this Embedded, parent Int, size Size) mut {
 		abort failure;
 	}
 	this._size = size;
+	this._pointer = Point(0, 0);
 	this._time = ~Float(1);
 	return Unit();
 }
 
 /// Closes the view, which `open` may open again. Closing a closed view does
-/// nothing. A program closes the view before the host destroys the parent
-/// window.
+/// nothing. When the host destroys the parent window first, the view closes at
+/// the next `input`.
 Unit close(this Embedded) mut {
 	this._view!_close();
 	return Unit();
@@ -268,7 +269,8 @@ Input input(this Embedded, time Float) mut {
 	return input;
 }
 
-/// Draws `d` into the view. Draws nothing while the view is closed or hidden.
+/// Draws `d` into the view. Draws nothing while the view is closed or hidden,
+/// or before the window system has reported its size.
 /// Aborts with the reason when the GPU fails, after which the view draws
 /// again once it was closed and opened.
 Unit?String draw(this Embedded, d Drawn) mut {

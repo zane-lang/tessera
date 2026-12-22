@@ -79,10 +79,14 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	editor.view!desktop$close();
 	checks!check(editor!child() == 0, "a closed view leaves the host's window");
 	checks!check(editor!open(small), "a closed view opens again");
+	checks!check(editor.view!desktop$input(Float(5.5)):gui$pointer().x.value == 0.0, "a view opened again forgets the pointer");
 	checks!check(editor!shows(small, Float(1.5), 150, 120), "a view opened again draws");
 
 	// A host that destroys its window before it closes the view.
 	host!destroy(editor.parent);
+	editor.view!desktop$resize(large);
+	editor.view!desktop$setHidden(Bool(true));
+	editor.view!desktop$setHidden(Bool(false));
 	checks!check(editor.view!desktop$input(Float(6)).events:size() == 0, "a view without its parent window has no events");
 	checks!check(editor!draw(scene(small)), "a view without its parent window draws nothing");
 	host!destroy(second.parent);

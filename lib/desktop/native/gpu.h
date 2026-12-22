@@ -21,7 +21,7 @@ struct tessera_windows {
   /* The fonts the program loaded, from number 2. */
   tessera_font *fonts;
   size_t font_count;
-  /* The renderer of the window whose frame is running. */
+  /* The renderer of the window or the embedded view whose frame is running. */
   tessera_gpu *window;
   /* The renderer that draws into images, made by its first use. */
   tessera_gpu *offscreen;

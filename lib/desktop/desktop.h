@@ -49,9 +49,9 @@ int32_t tessera_load_font(tessera_windows *windows, zane_bytes file);
 zane_bytes tessera_run(void *app, zane_bytes title, double width, double height,
                        void (*on_frame)(void *app, zane_span events, double width, double height, double scale, double time));
 
-/* A view inside a window that a host owns. The host runs the event loop, so
-   none of these functions waits, and all of them run on the thread that runs
-   the host's windows. Sizes are logical pixels. */
+/* A view inside a window that a host owns. The host runs the event loop, and
+   all of these functions run on the thread that runs the host's windows. Only
+   `tessera_embedded_open` waits, until the GPU is ready. Sizes are logical pixels. */
 typedef struct tessera_embedded tessera_embedded;
 
 /* The view's size, and how many events arrived since the last update. */

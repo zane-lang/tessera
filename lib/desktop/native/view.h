@@ -33,7 +33,7 @@ bool tessera_view_connect(tessera_view *v, PuglWorldType type, void *handle, Pug
 bool tessera_view_open(tessera_view *v, tessera_windows *windows, double width, double height, bool paced, char *error);
 
 /* Handles the events that a window and an embedded view share: a new size,
-   and the pointer, wheel and key events. */
+   and the pointer, wheel, key and text events. */
 void tessera_view_event(tessera_view *v, const PuglEvent *event);
 
 /* Closes the view and releases what it holds. */
@@ -42,7 +42,7 @@ void tessera_view_close(tessera_view *v);
 /* A side of `size` logical pixels as pugl takes it, in physical pixels. */
 PuglSpan tessera_view_span(const tessera_view *v, double size);
 
-/* `text` in memory that Zane releases. */
+/* A copy of `text`, which Zane releases. */
 zane_bytes tessera_reason(const char *text);
 
 #endif
