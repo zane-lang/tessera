@@ -1,7 +1,8 @@
 /* A view inside a window that a host owns, such as a plugin's editor. The
    host owns the event loop too, so the functions here return at once, and
-   the program calls them from the host's timer. Only opening a view waits,
-   until the GPU is ready. */
+   the program calls them from the host's timer. Opening a view waits until the
+   GPU is ready, and a frame waits for the display where the GPU offers no
+   other way (gpu.c). */
 
 #include <math.h>
 #include <stdio.h>
@@ -15,7 +16,9 @@
 #if defined(__APPLE__)
 #  include <objc/message.h>
 #  include <objc/runtime.h>
-#elif !defined(_WIN32)
+#elif defined(_WIN32)
+#  include <windows.h>
+#else
 #  include <X11/Xlib.h>
 #endif
 
@@ -55,7 +58,9 @@ static void guard(tessera_embedded *e) {
 }
 
 static void unguard(void) {
-  XSetErrorHandler(host_handler);
+  XErrorHandler last = XSetErrorHandler(host_handler);
+  /* Another thread of the host may have set a handler meanwhile. */
+  if (last != on_x_error) XSetErrorHandler(last);
   guarded = NULL;
 }
 #endif
@@ -68,6 +73,20 @@ static PuglStatus on_event(PuglView *view, const PuglEvent *event) {
 }
 
 static bool is_open(const tessera_embedded *e) { return e->view.gpu != NULL; }
+
+/* Whether the window system has destroyed the view, as it does when the host
+   destroys the parent window. Pugl notices only on X11. */
+static bool is_orphan(const tessera_embedded *e) {
+  PuglNativeView native = puglGetNativeView(e->view.view);
+#if defined(__APPLE__)
+  /* Pugl holds on to the view, and a parent lets go of it at its end. */
+  return ((id (*)(id, SEL))objc_msgSend)((id)native, sel_registerName("superview")) == NULL;
+#elif defined(_WIN32)
+  return !IsWindow((HWND)native);
+#else
+  return native == 0;
+#endif
+}
 
 static bool connect(tessera_embedded *e, char *error) {
   if (e->view.view != NULL) return true;
@@ -131,6 +150,7 @@ zane_bytes tessera_embedded_open(tessera_embedded *e, int64_t parent, double wid
   puglSetParent(e->view.view, (PuglNativeView)parent);
   if (tessera_view_open(&e->view, e->windows, width, height, false, error)) {
     set_size(e);
+    e->hidden = false;
     show(e);
   } else {
     tessera_view_close(&e->view);
@@ -185,10 +205,11 @@ tessera_collected tessera_embedded_update(tessera_embedded *e) {
     guard(e);
     puglUpdate(v->world, 0.0);
     unguard();
-    /* The window system destroys the view with the host's window. */
-    if (puglGetNativeView(v->view) == 0) tessera_embedded_close(e);
+    if (is_orphan(e)) tessera_embedded_close(e);
   }
   if (!is_open(e)) return (tessera_collected){e->width, e->height, 0};
+  /* Before the window system's first report. */
+  if (v->width == 0 || v->height == 0) return (tessera_collected){e->width, e->height, (int32_t)v->event_count};
   return (tessera_collected){v->width / v->scale, v->height / v->scale, (int32_t)v->event_count};
 }
 
@@ -197,6 +218,8 @@ tessera_event tessera_embedded_event(tessera_embedded *e) {
   return e->next_event < v->event_count ? v->events[e->next_event++] : (tessera_event){0};
 }
 
+/* `present` draws into this view until `tessera_embedded_end`, so no other
+   view of the same `tessera_windows` may begin before then. */
 bool tessera_embedded_begin(tessera_embedded *e) {
   if (!is_open(e) || e->hidden || e->view.width == 0 || e->view.height == 0) return false;
   e->outer = e->windows->window;

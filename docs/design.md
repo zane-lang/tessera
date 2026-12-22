@@ -390,11 +390,11 @@ A host-format library draws the app in the host's window with an **embedded view
 | `view!input(time)`, `view:size()` | the `gui$Input` with every event since the last call, and the size that belongs to it |
 | `view!draw(d)` | draws a `gui$Drawn` into the view. Aborts with the reason when the GPU fails |
 
-The host owns the event loop and calls the library on a timer, so only `open` waits, until the GPU is ready. The view presents a frame without waiting for the display where the GPU offers such a mode, because several plugins share the host's main thread and each wait would hold up all of them. The desktop runner does wait, which paces its loop (§6.1).
+The host owns the event loop and calls the library on a timer. `open` waits until the GPU is ready. `draw` presents a frame without waiting for the display where the GPU offers such a mode, because several plugins share the host's main thread and each wait would hold up all of them. Where the GPU offers none, `draw` waits for the display. The desktop runner does wait, which paces its loop (§6.1).
 
 The view's C code queues pugl's events in C, and `input` reads the queue. On X11 the events arrive when `input` asks pugl for them, and on Windows and macOS also between two calls, when the host's loop hands them to the view. No C code calls back into Zane, so the view needs no callback context, unlike the runner's loop.
 
-A process may hold several plugins, each with its own copy of tessera and pugl. Windows finds a window class by its name, so each copy names its class after an address of its own. On X11, a host may destroy its window before it closes the view. The view's window is then gone too, and a request that names it is an X11 error, on which Xlib by default ends the process. The view therefore ignores X11 errors on its own connection while it runs pugl, and hands all others to the host's handler.
+A process may hold several plugins, each with its own copy of tessera and pugl. Windows finds a window class by its name, so each copy names its class after an address of its own. On X11, a host may destroy its window before it closes the view. The view's window is then gone too, and a request that names it is an X11 error, on which Xlib by default ends the process. The view therefore ignores X11 errors on its own connection while it runs pugl, and hands all others to the host's handler. Xlib has one handler for the whole process, so the view sets its own only for the length of each call.
 
 Three facts of the plugin design shape the `gui` package:
 

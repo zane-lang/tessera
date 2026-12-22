@@ -161,10 +161,11 @@ Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, sca
 type Embedded = #struct {
 	_view View;
 	_windows &Windows;
-	// The pointer and the time of the last input; `_time` is negative before
-	// the first input.
+	// The pointer and the time of the last input since the view opened. Without
+	// one, `_timed` is false.
 	_pointer Point;
 	_time Float;
+	_timed Bool;
 	_size Size;
 }
 
@@ -175,7 +176,8 @@ Embedded(windows &Windows, view ^View) => init{
 	_view = view;
 	_windows = windows;
 	_pointer = Point(0, 0);
-	_time = ~Float(1);
+	_time = Float(0);
+	_timed = Bool(false);
 	_size = Size(0, 0);
 }
 
@@ -202,9 +204,10 @@ type _Collected = struct {
 }
 
 /// Opens the view with `size` at the top-left corner of the host's window
-/// `parent`, and shows it. `parent` is the native handle as a number: an
-/// `HWND`, an `NSView *` or an X11 window. Aborts with the reason when the view
-/// is open already, or cannot open, or no GPU can draw into it.
+/// `parent`, and shows it, also when it was hidden before. `parent` is the
+/// native handle as a number: an `HWND`, an `NSView *` or an X11 window. Aborts
+/// with the reason when the view is open already, or cannot open, or no GPU can
+/// draw into it.
 Unit?String open(this Embedded, parent Int, size Size) mut {
 	failure String = String(this._view!_open(parent, size.width.value, size.height.value));
 	if(0 < failure:byteCount()) {
@@ -212,7 +215,7 @@ Unit?String open(this Embedded, parent Int, size Size) mut {
 	}
 	this._size = size;
 	this._pointer = Point(0, 0);
-	this._time = ~Float(1);
+	this._timed = Bool(false);
 	return Unit();
 }
 
@@ -234,13 +237,14 @@ Unit setScale(this Embedded, scale Float) mut {
 	return Unit();
 }
 
-/// Resizes the view. `size` returns the new size after the next `input`.
+/// Resizes the view. `size` returns the new size once the window system has
+/// reported it to an `input`.
 Unit resize(this Embedded, size Size) mut {
 	this._view!_resize(size.width.value, size.height.value);
 	return Unit();
 }
 
-/// Hides the view, or shows it again. A hidden view stays open.
+/// Hides the open view, or shows it again. A hidden view stays open.
 Unit setHidden(this Embedded, hidden Bool) mut {
 	this._view!_setHidden(hidden);
 	return Unit();
@@ -260,12 +264,13 @@ Input input(this Embedded, time Float) mut {
 		events!push(_event(this._view!_event()));
 	}
 	delta Float = Float(0);
-	if(~(this._time < Float(0))) {
+	if(this._timed) {
 		delta = time - this._time;
 	}
 	input Input = Input(this._pointer, events, time, delta);
 	this._pointer = input:pointer();
 	this._time = time;
+	this._timed = Bool(true);
 	return input;
 }
 

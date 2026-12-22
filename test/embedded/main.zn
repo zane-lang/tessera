@@ -75,12 +75,17 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	editor.view!desktop$setHidden(Bool(false));
 	editor.view!desktop$input(Float(5));
 	checks!check(host!visible(first), "the host's window shows the view again");
+	editor.view!desktop$setHidden(Bool(true));
 	editor.view!desktop$close();
 	editor.view!desktop$close();
 	checks!check(editor!child() == 0, "a closed view leaves the host's window");
 	checks!check(editor!open(small), "a closed view opens again");
 	checks!check(editor.view!desktop$input(Float(5.5)):gui$pointer().x.value == 0.0, "a view opened again forgets the pointer");
-	checks!check(editor!shows(small, Float(1.5), 150, 120), "a view opened again draws");
+	checks!check(editor!shows(small, Float(1.5), 150, 120), "a view that was hidden draws once it is opened again");
+	editor.view!desktop$close();
+	checks!check(editor!open(small), "a closed view opens a third time");
+	checks!check(editor.view!desktop$input(~Float(2)):gui$delta() == 0.0, "the first input has no delta, whatever its time");
+	checks!check(editor.view!desktop$input(~Float(1.5)):gui$delta() == 0.5, "a clock may start below 0");
 
 	// A host that destroys its window before it closes the view.
 	host!destroy(editor.parent);
