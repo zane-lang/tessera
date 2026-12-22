@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "font.h"
+#include "native/glyph.h"
 
 #define STBTT_STATIC
 #define STB_TRUETYPE_IMPLEMENTATION
@@ -83,23 +84,43 @@ zane_bytes tessera_font_metrics(zane_bytes font) {
   return out;
 }
 
-zane_bytes tessera_font_glyph(zane_bytes font, int32_t glyph, float size, float shift_x, float shift_y) {
-  zane_bytes out = {0, 0};
+const uint8_t *tessera_shipped_font(size_t *size) {
+  *size = sizeof tessera_inter;
+  return tessera_inter;
+}
+
+int tessera_glyph_bounds(const uint8_t *font, size_t font_size, int32_t glyph, float size, float shift_x, tessera_glyph_box *box) {
   stbtt_fontinfo info;
-  if (!tessera_font_open(font, &info) || glyph < 0 || glyph >= info.numGlyphs || !(size > 0.0f && size <= LARGEST_SIZE)) return out;
+  zane_bytes file = {font, font_size};
+  if (!tessera_font_open(file, &info) || glyph < 0 || glyph >= info.numGlyphs || !(size > 0.0f && size <= LARGEST_SIZE)) return 0;
   float scale = stbtt_ScaleForMappingEmToPixels(&info, size);
   int x0, y0, x1, y1;
-  stbtt_GetGlyphBitmapBoxSubpixel(&info, glyph, scale, scale, shift_x, shift_y, &x0, &y0, &x1, &y1);
-  int width = x1 - x0, height = y1 - y0;
-  if (width <= 0 || height <= 0) return out;
-  size_t length = 16 + (size_t)width * (size_t)height;
+  stbtt_GetGlyphBitmapBoxSubpixel(&info, glyph, scale, scale, shift_x, 0.0f, &x0, &y0, &x1, &y1);
+  *box = (tessera_glyph_box){x0, y0, x1 - x0, y1 - y0};
+  return box->width > 0 && box->height > 0;
+}
+
+void tessera_glyph_draw(const uint8_t *font, size_t font_size, int32_t glyph, float size, float shift_x,
+                        tessera_glyph_box box, uint8_t *out, size_t stride) {
+  stbtt_fontinfo info;
+  zane_bytes file = {font, font_size};
+  if (!tessera_font_open(file, &info)) return;
+  float scale = stbtt_ScaleForMappingEmToPixels(&info, size);
+  stbtt_MakeGlyphBitmapSubpixel(&info, out, box.width, box.height, (int)stride, scale, scale, shift_x, 0.0f, glyph);
+}
+
+zane_bytes tessera_font_glyph(zane_bytes font, int32_t glyph, float size, float shift_x) {
+  zane_bytes out = {0, 0};
+  tessera_glyph_box box;
+  if (!tessera_glyph_bounds(font.data, font.size, glyph, size, shift_x, &box)) return out;
+  size_t length = 16 + (size_t)box.width * (size_t)box.height;
   uint8_t *bytes = zane_bytes_alloc(length);
   memset(bytes, 0, length);
-  tessera_put(bytes, x0);
-  tessera_put(bytes + 4, y0);
-  tessera_put(bytes + 8, width);
-  tessera_put(bytes + 12, height);
-  stbtt_MakeGlyphBitmapSubpixel(&info, bytes + 16, width, height, width, scale, scale, shift_x, shift_y, glyph);
+  tessera_put(bytes, box.left);
+  tessera_put(bytes + 4, box.top);
+  tessera_put(bytes + 8, box.width);
+  tessera_put(bytes + 12, box.height);
+  tessera_glyph_draw(font.data, font.size, glyph, size, shift_x, box, bytes + 16, (size_t)box.width);
   out.data = bytes;
   out.size = length;
   return out;

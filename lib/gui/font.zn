@@ -4,7 +4,7 @@ import std.core$;
 
 @primitives$String _fontStandard() foreign "tessera_font_standard";
 @primitives$String _fontMetrics(font @primitives$String) foreign "tessera_font_metrics";
-@primitives$String _fontGlyph(font @primitives$String, glyph @primitives$I32, size @primitives$F32, shiftX @primitives$F32, shiftY @primitives$F32) foreign "tessera_font_glyph";
+@primitives$String _fontGlyph(font @primitives$String, glyph @primitives$I32, size @primitives$F32, shift @primitives$F32) foreign "tessera_font_glyph";
 
 /// A font in the renderer's table, with the metrics that lay out text. A
 /// widget measures text from this value alone, so `size` needs no renderer

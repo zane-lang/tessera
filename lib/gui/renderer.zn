@@ -66,13 +66,20 @@ Pixels render(this CpuRenderer, d Drawn, size Size, scale Float) {
 }
 
 // The primitive in physical pixels: every coordinate and length times
-// `scale`, angles unchanged.
+// `scale`, angles unchanged. A glyph's origin moves to the nearest quarter of
+// a pixel along the line, so that the GPU renderer's atlas holds at most four
+// images of a glyph at one size, and to the nearest pixel edge across it,
+// which keeps horizontal stems sharp.
 _Prim _scaled(p _Prim, s Float) {
 	q _Prim = p;
 	q.x0 = p.x0 * s;
 	q.y0 = p.y0 * s;
 	q.x1 = p.x1 * s;
 	q.y1 = p.y1 * s;
+	if(p.shape == _glyphShape()) {
+		q.x0 = math$floor(q.x0 * 4.0 + 0.5) / 4.0;
+		q.y0 = math$floor(q.y0 + 0.5);
+	}
 	q.stroke = p.stroke * s;
 	q.blur = p.blur * s;
 	q.gx0 = p.gx0 * s;
@@ -181,17 +188,15 @@ Unit draw(this _Canvas, p _Prim, renderer CpuRenderer) mut {
 	return Unit();
 }
 
-// Draws a glyph from its coverage. The glyph keeps its fraction of a pixel
-// across the line, and its baseline moves to the nearest pixel edge, which
-// keeps horizontal stems sharp.
+// Draws a glyph from its coverage, at the origin `_scaled` gave it.
 Unit _glyph(this _Canvas, p _Prim, file String) mut {
 	// An infinite or NaN position has no pixel.
 	if(~Rect(Px(p.x0), Px(p.y0), Px(p.r0), Px(p.r0)):isFinite()) {
 		return Unit();
 	}
 	left Float = math$floor(p.x0);
-	baseline Int = Int.truncate(math$floor(p.y0 + 0.5));
-	bitmap String = String(_fontGlyph(file, I32.wrap(p.glyph), F32.round(p.r0), F32.round(p.x0 - left), F32.round(Float(0))));
+	baseline Int = Int.truncate(p.y0);
+	bitmap String = String(_fontGlyph(file, I32.wrap(p.glyph), F32.round(p.r0), F32.round(p.x0 - left)));
 	if(bitmap:byteCount() < 16) {
 		return Unit();
 	}
