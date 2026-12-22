@@ -1,4 +1,4 @@
-# Publishes the static libraries that `gui` links, as native/README.md
+# Publishes the static libraries that `desktop` links, as native/README.md
 # describes. On a pull request it builds and checks them only.
 name: Native libraries
 
