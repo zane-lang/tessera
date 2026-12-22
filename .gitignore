@@ -1,0 +1,4 @@
+# Build output of `zane build` and `zane test`.
+/out/
+# Images a failing golden-image check writes beside the golden one.
+*.actual.png

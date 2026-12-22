@@ -92,7 +92,7 @@ Value types bring three benefits in return:
 A value type cannot hold a `#handle`, so GPU textures and font atlases stay with the renderer. A widget holds a small value handle that names one, and the runner's capability loads it:
 
 ```zane
-type Image = struct { id @primitives$I64; width Px; height Px; }   // an entry in the renderer's table
+type Image = struct { id Int; width Px; height Px; }   // an entry in the renderer's table
 
 d!image(this.logo, gui$Rect(0, 0, size));
 ```
@@ -203,7 +203,7 @@ An **unbounded axis** has a maximum of infinity, the package constant `gui$unbou
 - **A widget that fills all the space returns `c:fill()`,** which falls back to the minimum on an unbounded axis, so a waveform inside a scroll view never reports an infinite height.
 - **A container that does arithmetic with the maximum checks the axis first.** IEEE arithmetic keeps `∞ − 8` and `math$min(300, ∞)` correct, but `∞ − ∞` gives a NaN, and a flex row sharing infinite leftover space would give every growing child an infinite width. Such a container tests `c:boundedWidth()` and gives growing children their minimum when nothing is left to share.
 
-`d!add(r, child)` stops the program with a clear message when `r` is not finite, so a container that computes a bad rectangle fails at that container and not later in the renderer.
+`d!add(r, child)` skips the child when `r` is not finite: the child draws nothing, and the rest of the frame draws as usual. A mistake in one container therefore leaves a gap in the window and does not end the program, which in a plugin would end the host's whole process ([`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §6.3). A container's author can test a rectangle with `r:isFinite()` before the call to `add`.
 
 ### 4.4 Layouts in practice
 
@@ -358,7 +358,7 @@ The first version draws the primitives most UI needs:
 
 Filled Bézier paths, such as an envelope curve with its area filled, come later.
 
-The GUI needs no graphics intrinsics: drawing is library code over the FFI, and intrinsics stay reserved for what the compiler must understand. The renderers pass draw lists to C as lists of C-compatible structs, which cross as `zane_span` views ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4), so vertex and command data need neither flattening into `List[F32]` nor one foreign call per command.
+The GUI needs no graphics intrinsics: drawing is library code over the FFI, and intrinsics stay reserved for what the compiler must understand. The WebGPU renderer (step 3) passes draw lists to C as lists of C-compatible structs, which cross as `zane_span` views ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4), so vertex and command data need neither flattening into `List[F32]` nor one foreign call per command.
 
 ### 7.1 Text that is ready for Unicode
 
@@ -369,6 +369,23 @@ The first version lays out text without Unicode shaping. Three rules let shaping
 3. Cursor movement goes through one function, "next cursor position", which can later step over whole grapheme clusters instead of bytes.
 
 A widget whose size depends on its text measures the text with a function such as `gui$textSize(...)` in its `size` method.
+
+### 7.2 The commands of `gui$Drawn`
+
+Each command takes its geometry in the widget's own logical pixels, and a fill takes a `gui$Paint`, which a `gui$Color` converts to implicitly:
+
+| Command | Draws |
+| --- | --- |
+| `rect(r, paint)`, `rect(r, radii, paint)` | a filled rectangle, with a `gui$Radii` per corner |
+| `border(r, width, color)`, `border(r, radii, width, color)` | a border of `width` inside the edge of `r` |
+| `shadow(r, radii, blur, color)` | a soft shadow of the rounded rectangle, blurred over `blur`; a drop shadow is a shadow of a moved rectangle, drawn before the shape |
+| `ellipse(r, paint)`, `circle(center, radius, paint)` | a filled ellipse or circle |
+| `arc(center, radius, start, sweep, width, color)` | an arc with round ends; angles in radians, 0 pointing right, a positive sweep running clockwise on the screen |
+| `line(from, to, width, color)`, `polyline(points, width, color)` | lines with round ends |
+| `image(image, r)` | a `gui$Image` stretched over `r` |
+| `add(r, child)` | a child's drawing, moved to `r` and clipped to it |
+
+`gui$Paint.solid`, `gui$Paint.linear` and `gui$Paint.radial` make the three paints. Colours are sRGB values with straight alpha, and the renderers blend in sRGB space, as browsers do.
 
 ## 8. Rendering stack
 
@@ -384,6 +401,12 @@ The stack has five layers, each reached through Zane's C interface. These are re
 
 The toolchain compiles only C17 from source ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §2.2). C++ libraries such as HarfBuzz and ThorVG, and Rust libraries such as `wgpu-native`, therefore enter a build as `archive` rows of prebuilt static libraries ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §2.3, §2.4). Code from an archive never runs at compile time, which the GUI does not need.
 
+### 8.1 The CPU renderer
+
+`gui$CpuRenderer` flattens a `gui$Drawn` into one list of primitives in window coordinates, each with its clip rectangle, and draws each primitive from a signed distance: a rounded rectangle, an ellipse, a stroked arc and a line segment, with gradients and images as paints over them. For each of these shapes, a pixel's coverage is the part of a one-pixel ramp across the edge that lies inside the shape. A shadow is a rounded rectangle whose coverage falls off smoothly across its blur width instead, and a pixel is clipped by whether its centre lies inside the clip rectangle. The WebGPU renderer of step 3 evaluates the same distances, so the two renderers draw the same edges.
+
+The renderer is Zane code, so a test runs it anywhere. Golden images are PNG files, which the vendored `stb_image_write` and `stb_image` encode and decode through foreign verbs that write only the memory they allocate. A golden check allows a difference of 2 in each channel, because arcs use `sin` and `cos`, whose results may differ between platforms ([`math.md`](https://github.com/zane-lang/spec/blob/main/spec/math.md) §2.2).
+
 Windows, the GPU and the clipboard are foreign capabilities ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1). A frame that touches them is therefore never folded at compile time, and a reader sees which code touches the screen.
 
 ## 9. The `layout` package
@@ -392,7 +415,7 @@ The `layout` package holds optional layout helpers such as `Row`, `Column`, `Sta
 
 ## 10. Implementation order
 
-Steps 1, 2 and 4 work with today's language and compiler. Step 3 waits on callback contexts, which the desktop runner's loop needs (§6.1).
+Compiler v0.65 implements every language feature the steps rely on. `gui$Px`, `gui$Size`, `gui$Point` and `gui$Rect` arrive with step 1, because the commands of `gui$Drawn` take them (§4.2); step 2 adds constraints, input and widgets.
 
 1. `gui$Drawn`, the draw list, the CPU rasterizer and golden-image tests. No window is needed.
 2. Constraints, `gui$Px`, basic widgets with `size` and `draw` methods, tested headless.
@@ -401,11 +424,11 @@ Steps 1, 2 and 4 work with today's language and compiler. Step 3 waits on callba
 5. The `layout` package's helpers.
 6. The embedded window (§6.2), and plugin hosting through host-format libraries such as `clap`, which wait on the compiler features below.
 
-The later steps rely on language features that the specification defines and the compiler does not yet implement:
+The steps rely on these language features, each of which compiler v0.65 implements:
 
 | Feature | Needed for | Spec home |
 | --- | --- | --- |
-| Lists of C-compatible structs crossing as `zane_span` | Passing draw lists to the renderer in one call; step 1 works without them by flattening | [`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4 |
+| Lists of C-compatible structs crossing as `zane_span` | Passing draw lists to the renderer in one call | [`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4 |
 | A foreign method's subject as the context of its callbacks | The desktop runner's loop, which calls back during a window resize | [`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8 |
 | A foreign method generic over its context | The desktop runner's loop method over `Running[A]` | [`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.1 |
 | Veiled values | Runners generic over the app type | [`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.8 |
@@ -413,4 +436,4 @@ The later steps rely on language features that the specification defines and the
 | Several calls on C-held objects at once | A host's main thread and audio thread calling one plugin instance | [`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.7 |
 | Parameterized packages | Host-format libraries written once for every app | [`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §2.6 |
 
-One need falls to the compiler's runtime rather than to the language: a runtime that starts once per loaded dynamic library and joins its threads before the host unloads the file. Animation needs no clock from the runtime, because the runner puts the frame's time into the input (§5.4).
+One need falls to the compiler's runtime rather than to the language: a runtime that starts once per loaded dynamic library. Compiler v0.65 gives each loaded library a runtime of its own, and keeps the library loaded until the process ends, so no thread of its pool outlives its code. Animation needs no clock from the runtime, because the runner puts the frame's time into the input (§5.4).

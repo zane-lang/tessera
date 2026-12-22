@@ -1,0 +1,26 @@
+package gui;
+
+import std.core$;
+
+@primitives$String _pngEncode(width @primitives$I32, height @primitives$I32, rgba @primitives$String) foreign "tessera_png_encode";
+@primitives$I32 _pngWidth(png @primitives$String) foreign "tessera_png_width";
+@primitives$I32 _pngHeight(png @primitives$String) foreign "tessera_png_height";
+@primitives$String _pngPixels(png @primitives$String) foreign "tessera_png_pixels";
+
+/// The image encoded as a PNG file.
+String png(this Pixels) => String(_pngEncode(I32.wrap(this.width), I32.wrap(this.height), String(this.rgba)));
+
+/// The image a PNG file holds. Aborts when `png` is no PNG image or its
+/// pixel data is damaged.
+Pixels?Unit Pixels.fromPng(png String) {
+	width Int = Int(I32(_pngWidth(png)));
+	height Int = Int(I32(_pngHeight(png)));
+	if(width < 1 or height < 1) {
+		abort Unit();
+	}
+	rgba List[U8] = String(_pngPixels(png)):bytes();
+	if(~(rgba:size() == width * height * 4)) {
+		abort Unit();
+	}
+	return Pixels(width, height, rgba);
+}

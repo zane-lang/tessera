@@ -1,0 +1,237 @@
+package gui;
+
+import std.core$;
+import std.math;
+
+/// An image in memory: `width` by `height` pixels, row by row from the top,
+/// four bytes each, red, green, blue and alpha, with straight alpha.
+type Pixels = struct {
+	width Int;
+	height Int;
+	rgba List[U8];
+}
+
+Pixels(width Int, height Int, rgba List[U8]) => init{ width; height; rgba; }
+
+/// A fully transparent image of `width` by `height` pixels.
+Pixels.blank(width Int, height Int) => Pixels(width, height, List(width * height * 4, U8(0)));
+
+/// The four bytes of the pixel in `column` and `row`, both counted from 1.
+Color at(this Pixels, column Int, row Int) {
+	i Int = ((row - 1) * this.width + column - 1) * 4;
+	return Color.rgba(Int(this.rgba[i + 1]), Int(this.rgba[i + 2]), Int(this.rgba[i + 3]), Float(Int(this.rgba[i + 4])) / 255.0);
+}
+
+/// The renderer that draws on the CPU: it turns a draw list into pixels,
+/// which golden-image tests compare (design §8). It keeps its own image
+/// table, so a test loads images into it as a program loads them into the
+/// desktop runner's renderer (design §3.3).
+type CpuRenderer = struct {
+	_images List[Pixels];
+}
+
+CpuRenderer() => init{ _images = List(Pixels); }
+
+/// Adds `pixels` to the renderer's table, one physical pixel per logical
+/// pixel, and returns the handle that draws it.
+Image load(this CpuRenderer, pixels Pixels) mut {
+	this._images!push(pixels);
+	return Image(this._images:size(), Px(Float(pixels.width)), Px(Float(pixels.height)));
+}
+
+/// Draws `d` into a transparent image of `size` logical pixels, at `scale`
+/// physical pixels per logical pixel, and returns the image.
+Pixels render(this CpuRenderer, d Drawn, size Size, scale Float) {
+	canvas _Canvas(Int.truncate(math$ceil(size.width.value * scale)), Int.truncate(math$ceil(size.height.value * scale)));
+	in(d:_flatten()) {
+		(p);
+		canvas!draw(_scaled(p, scale), this);
+	}
+	return canvas:pixels();
+}
+
+// The primitive in physical pixels: every coordinate and length times
+// `scale`, angles unchanged.
+_Prim _scaled(p _Prim, s Float) {
+	q _Prim = p;
+	q.x0 = p.x0 * s;
+	q.y0 = p.y0 * s;
+	q.x1 = p.x1 * s;
+	q.y1 = p.y1 * s;
+	q.stroke = p.stroke * s;
+	q.blur = p.blur * s;
+	q.gx0 = p.gx0 * s;
+	q.gy0 = p.gy0 * s;
+	q.gx1 = p.gx1 * s;
+	q.gy1 = p.gy1 * s;
+	q.gr = p.gr * s;
+	q.cx0 = p.cx0 * s;
+	q.cy0 = p.cy0 * s;
+	q.cx1 = p.cx1 * s;
+	q.cy1 = p.cy1 * s;
+	if(p.shape == _arcShape()) {
+		q.r0 = p.r0 * s;
+	}
+	if(~(p.shape == _arcShape())) {
+		q.r0 = p.r0 * s;
+		q.r1 = p.r1 * s;
+		q.r2 = p.r2 * s;
+		q.r3 = p.r3 * s;
+	}
+	return q;
+}
+
+// The pixels being drawn, as premultiplied colour channels from 0 to 1, four
+// per pixel, row by row.
+type _Canvas = struct {
+	width Int;
+	height Int;
+	values List[Float];
+}
+
+_Canvas(width Int, height Int) => init{ width; height; values = List(width * height * 4, Float(0)); }
+
+Pixels pixels(this _Canvas) {
+	out List[U8] = List(U8);
+	loop(this.width * this.height) {
+		(i);
+		a Float = this.values[i * 4];
+		loop(3) {
+			(c);
+			v Float = Float(0);
+			if(Float(0) < a) {
+				v = this.values[(i - 1) * 4 + c] / a;
+			}
+			out!push(_byte(v));
+		}
+		out!push(_byte(a));
+	}
+	return Pixels(this.width, this.height, out);
+}
+
+U8 _byte(v Float) => U8.wrap(Int.truncate(math$min(math$max(v, Float(0)), Float(1)) * 255.0 + 0.5));
+
+// The corners of the pixel range a primitive may touch: its own bounds,
+// widened by its stroke, blur and one pixel of anti-aliasing, then cut to
+// its clip rectangle and to the canvas.
+type _Span = struct {
+	left Int;
+	top Int;
+	right Int;
+	bottom Int;
+}
+
+_Span(left Int, top Int, right Int, bottom Int) => init{ left; top; right; bottom; }
+
+_Span _reach(p _Prim, width Int, height Int) {
+	x0 Float = math$min(p.x0, p.x1);
+	y0 Float = math$min(p.y0, p.y1);
+	x1 Float = math$max(p.x0, p.x1);
+	y1 Float = math$max(p.y0, p.y1);
+	if(p.shape == _arcShape()) {
+		x0 = p.x0 - p.r0;
+		y0 = p.y0 - p.r0;
+		x1 = p.x0 + p.r0;
+		y1 = p.y0 + p.r0;
+	}
+	pad Float = p.stroke / 2.0 + p.blur + 1.0;
+	left Float = math$max(math$max(x0 - pad, p.cx0), Float(0));
+	top Float = math$max(math$max(y0 - pad, p.cy0), Float(0));
+	right Float = math$min(math$min(x1 + pad, p.cx1), Float(width));
+	bottom Float = math$min(math$min(y1 + pad, p.cy1), Float(height));
+	return _Span(Int.truncate(math$floor(left)), Int.truncate(math$floor(top)), Int.truncate(math$ceil(right)), Int.truncate(math$ceil(bottom)));
+}
+
+Unit draw(this _Canvas, p _Prim, renderer CpuRenderer) mut {
+	span _Span = _reach(p, this.width, this.height);
+	shape _Shape = _Shape(p);
+	if(p.shape == _imageShape()) {
+		if(p.image < 1 or renderer._images:size() < p.image) {
+			return Unit();
+		}
+		source Pixels = renderer._images[p.image];
+		if(source.width < 1 or source.height < 1) {
+			return Unit();
+		}
+		this!_cover(p, span, shape, source);
+		return Unit();
+	}
+	this!_cover(p, span, shape, Pixels.blank(Int(0), Int(0)));
+	return Unit();
+}
+
+Unit _cover(this _Canvas, p _Prim, span _Span, shape _Shape, source Pixels) mut {
+	loop(span.top + 1, span.bottom) {
+		(row);
+		y Float = Float(row) - 0.5;
+		guard(y < p.cy0 or ~(y < p.cy1));
+		loop(span.left + 1, span.right) {
+			(column);
+			x Float = Float(column) - 0.5;
+			inside Bool = ~(x < p.cx0) and x < p.cx1 and ~(y < p.cy0) and y < p.cy1;
+			if(inside) {
+				coverage Float = shape:coverage(x, y);
+				if(Float(0) < coverage) {
+					this!_blend(column, row, _paint(p, x, y, source), coverage);
+				}
+			}
+		}
+	}
+	return Unit();
+}
+
+// Draws `color`, straight alpha, over the pixel at `column` and `row`, both
+// counted from 1, with `coverage` of the pixel covered.
+Unit _blend(this _Canvas, column Int, row Int, color Color, coverage Float) mut {
+	i Int = ((row - 1) * this.width + column - 1) * 4;
+	a Float = color.alpha * coverage;
+	keep Float = Float(1) - a;
+	this.values[i + 1] = color.red * a + this.values[i + 1] * keep;
+	this.values[i + 2] = color.green * a + this.values[i + 2] * keep;
+	this.values[i + 3] = color.blue * a + this.values[i + 3] * keep;
+	this.values[i + 4] = a + this.values[i + 4] * keep;
+	return Unit();
+}
+
+// The colour of the primitive's paint at the pixel centre `(x, y)`.
+Color _paint(p _Prim, x Float, y Float, source Pixels) {
+	if(p.shape == _imageShape()) {
+		column Int = _texel(x, p.x0, p.x1, source.width);
+		row Int = _texel(y, p.y0, p.y1, source.height);
+		return source:at(column, row);
+	}
+	t Float = Float(0);
+	if(p.style == 1) {
+		dx Float = p.gx1 - p.gx0;
+		dy Float = p.gy1 - p.gy0;
+		length Float = dx * dx + dy * dy;
+		if(Float(0) < length) {
+			t = ((x - p.gx0) * dx + (y - p.gy0) * dy) / length;
+		}
+	}
+	if(p.style == 2 and Float(0) < p.gr) {
+		t = _length(x - p.gx0, y - p.gy0) / p.gr;
+	}
+	return _mix(p.first, p.last, math$min(math$max(t, Float(0)), Float(1)));
+}
+
+// The column or row of `count` texels that the coordinate `at` samples
+// when the image spans `from` to `to`, counted from 1.
+Int _texel(at Float, from Float, to Float, count Int) {
+	i Int = Int.truncate(math$floor((at - from) / (to - from) * Float(count))) + 1;
+	return math$min(math$max(i, Int(1)), count);
+}
+
+// The colour `t` of the way from `a` to `b`, mixed with premultiplied alpha.
+Color _mix(a Color, b Color, t Float) {
+	alpha Float = a.alpha + (b.alpha - a.alpha) * t;
+	if(~(Float(0) < alpha)) {
+		return Color(Float(0), Float(0), Float(0), Float(0));
+	}
+	red Float = (a.red * a.alpha + (b.red * b.alpha - a.red * a.alpha) * t) / alpha;
+	green Float = (a.green * a.alpha + (b.green * b.alpha - a.green * a.alpha) * t) / alpha;
+	blue Float = (a.blue * a.alpha + (b.blue * b.alpha - a.blue * a.alpha) * t) / alpha;
+	return Color(red, green, blue, alpha);
+}
+
+Float _length(x Float, y Float) => math$sqrt(x * x + y * y);

@@ -1,0 +1,102 @@
+package test;
+
+import std.core$;
+import std.math;
+import gui;
+
+/// Records the checks a test program runs. Each check prints `yes` or a
+/// report as it runs, and `finish` aborts when any check failed, so the
+/// program ends with a failing status and `zane test` fails.
+type Checks = #struct {
+	_console Console;
+	_files Filesystem;
+	_count Int;
+	_failures Int;
+	_failed String;
+}
+
+Checks(console &@capabilities$Console, files &@capabilities$Filesystem) => init{
+	_console = Console(console);
+	_files = Filesystem(files);
+	_count = Int(0);
+	_failures = Int(0);
+	_failed = String("");
+}
+
+Unit pass(this Checks) mut {
+	this._count = this._count + 1;
+	this._console!print("yes");
+	return Unit();
+}
+
+Unit fail(this Checks, report String) mut {
+	this._count = this._count + 1;
+	this._failures = this._failures + 1;
+	this._failed = this._failed + " " + String(this._count);
+	this._console!print("no: " + report);
+	return Unit();
+}
+
+Unit check(this Checks, ok Bool, what String) mut {
+	ran Bool = if(ok) {
+		this!pass();
+	}
+	ran:else() {
+		this!fail(what);
+	}
+	return Unit();
+}
+
+/// Compares `actual` with the golden image `test/gui/golden/NAME.png`. The
+/// images match when they have the same size and no channel of any pixel
+/// differs by more than 2: arcs use `sin` and `cos`, whose results may
+/// differ between platforms (spec math.md §2.2). When the golden image is
+/// missing, `golden` writes it from `actual`; on a mismatch, `golden` writes
+/// `NAME.actual.png` beside it. Both fail the check, so a person reviews the
+/// image.
+Unit golden(this Checks, name String, actual gui$Pixels) mut {
+	path String = "test/gui/golden/" + name + ".png";
+	if(~this._files:exists(path)) {
+		written Unit = this._files!write(path, actual:gui$png()) ? e {
+			return this!fail(name + ": cannot write the golden image");
+		}
+		return this!fail(name + ": no golden image; wrote one from this run");
+	}
+	text String = this._files:read(path) ? e {
+		return this!fail(name + ": cannot read the golden image");
+	}
+	expected gui$Pixels = gui$Pixels.fromPng(text) ? e {
+		return this!fail(name + ": the golden image is no PNG file");
+	}
+	worst Int = _difference(expected, actual);
+	if(worst < 3) {
+		return this!pass();
+	}
+	kept Unit = this._files!write("test/gui/golden/" + name + ".actual.png", actual:gui$png()) ? e {
+		return this!fail(name + ": differs from the golden image, and the actual image cannot be written");
+	}
+	return this!fail(name + ": differs from the golden image by " + String(worst) + "; see " + name + ".actual.png");
+}
+
+/// Aborts when any check failed, with a message that counts the failed
+/// checks and lists their numbers.
+Unit?@primitives$String finish(this Checks) {
+	if(0 < this._failures) {
+		abort @primitives$String(String(this._failures) + " of " + String(this._count) + " checks failed:" + this._failed);
+	}
+	return Unit();
+}
+
+// The largest difference of one channel between the two images, or 256
+// when their sizes differ.
+Int _difference(a gui$Pixels, b gui$Pixels) {
+	if(~(a.width == b.width) or ~(a.height == b.height)) {
+		return Int(256);
+	}
+	worst Int = Int(0);
+	loop(a.rgba:size()) {
+		(i);
+		worst = math$max(worst, math$abs(Int(a.rgba[i]) - Int(b.rgba[i])));
+	}
+	return worst;
+}

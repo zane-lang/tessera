@@ -1,0 +1,249 @@
+package test;
+
+import std.core$;
+import std.math;
+import gui;
+
+Unit?@primitives$String main(console @capabilities$Console, files @capabilities$Filesystem) {
+	checks Checks(console, files);
+	checks!geometry();
+	checks!drawLists();
+	checks!pngFiles();
+	checks!damagedPng();
+	checks!emptyShapes();
+	checks!primitives();
+	checks!composition();
+	return checks:finish() ? message {
+		abort message;
+	}
+}
+
+gui$Color ink() => gui$Color.rgb(30, 30, 40);
+gui$Color paper() => gui$Color.rgb(245, 242, 235);
+gui$Color accent() => gui$Color.rgb(40, 110, 220);
+gui$Color warm() => gui$Color.rgb(230, 120, 40);
+
+// A drawing of `size` with a paper background, ready for one scene.
+gui$Drawn backdrop(size gui$Size) {
+	d gui$Drawn();
+	d!gui$rect(gui$Rect(0, 0, size), paper());
+	return d;
+}
+
+gui$Pixels render(d gui$Drawn, size gui$Size) {
+	renderer gui$CpuRenderer();
+	return renderer:gui$render(d, size, Float(1));
+}
+
+Unit geometry(this Checks) mut {
+	r gui$Rect(10, 20, 30, 40);
+	this!check(r:gui$contains(gui$Point(10, 20)), "a rectangle contains its top-left corner");
+	this!check(~r:gui$contains(gui$Point(40, 20)), "a rectangle leaves out its right edge");
+	inner gui$Rect = r:gui$inset(5);
+	this!check(inner.x == gui$Px(Float(15)) and inner.width == gui$Px(Float(20)), "inset shrinks every side");
+	half gui$Px = gui$Px(Float(30)) / Float(2);
+	this!check(half == gui$Px(Float(15)), "a length divides by a Float");
+	ratio Float = gui$Px(Float(30)) / gui$Px(Float(60));
+	this!check(ratio == Float(0.5), "two lengths divide into a Float");
+	this!check(gui$Px(Float(3)) < gui$Px(Float(4)) and ~(gui$Px(Float(4)) < gui$Px(Float(4))), "lengths compare");
+	this!check(gui$Px(Float(3)) * Float(2) == gui$Px(Float(6)) and Float(2) * gui$Px(Float(3)) == gui$Px(Float(6)), "a length multiplies by a Float on either side");
+	this!check(String(@primitives$String(gui$Px(Float(2)))) == String(Float(2)) + "px", "a length prints with its unit");
+	moved gui$Point = gui$Point(1, 2) + ~gui$Point(4, 8);
+	this!check(moved.x == gui$Px(Float(~3)) and moved.y == gui$Px(Float(~6)), "points add and negate");
+	again gui$Rect = gui$Rect(r:gui$origin(), r:gui$size());
+	this!check(again.x == r.x and again.y == r.y and again.width == r.width and again.height == r.height, "a rectangle rebuilds from its origin and size");
+	// `add` skips a child whose rectangle is not finite; `isFinite` is the
+	// test it makes.
+	infinite gui$Px = gui$Px(Float(1) / Float(0));
+	this!check(r:gui$isFinite(), "a rectangle of numbers is finite");
+	this!check(~gui$Rect(0, 0, infinite, 4):gui$isFinite(), "an infinite width is not finite");
+	this!check(~gui$Rect(infinite - infinite, 0, 4, 4):gui$isFinite(), "a NaN coordinate is not finite");
+	return Unit();
+}
+
+Unit drawLists(this Checks) mut {
+	// A child draws in its own coordinates; the parent's `add` moves it.
+	child gui$Drawn();
+	child!gui$rect(gui$Rect(0, 0, 8, 8), accent());
+	d gui$Drawn = backdrop(gui$Size(32, 32));
+	d!gui$add(gui$Rect(12, 12, 8, 8), child);
+	p gui$Pixels = render(d, gui$Size(32, 32));
+	this!check(p.width == 32 and p.height == 32, "a 32 by 32 drawing renders 32 by 32 pixels");
+	this!check(p:gui$at(Int(13), Int(13)) == accent(), "a child draws at its rectangle");
+	this!check(p:gui$at(Int(12), Int(12)) == paper(), "nothing draws before the child's rectangle");
+	// A child at a rectangle that is not finite is skipped, and a later
+	// sibling still draws.
+	infinite gui$Px = gui$Px(Float(1) / Float(0));
+	bad gui$Drawn = backdrop(gui$Size(32, 32));
+	bad!gui$add(gui$Rect(0, 0, infinite, 32), child);
+	bad!gui$add(gui$Rect(infinite - infinite, 0, 32, 32), child);
+	untouched gui$Pixels = render(backdrop(gui$Size(32, 32)), gui$Size(32, 32));
+	this!check(String(render(bad, gui$Size(32, 32)).rgba) == String(untouched.rgba), "a child at an infinite or NaN rectangle draws nothing");
+	bad!gui$add(gui$Rect(12, 12, 8, 8), child);
+	this!check(String(render(bad, gui$Size(32, 32)).rgba) == String(p.rgba), "a sibling after a skipped child still draws");
+	// Scaling doubles the physical size and keeps the logical layout.
+	renderer gui$CpuRenderer();
+	big gui$Pixels = renderer:gui$render(d, gui$Size(32, 32), Float(2));
+	this!check(big.width == 64 and big:gui$at(Int(25), Int(25)) == accent(), "a scale of 2 doubles every length");
+	// A square border and a line, the two commands no golden image draws.
+	blank gui$Pixels = gui$Pixels.blank(Int(2), Int(1));
+	this!check(blank.rgba:size() == 8 and blank:gui$at(Int(2), Int(1)) == gui$Color.rgba(0, 0, 0, Float(0)), "a blank image is transparent");
+	strokes gui$Drawn = backdrop(gui$Size(16, 16));
+	strokes!gui$border(gui$Rect(2, 2, 12, 12), 2, ink());
+	strokes!gui$line(gui$Point(6, 8), gui$Point(10, 8), 2, accent());
+	s gui$Pixels = render(strokes, gui$Size(16, 16));
+	this!check(s:gui$at(Int(3), Int(8)) == ink() and s:gui$at(Int(5), Int(5)) == paper(), "a border paints only its width");
+	this!check(s:gui$at(Int(8), Int(8)) == accent() and s:gui$at(Int(8), Int(6)) == paper(), "a line paints a band around its segment");
+	return Unit();
+}
+
+Unit pngFiles(this Checks) mut {
+	d gui$Drawn = backdrop(gui$Size(4, 3));
+	d!gui$rect(gui$Rect(1, 1, 2, 1), gui$Color.rgba(200, 10, 10, Float(0.5)));
+	p gui$Pixels = render(d, gui$Size(4, 3));
+	back gui$Pixels = gui$Pixels.fromPng(p:gui$png()) ? e {
+		return this!fail("an encoded image decodes");
+	}
+	this!check(back.width == 4 and back.height == 3 and String(back.rgba) == String(p.rgba), "an image survives a PNG round trip");
+	nothing gui$Pixels = gui$Pixels.fromPng("not a png") ? e {
+		return this!pass();
+	}
+	this!fail("text that is no PNG file aborts the decoder");
+	return Unit();
+}
+
+// Drawings with nothing to paint leave the paper as it was.
+Unit emptyShapes(this Checks) mut {
+	size gui$Size(16, 16);
+	bare gui$Pixels = render(backdrop(size), size);
+	d gui$Drawn = backdrop(size);
+	d!gui$border(gui$Rect(2, 2, 12, 12), 0, ink());
+	d!gui$line(gui$Point(2, 8.5), gui$Point(14, 8.5), 0, ink());
+	d!gui$rect(gui$Rect(4.5, 2, 0, 12), ink());
+	this!check(String(render(d, size).rgba) == String(bare.rgba), "strokes of no width and empty rectangles paint nothing");
+
+	renderer gui$CpuRenderer();
+	empty gui$Image = renderer!gui$load(gui$Pixels.blank(Int(0), Int(0)));
+	pixel gui$Image = renderer!gui$load(gui$Pixels.blank(Int(1), Int(1)));
+	images gui$Drawn = backdrop(size);
+	images!gui$image(empty, gui$Rect(2, 2, 12, 12));
+	images!gui$image(pixel, gui$Rect(4.5, 2, 0, 12));
+	this!check(String(renderer:gui$render(images, size, Float(1)).rgba) == String(bare.rgba), "an empty image paints nothing");
+
+	// An arc of no sweep is one round dot at its start.
+	dot gui$Drawn = backdrop(size);
+	dot!gui$arc(gui$Point(8.5, 8.5), 5, Float(0), Float(0), 2, ink());
+	p gui$Pixels = render(dot, size);
+	this!check(p:gui$at(Int(14), Int(9)) == ink() and p:gui$at(Int(4), Int(9)) == paper(), "an arc of no sweep paints only its start");
+	return Unit();
+}
+
+// A PNG file whose header survives and whose pixel data ends early.
+Unit damagedPng(this Checks) mut {
+	whole List[U8] = render(backdrop(gui$Size(4, 3)), gui$Size(4, 3)):gui$png():bytes();
+	cut List[U8] = List(U8);
+	loop(45) {
+		(i);
+		cut!push(whole[i]);
+	}
+	broken gui$Pixels = gui$Pixels.fromPng(String(cut)) ? e {
+		return this!pass();
+	}
+	this!fail("a PNG file with damaged pixel data aborts the decoder");
+	return Unit();
+}
+
+Unit primitives(this Checks) mut {
+	size gui$Size(64, 64);
+
+	d gui$Drawn = backdrop(size);
+	d!gui$rect(gui$Rect(8, 8, 48, 32), accent());
+	d!gui$rect(gui$Rect(16, 44, 32, 12), warm());
+	this!golden("rect", render(d, size));
+
+	d = backdrop(size);
+	d!gui$rect(gui$Rect(6, 6, 52, 52), gui$Radii(0, 8, 16, 24), accent());
+	d!gui$border(gui$Rect(6, 6, 52, 52), gui$Radii(0, 8, 16, 24), 3, ink());
+	this!golden("rounded", render(d, size));
+
+	d = backdrop(size);
+	d!gui$shadow(gui$Rect(14, 18, 36, 36), gui$Radii(6), 8, ink():gui$fade(Float(0.5)));
+	d!gui$rect(gui$Rect(12, 12, 36, 36), gui$Radii(6), gui$Color.rgb(255, 255, 255));
+	this!golden("shadow", render(d, size));
+
+	d = backdrop(size);
+	d!gui$ellipse(gui$Rect(4, 12, 56, 24), warm());
+	d!gui$circle(gui$Point(32, 48), 12, accent());
+	this!golden("ellipse", render(d, size));
+
+	d = backdrop(size);
+	d!gui$arc(gui$Point(32, 32), 22, Float(0), Float(1.5707963267948966), 6, accent());
+	d!gui$arc(gui$Point(32, 32), 12, Float(2.356194490192345), Float(~4.71238898038469), 4, warm());
+	this!golden("arc", render(d, size));
+
+	d = backdrop(size);
+	d!gui$polyline(List([gui$Point(4, 52), gui$Point(20, 12), gui$Point(36, 40), gui$Point(60, 8)]), 3, ink());
+	this!golden("polyline", render(d, size));
+
+	d = backdrop(size);
+	d!gui$rect(gui$Rect(4, 4, 56, 24), gui$Paint.linear(gui$Point(4, 0), gui$Point(60, 0), accent(), warm()));
+	d!gui$circle(gui$Point(32, 46), 14, gui$Paint.radial(gui$Point(32, 46), 14, gui$Color.rgb(255, 255, 255), accent()));
+	this!golden("gradient", render(d, size));
+
+	renderer gui$CpuRenderer();
+	check gui$Image = renderer!gui$load(checkerboard());
+	d = backdrop(size);
+	d!gui$image(check, gui$Rect(8, 8, 48, 48));
+	d!gui$image(gui$Image(Int(99), 4, 4), gui$Rect(0, 0, 8, 8));
+	this!golden("image", renderer:gui$render(d, size, Float(1)));
+	return Unit();
+}
+
+// A 4 by 4 checkerboard of ink and white pixels.
+gui$Pixels checkerboard() {
+	bytes List[U8] = List(U8);
+	loop(4) {
+		(row);
+		loop(4) {
+			(column);
+			level Int = Int(255);
+			if(math$rem(row + column, Int(2)) == 0) {
+				level = Int(30);
+			}
+			bytes!push(U8.wrap(level));
+			bytes!push(U8.wrap(level));
+			bytes!push(U8.wrap(level));
+			bytes!push(U8(255));
+		}
+	}
+	return gui$Pixels(Int(4), Int(4), bytes);
+}
+
+Unit composition(this Checks) mut {
+	size gui$Size(64, 64);
+	// A child that draws past its rectangle is clipped to it, and a
+	// grandchild is clipped to both rectangles.
+	grandchild gui$Drawn();
+	grandchild!gui$circle(gui$Point(0, 0), 20, warm());
+	child gui$Drawn();
+	child!gui$circle(gui$Point(16, 16), 24, accent());
+	child!gui$add(gui$Rect(20, 20, 30, 30), grandchild);
+	d gui$Drawn = backdrop(size);
+	d!gui$add(gui$Rect(8, 8, 32, 32), child);
+	this!golden("clip", render(d, size));
+
+	// A panel paints its background, adds its children and draws a border
+	// over them with one builder (design §3.4).
+	knob gui$Drawn();
+	knob!gui$circle(gui$Point(10, 10), 10, warm());
+	panel gui$Drawn = backdrop(size);
+	panel!gui$rect(gui$Rect(4, 4, 56, 56), gui$Radii(8), gui$Color.rgb(220, 225, 235));
+	panel!gui$add(gui$Rect(10, 22, 20, 20), knob);
+	panel!gui$add(gui$Rect(34, 22, 20, 20), knob);
+	panel!gui$border(gui$Rect(4, 4, 56, 56), gui$Radii(8), 2, ink());
+	this!golden("panel", render(panel, size));
+
+	renderer gui$CpuRenderer();
+	this!golden("panel@2x", renderer:gui$render(panel, size, Float(2)));
+	return Unit();
+}

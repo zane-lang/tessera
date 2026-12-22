@@ -2,14 +2,25 @@
 
 tessera is a widget-based, immediate-mode GUI library for [Zane](https://github.com/zane-lang). Users define every widget, layouts included, and one app type runs both as a desktop program and as a plugin that a host loads.
 
-The repository holds two library packages:
+The design has two library packages:
 
 | Package | Contents |
 | --- | --- |
 | `gui` | The widget protocol: `gui$Drawn`, `gui$Input`, `gui$Constraints`, the length type `gui$Px`, the drawing primitives, the text API, the renderers and the desktop runner |
 | `layout` | Optional layout helpers, such as `layout$Row`, that turn measured sizes into rectangles; `gui` never depends on them |
 
-tessera is in the design stage: the repository holds its design and no code yet. [`docs/design.md`](docs/design.md) records the design, the decisions behind it and the order of implementation.
+[`docs/design.md`](docs/design.md) records the design, the decisions behind it and the order of implementation. The repository builds step 1 of the design's §10: the `gui` package holds the geometry types, the draw list `gui$Drawn` with its drawing primitives, and the CPU renderer `gui$CpuRenderer`, which draws a `gui$Drawn` into pixels that golden-image tests compare. `gui$Input`, `gui$Constraints`, the text API, the desktop runner and the `layout` package arrive in the later steps.
+
+## Building and testing
+
+tessera builds with the [`zane`](https://github.com/zane-lang/zane) command; [`.github/workflows/test.yml`](.github/workflows/test.yml) shows how CI installs it. The `zane-version` row of `zane.coda` pins the compiler, and `zane` fetches the standard library from source:
+
+```sh
+zane toolchain install "$(awk '$1 == "zane-version" { print $2 }' zane.coda)"
+zane test
+```
+
+The test package `test/gui` draws scenes with the CPU renderer and compares each image with a PNG file in `test/gui/golden/`. A check fails when a channel of any pixel differs by more than 2. A failing check writes the image it drew as `NAME.actual.png` beside the golden image. When the golden image is missing, the check writes it from the run and fails, so a person looks at every new image before it becomes the reference.
 
 A widget with state is a value `struct` with a `size` method and a `draw` method, and a widget without state may be a plain function:
 
