@@ -55,7 +55,8 @@ Unit texts(this Checks) mut {
 	odd!gui$text("Tessera", font, gui$unbounded, gui$Point(6, 4), ink());
 	this!check(String(render(odd, size).rgba) == String(render(backdrop(size), size).rgba), "a font size that is not positive, too large or infinite draws nothing");
 
-	// Inter Bold with its digits alone, so a letter draws glyph 0.
+	// Inter Bold with its digits alone, so a letter draws glyph 0. The font
+	// also maps U+20000 to the digit 2.
 	file String = this._files:read("test/gui/fonts/digits.otf") ? e {
 		return this!fail("the test font reads");
 	}
@@ -64,6 +65,11 @@ Unit texts(this Checks) mut {
 	}
 	bold gui$Drawn = backdrop(gui$Size(64, 32));
 	bold!gui$text("12a", digits, 20, gui$Point(6, 4), ink());
+	two gui$Drawn = backdrop(gui$Size(64, 32));
+	two!gui$text("2", digits, 20, gui$Point(6, 4), ink());
+	far gui$Drawn = backdrop(gui$Size(64, 32));
+	far!gui$text("𠀀", digits, 20, gui$Point(6, 4), ink());
+	this!check(String(renderer:gui$render(far, gui$Size(64, 32), Float(1)).rgba) == String(renderer:gui$render(two, gui$Size(64, 32), Float(1)).rgba), "a font maps characters above U+1FFFF");
 	this!golden("text-loaded", renderer:gui$render(bold, gui$Size(64, 32), Float(1)));
 	this!golden("text-unloaded", render(bold, gui$Size(64, 32)));
 
@@ -126,6 +132,12 @@ Unit textFields(this Checks) mut {
 	this!check(under.focused, "a click in a popup keeps the focus beneath it");
 	field.text = String("x");
 	this!check(field:gui$cursor() == 1, "the cursor stays inside a text the parent shortens");
+	field.text = String("abc");
+	field!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
+	field!gui$draw(size, keyFrame(gui$KeyPress.left));
+	field.text = String("a€");
+	field!gui$draw(size, typeFrame("b"));
+	this!check(field.text == "ab€", "an edit splits no character of a text the parent replaces");
 	return Unit();
 }
 
