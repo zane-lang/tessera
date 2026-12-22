@@ -13,7 +13,7 @@ permissions:
 env:
   # The version of the `zane` command, which installs and runs the compiler.
   # The compiler's own version comes from the `zane-version` row of zane.coda.
-  ZANE_VERSION: v0.23
+  ZANE_VERSION: v0.24
 
 jobs:
   test:

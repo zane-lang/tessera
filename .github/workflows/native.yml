@@ -43,8 +43,8 @@ jobs:
       - id: key
         env:
           HASH: >-
-            ${{ hashFiles('.github/workflows/native.yml', 'native/build-pugl.sh', 'native/check.c',
-            'native/metal.h', 'native/metal.m', 'native/pins.sh', 'native/licenses/pugl-COPYING.txt') }}
+            ${{ hashFiles('.github/workflows/native.yml', 'native/*.c', 'native/*.h', 'native/*.m',
+            'native/build-pugl.sh', 'native/pins.sh', 'native/licenses/pugl-COPYING.txt') }}
         run: echo "key=pugl-passed-$HASH" >> "$GITHUB_OUTPUT"
       - id: passed
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -68,7 +68,8 @@ jobs:
           git -C "$RUNNER_TEMP/pugl" fetch -q --depth 1 https://github.com/lv2/pugl "$PUGL_COMMIT"
           git -C "$RUNNER_TEMP/pugl" checkout -q FETCH_HEAD
           cmp "$RUNNER_TEMP/pugl/COPYING" native/licenses/pugl-COPYING.txt
-      - run: native/build-pugl.sh "$RUNNER_TEMP/pugl" out
+      # Through `sh`, because the hash of `pugl-inputs` leaves out file modes.
+      - run: sh native/build-pugl.sh "$RUNNER_TEMP/pugl" out
       - name: Open a window with the library
         run: |
           clang -Wall -Wextra -DPUGL_STATIC -I native -I "$RUNNER_TEMP/pugl/include" native/check.c out/libpugl-macos-aarch64.a \
