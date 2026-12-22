@@ -45,7 +45,8 @@ List[gui$Rect] place(this Column, size gui$Size, sizes List[gui$Size]) =>
 /// A row or a column whose children share the space their measured sizes
 /// leave. `grow` holds one weight per child: a child of weight 0 keeps its
 /// measured size, and the others take the space in proportion. A child
-/// without a weight keeps its size.
+/// without a weight, or with a negative, infinite or NaN weight, keeps its
+/// size.
 type Flex = struct {
 	gap gui$Px;
 	align Align;
@@ -65,7 +66,8 @@ Flex.column(gap gui$Px, grow List[Float], align Align) => init{ gap; align; grow
 gui$Size measure(this Flex, sizes List[gui$Size]) => _measure(this._vertical, this.gap, sizes);
 
 /// One rectangle per child, in a container of the size `size`. Without space
-/// to share, or along an unbounded axis, every child keeps its measured size.
+/// to share, or on an unbounded axis, every child keeps its measured extent
+/// along the line; `align` still sets its extent across the line.
 List[gui$Rect] place(this Flex, size gui$Size, sizes List[gui$Size]) =>
 	_place(this._vertical, this.gap, this.align, size, sizes, this.grow);
 
@@ -128,15 +130,15 @@ List[gui$Rect] _place(vertical Bool, gap gui$Px, align Align, size gui$Size, siz
 	return rects;
 }
 
-// The weight of child `i`; a negative weight counts as 0.
+// The weight of child `i`; a negative, infinite or NaN weight counts as 0.
 Float _weight(grow List[Float], i Int) {
 	if(grow:size() < i) {
 		return Float(0);
 	}
-	if(grow[i] < Float(0)) {
-		return Float(0);
+	if(Float(0) < grow[i] and grow[i] < gui$unbounded.value) {
+		return grow[i];
 	}
-	return grow[i];
+	return Float(0);
 }
 
 // Part of an axis: where it starts and how long it is.

@@ -201,7 +201,7 @@ An **unbounded axis** has a maximum of infinity, the package constant `gui$unbou
 
 - **Most widgets never look at the maximum.** A widget with a natural size returns `c:fit(natural)`, and clamping against infinity leaves the natural size unchanged.
 - **A widget that fills all the space returns `c:fill()`,** which falls back to the minimum on an unbounded axis, so a waveform inside a scroll view never reports an infinite height.
-- **A container that does arithmetic with the maximum checks the axis first.** IEEE arithmetic keeps `∞ − 8` and `math$min(300, ∞)` correct, but `∞ − ∞` gives a NaN, and a flex row sharing infinite leftover space would give every growing child an infinite width. Such a container tests `c:boundedWidth()` and gives growing children their minimum when nothing is left to share.
+- **A container that does arithmetic with the maximum checks the axis first.** IEEE arithmetic keeps `∞ − 8` and `math$min(300, ∞)` correct, but `∞ − ∞` gives a NaN, and a flex row sharing infinite leftover space would give every growing child an infinite width. Such a container tests `c:boundedWidth()` and gives growing children their measured size when nothing is left to share.
 
 `d!add(r, child)` skips the child when `r` is not finite: the child draws nothing, and the rest of the frame draws as usual. A mistake in one container therefore leaves a gap in the window and does not end the program, which in a plugin would end the host's whole process ([`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §6.3). A container's author can test a rectangle with `r:isFinite()` before the call to `add`.
 
@@ -211,7 +211,7 @@ A layout works on sizes, not on widgets, because Zane has no dynamic dispatch: t
 
 ```zane
 c gui$Constraints = gui$Constraints.loose(size);
-sizes List[gui$Size] = [this.volume:size(c), this.caption:size(c)];
+sizes List[gui$Size] = List([this.volume:size(c), this.caption:size(c)]);
 rects List[gui$Rect] = layout$Row(8):place(size, sizes);
 d gui$Drawn();
 d!add(rects[1], this.volume!draw(rects[1]:size(), input:within(rects[1])));
@@ -321,7 +321,7 @@ type Synth = struct {
 
 gui$Drawn frame(this Synth, input gui$Input, size gui$Size) mut {
     c gui$Constraints = gui$Constraints.loose(size);
-    rects List[gui$Rect] = layout$Row(8):place(size, [this.volume:size(c), this.cutoff:size(c)]);
+    rects List[gui$Rect] = layout$Row(8):place(size, List([this.volume:size(c), this.cutoff:size(c)]));
     d gui$Drawn();
     d!add(rects[1], this.volume!draw(rects[1]:size(), input:within(rects[1])));
     d!add(rects[2], this.cutoff!draw(rects[2]:size(), input:within(rects[2])));
@@ -456,7 +456,7 @@ The `layout` package holds optional layout helpers such as `Row`, `Column`, `Sta
 | `Stack()`, `Stack(horizontal, vertical)` | on top of each other in the same space |
 | `Grid(columns, gap)` | in rows of equally wide cells, each row as tall as its tallest child |
 
-`layout$Align` is `start`, `center`, `end` or `stretch`. `Row` and `Column` align children at the start by default, and `Flex` and `Stack` stretch them. On an unbounded axis, `place` uses the children's measured extent, so every rectangle is finite. A child larger than its container keeps its size, and `d!add` clips the child to its own rectangle, not to the container's.
+`layout$Align` is `start`, `center`, `end` or `stretch`. `Row` and `Column` align children at the start by default, and `Flex` and `Stack` stretch them. On an unbounded axis, `place` uses the children's measured extent, so every rectangle is finite. A child larger than its container keeps its size, so with `center` or `end` it can start before the container's edge, and `d!add` clips the child to its own rectangle, not to the container's.
 
 ## 10. Implementation order
 

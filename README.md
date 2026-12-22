@@ -2,7 +2,7 @@
 
 tessera is a widget-based, immediate-mode GUI library for [Zane](https://github.com/zane-lang). Users define every widget, layouts included, and one app type runs both as a desktop program and as a plugin that a host loads.
 
-The design has two library packages, which the steps below fill in:
+The design divides the library into two packages:
 
 | Package | Contents |
 | --- | --- |
