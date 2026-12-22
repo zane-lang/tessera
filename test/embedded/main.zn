@@ -8,9 +8,9 @@ import gui;
 /// host on X11: it owns the windows, sends the views events, and reads what
 /// the windows show. The tests need an X11 display, which may be Xvfb, and a
 /// Vulkan driver, which may be Mesa's software driver.
-Unit?@primitives$String main(console @capabilities$Console, host Host, desktop desktop$Desktop) {
+Unit?@primitives$String main(console @capabilities$Console, host Host, windows desktop$Windows) {
 	checks Checks(console);
-	editor Editor(desktop!desktop$embedded(), host);
+	editor Editor(desktop$Embedded(windows, windows!desktop$view()), host);
 	editor!place(200, 150);
 	if(editor.parent == 0) {
 		abort @primitives$String("the tests need an X11 display");
@@ -22,7 +22,7 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, desktop d
 	checks!check(editor.view!desktop$input(Float(1)).events:size() == 0, "a closed view has no events");
 	checks!check(editor!draw(scene(small)), "a closed view draws nothing and does not fail");
 	checks!check(0.0 < editor.view!desktop$scale(), "a closed view has the window system's scale");
-	homeless Editor(desktop!desktop$embedded(), host);
+	homeless Editor(desktop$Embedded(windows, windows!desktop$view()), host);
 	checks!check(~homeless!open(small), "a view needs a parent window");
 
 	// The window, its size and its pixels.
@@ -58,7 +58,7 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, desktop d
 
 	// A second view beside the first, as a host opens the windows of two
 	// instances of one plugin.
-	second Editor(desktop!desktop$embedded(), host);
+	second Editor(desktop$Embedded(windows, windows!desktop$view()), host);
 	second!place(200, 150);
 	second.view!desktop$setScale(Float(1));
 	checks!check(second!open(large), "a second view opens beside the first");
@@ -68,9 +68,10 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, desktop d
 
 	// Hidden, closed and opened again.
 	editor.view!desktop$setHidden(Bool(true));
+	host!_wait();
+	checks!check(~host!visible(first), "a view hides without another frame");
 	checks!check(editor!draw(scene(small)), "a hidden view does not fail to draw");
 	editor.view!desktop$input(Float(4));
-	checks!check(~host!visible(first), "the host's window does not show a hidden view");
 	editor.view!desktop$setHidden(Bool(false));
 	editor.view!desktop$input(Float(5));
 	checks!check(host!visible(first), "the host's window shows the view again");

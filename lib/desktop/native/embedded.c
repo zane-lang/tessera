@@ -151,7 +151,15 @@ void tessera_embedded_resize(tessera_embedded *e, double width, double height) {
 
 void tessera_embedded_set_hidden(tessera_embedded *e, bool hidden) {
   e->hidden = hidden;
-  if (is_open(e)) show(e);
+  if (!is_open(e)) return;
+  guard(e);
+  show(e);
+#if !defined(__APPLE__) && !defined(_WIN32)
+  /* Xlib buffers the request, and a program may stop its frames for as long
+     as the view is hidden. */
+  XFlush(puglGetNativeWorld(e->view.world));
+#endif
+  unguard();
 }
 
 tessera_collected tessera_embedded_update(tessera_embedded *e) {

@@ -382,7 +382,7 @@ A host-format library draws the app in the host's window with an **embedded view
 
 | Name | Does |
 | --- | --- |
-| `desktop!embedded()` | makes a view that is not open yet; `desktop` is a `desktop$Desktop`, whose images and fonts the view draws with |
+| `desktop$Embedded(windows, windows!desktop$view())` | makes a view that is not open yet; `windows` is the capability `desktop$Windows`, whose images and fonts the view draws with |
 | `view!open(parent, size)` | opens the view inside the host's window `parent`, a native handle as a number: an `HWND`, an `NSView *` or an X11 window. Aborts with the reason when it cannot |
 | `view!close()` | closes the view, which may open again |
 | `view!resize(size)`, `view!setHidden(hidden)` | resize, hide and show the view |

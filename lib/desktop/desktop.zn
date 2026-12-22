@@ -159,7 +159,7 @@ Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, sca
 /// the program calls `input` and `draw` from the host's timer, on the thread
 /// that runs the host's windows. No method waits.
 type Embedded = #struct {
-	_view _View;
+	_view View;
 	_windows &Windows;
 	// The pointer and the time of the last input; `_time` is negative before
 	// the first input.
@@ -169,10 +169,9 @@ type Embedded = #struct {
 }
 
 /// A view that is not open yet, and draws with the images and fonts loaded
-/// into `this`.
-^Embedded embedded(this Desktop) mut => Embedded._made(this._windows!_embedded(), this._windows);
-
-Embedded._made(view ^_View, windows &Windows) => init{
+/// into `windows`. Only a `mut` method may write a capability, so the caller
+/// makes `view` with `windows!desktop$view()`.
+Embedded(windows &Windows, view ^View) => init{
 	_view = view;
 	_windows = windows;
 	_pointer = Point(0, 0);
@@ -180,19 +179,20 @@ Embedded._made(view ^_View, windows &Windows) => init{
 	_size = Size(0, 0);
 }
 
-type _View = #handle{ cType = "tessera_embedded"; free = "tessera_embedded_free"; }
+/// The window system's part of an `Embedded`.
+type View = #handle{ cType = "tessera_embedded"; free = "tessera_embedded_free"; }
 
-^_View _embedded(this Windows) mut foreign "tessera_embedded_new";
-@primitives$String _open(this _View, parent @primitives$I64, width @primitives$F64, height @primitives$F64) mut foreign "tessera_embedded_open";
-@primitives$Unit _close(this _View) mut foreign "tessera_embedded_close";
-@primitives$F64 _scale(this _View) mut foreign "tessera_embedded_scale";
-@primitives$Unit _setScale(this _View, scale @primitives$F64) mut foreign "tessera_embedded_set_scale";
-@primitives$Unit _resize(this _View, width @primitives$F64, height @primitives$F64) mut foreign "tessera_embedded_resize";
-@primitives$Unit _setHidden(this _View, hidden @primitives$Bool) mut foreign "tessera_embedded_set_hidden";
-_Collected _update(this _View) mut foreign "tessera_embedded_update";
-_RawEvent _event(this _View) mut foreign "tessera_embedded_event";
-@primitives$Bool _begin(this _View) mut foreign "tessera_embedded_begin";
-@primitives$String _end(this _View) mut foreign "tessera_embedded_end";
+^View view(this Windows) mut foreign "tessera_embedded_new";
+@primitives$String _open(this View, parent @primitives$I64, width @primitives$F64, height @primitives$F64) mut foreign "tessera_embedded_open";
+@primitives$Unit _close(this View) mut foreign "tessera_embedded_close";
+@primitives$F64 _scale(this View) mut foreign "tessera_embedded_scale";
+@primitives$Unit _setScale(this View, scale @primitives$F64) mut foreign "tessera_embedded_set_scale";
+@primitives$Unit _resize(this View, width @primitives$F64, height @primitives$F64) mut foreign "tessera_embedded_resize";
+@primitives$Unit _setHidden(this View, hidden @primitives$Bool) mut foreign "tessera_embedded_set_hidden";
+_Collected _update(this View) mut foreign "tessera_embedded_update";
+_RawEvent _event(this View) mut foreign "tessera_embedded_event";
+@primitives$Bool _begin(this View) mut foreign "tessera_embedded_begin";
+@primitives$String _end(this View) mut foreign "tessera_embedded_end";
 
 // The `tessera_collected` of desktop.h.
 type _Collected = struct {
