@@ -1,0 +1,84 @@
+# Publishes the static libraries that `gui` links, as native/README.md
+# describes. On a pull request it builds and checks them only.
+name: Native libraries
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [native/**, .github/workflows/native.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+
+jobs:
+  wgpu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: native/unpack.sh out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wgpu
+          path: out
+          if-no-files-found: error
+
+  pugl:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch pugl at the pinned commit
+        run: |
+          . native/pins.sh
+          git init -q "$RUNNER_TEMP/pugl"
+          git -C "$RUNNER_TEMP/pugl" fetch -q --depth 1 https://github.com/lv2/pugl "$PUGL_COMMIT"
+          git -C "$RUNNER_TEMP/pugl" checkout -q FETCH_HEAD
+          cmp "$RUNNER_TEMP/pugl/COPYING" native/licenses/pugl-COPYING.txt
+      - run: native/build-pugl.sh "$RUNNER_TEMP/pugl" out
+      - name: Open a window with the library
+        run: |
+          clang -Wall -Wextra -DPUGL_STATIC -I native -I "$RUNNER_TEMP/pugl/include" native/check.c out/libpugl-macos-aarch64.a \
+            -framework Cocoa -framework CoreVideo -framework QuartzCore -o "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pugl
+          path: out
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: [wgpu, pugl]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: libraries
+          merge-multiple: true
+      - name: Publish the release
+        run: |
+          . native/pins.sh
+          # A failed request ends the step, so it never counts as a free tag.
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE" --jq '.[].ref')
+          if grep -qxF "refs/tags/$RELEASE" <<< "$tags"; then
+            echo "::error::The tag $RELEASE exists. Raise RELEASE in native/pins.sh."
+            exit 1
+          fi
+          (cd libraries && sha256sum -- *.a > SHA256SUMS && cat SHA256SUMS)
+          gh release create "$RELEASE" --target "$GITHUB_SHA" --latest=false \
+            --title "Native libraries $RELEASE" \
+            --notes "Static libraries that tessera's gui package links: wgpu-native $WGPU_VERSION and, for macOS, pugl at commit $PUGL_COMMIT. This is not a version of tessera." \
+            libraries/* native/licenses/*
