@@ -1,11 +1,8 @@
 c [
     setting  value                                        target
     include  vendor                                       *
-    source   native/none.c                                *-apple-*
-    source   native/gpu.c                                 *-linux-*
-    source   native/window.c                              *-linux-*
-    source   native/gpu.c                                 *-windows-*
-    source   native/window.c                              *-windows-*
+    source   native/gpu.c                                 *
+    source   native/window.c                              *
     source   vendor/pugl/src/common.c                     *-linux-*
     source   vendor/pugl/src/internal.c                   *-linux-*
     source   vendor/pugl/src/x11.c                        *-linux-*
@@ -44,7 +41,19 @@ c [
     system   d3dcompiler_47                               *-windows-*
     system   propsys                                      *-windows-*
     system   unwind                                       *-windows-*
-    archive  "https://github.com/zane-lang/tessera/releases/download/wgpu-native-v29.0.1.1/libwgpu_native-linux-x86_64.a#sha256=011dc082d31c060202e519548fdc2163974b3d2042e64be95f5d143ce03dfbd4"  x86_64-*-linux-*
-    archive  "https://github.com/zane-lang/tessera/releases/download/wgpu-native-v29.0.1.1/libwgpu_native-linux-aarch64.a#sha256=15b28059923b0d65e560ac40b35cfec1b8dc94f35383adadb5ac1eb7f890b64c"  aarch64-*-linux-*
-    archive  "https://github.com/zane-lang/tessera/releases/download/wgpu-native-v29.0.1.1/libwgpu_native-windows-x86_64.a#sha256=0b5206ac8313a33d5f276417328ed8d077e1c0cc1b25f3a700da6dd0f284b326"  x86_64-*-windows-*
+    system   Cocoa                                        *-apple-*
+    system   CoreFoundation                               *-apple-*
+    system   CoreGraphics                                 *-apple-*
+    system   CoreVideo                                    *-apple-*
+    system   Foundation                                   *-apple-*
+    system   Metal                                        *-apple-*
+    system   QuartzCore                                   *-apple-*
+    system   objc                                         *-apple-*
+    archive  "https://github.com/zane-lang/tessera/releases/download/native-1/libwgpu_native-linux-x86_64.a#sha256=011dc082d31c060202e519548fdc2163974b3d2042e64be95f5d143ce03dfbd4"  x86_64-*-linux-*
+    archive  "https://github.com/zane-lang/tessera/releases/download/native-1/libwgpu_native-linux-aarch64.a#sha256=15b28059923b0d65e560ac40b35cfec1b8dc94f35383adadb5ac1eb7f890b64c"  aarch64-*-linux-*
+    archive  "https://github.com/zane-lang/tessera/releases/download/native-1/libwgpu_native-windows-x86_64.a#sha256=0b5206ac8313a33d5f276417328ed8d077e1c0cc1b25f3a700da6dd0f284b326"  x86_64-*-windows-*
+    archive  "https://github.com/zane-lang/tessera/releases/download/native-1/libwgpu_native-macos-x86_64.a#sha256=dd61b0d36a1950352aec0fe377eece39849970f4a1be406aae8c4aa1e11af7f3"  x86_64-apple-*
+    archive  "https://github.com/zane-lang/tessera/releases/download/native-1/libwgpu_native-macos-aarch64.a#sha256=7d8b688a6b55f0728c847e1c3b028d07ccb1009d8cea4833a6186a5775384248"  aarch64-apple-*
+    archive  "https://github.com/zane-lang/tessera/releases/download/native-1/libpugl-macos-x86_64.a#sha256=PUGLX"  x86_64-apple-*
+    archive  "https://github.com/zane-lang/tessera/releases/download/native-1/libpugl-macos-aarch64.a#sha256=PUGLA"  aarch64-apple-*
 ]

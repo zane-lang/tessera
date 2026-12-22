@@ -11,9 +11,14 @@
 
 #include "gpu.h"
 
-#ifdef _WIN32
+#if defined(_WIN32)
 #  define WIN32_LEAN_AND_MEAN
 #  include <windows.h>
+#elif defined(__APPLE__)
+/* The archive libpugl-macos-ARCH.a adds these to pugl: a backend whose view
+   draws through a Metal layer, and that layer (native/metal.h). */
+const PuglBackend *tessera_metal_backend(void);
+void *tessera_metal_layer(const PuglView *view);
 #endif
 
 /* The logical pixels one line of scrolling covers. */
@@ -29,7 +34,7 @@
 #define SHORTEST_FRAME (1.0 / 250.0)
 
 /* The timer that draws while the window system holds the loop, as Windows
-   does while the user resizes a window. */
+   and macOS do while the user resizes a window. */
 enum { RESIZE_TIMER = 1 };
 
 /* `kind` of `tessera_event`. */
@@ -141,10 +146,13 @@ static PuglStatus on_event(PuglView *view, const PuglEvent *event) {
 }
 
 static bool open_gpu(window *w, tessera_windows *windows, char *error) {
-#ifdef _WIN32
+#if defined(_WIN32)
   WGPUSurfaceSourceWindowsHWND source = WGPU_SURFACE_SOURCE_WINDOWS_HWND_INIT;
   source.hinstance = GetModuleHandleW(NULL);
   source.hwnd = (void *)puglGetNativeView(w->view);
+#elif defined(__APPLE__)
+  WGPUSurfaceSourceMetalLayer source = WGPU_SURFACE_SOURCE_METAL_LAYER_INIT;
+  source.layer = tessera_metal_layer(w->view);
 #else
   WGPUSurfaceSourceXlibWindow source = WGPU_SURFACE_SOURCE_XLIB_WINDOW_INIT;
   source.display = puglGetNativeWorld(w->world);
@@ -169,7 +177,11 @@ static void run(window *w, tessera_windows *windows, const char *title, double w
   puglSetWorldString(w->world, PUGL_CLASS_NAME, "tessera");
   w->view = puglNewView(w->world);
   puglSetHandle(w->view, w);
+#if defined(__APPLE__)
+  puglSetBackend(w->view, tessera_metal_backend());
+#else
   puglSetBackend(w->view, puglStubBackend());
+#endif
   puglSetEventFunc(w->view, on_event);
   puglSetViewString(w->view, PUGL_WINDOW_TITLE, title);
   puglSetViewHint(w->view, PUGL_RESIZABLE, 1);
