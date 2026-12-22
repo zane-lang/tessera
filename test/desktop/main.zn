@@ -4,11 +4,11 @@ import std.core$;
 import std.math;
 import gui;
 
-/// Draws scenes on the GPU and on the CPU, whose golden images the `gui`
-/// tests check, and compares the pixels. The tests need a GPU, or a software
-/// one such as Mesa's llvmpipe.
-Unit?@primitives$String main(console @capabilities$Console, files @capabilities$Filesystem, windows gui$Windows) {
-	scenes Scenes(console, files, windows);
+/// Draws scenes on the GPU and on the CPU and compares the pixels. The `gui`
+/// tests compare the CPU renderer with golden images. The tests need a Vulkan
+/// driver, which may be Mesa's software driver, lavapipe.
+Unit?@primitives$String main(console @capabilities$Console, files @capabilities$Filesystem, desktop gui$Desktop) {
+	scenes Scenes(console, files, desktop);
 	scenes!shapes();
 	scenes!paints();
 	scenes!images();
@@ -25,14 +25,14 @@ Unit?@primitives$String main(console @capabilities$Console, files @capabilities$
 type Scenes = #struct {
 	checks Checks;
 	files Filesystem;
-	gpu gui$Desktop;
+	gpu &gui$Desktop;
 	cpu gui$CpuRenderer;
 }
 
-Scenes(console &@capabilities$Console, files &@capabilities$Filesystem, windows &gui$Windows) => init{
+Scenes(console &@capabilities$Console, files &@capabilities$Filesystem, desktop &gui$Desktop) => init{
 	checks = Checks(console);
 	files = Filesystem(files);
-	gpu = gui$Desktop(windows);
+	gpu = desktop;
 	cpu = gui$CpuRenderer();
 }
 
@@ -215,13 +215,24 @@ Unit texts(this Scenes) mut {
 	return Unit();
 }
 
-Unit limits(this Scenes) mut {
-	refused String("");
-	drawn gui$Pixels = this.gpu!gui$render(gui$Drawn(), gui$Size(9000, 1), Float(1)) ? reason {
-		refused = reason;
+// Checks that the GPU renderer aborts with a reason for `size` at `scale`.
+Unit refused(this Scenes, size gui$Size, scale Float, name String) mut {
+	reported String("");
+	drawn gui$Pixels = this.gpu!gui$render(gui$Drawn(), size, scale) ? reason {
+		reported = reason;
 		resolve gui$Pixels.blank(Int(1), Int(1));
 	}
-	this.checks!check(0 < refused:byteCount(), "an image of more than 8192 pixels a side does not draw");
+	this.checks!check(0 < reported:byteCount(), name);
+	return Unit();
+}
+
+Unit limits(this Scenes) mut {
+	this!refused(gui$Size(9000, 1), Float(1), "an image of more than 8192 pixels a side does not draw");
+	// 2 to the power 32, plus 5: its low 32 bits are the number 5.
+	this!refused(gui$Size(4294967301, 5), Float(1), "a side past 32 bits does not draw");
+	this!refused(gui$Size(gui$Px(~Float(4294967291)), gui$Px(Float(5))), Float(1), "a negative side past 32 bits does not draw");
+	this!refused(gui$Size(0, 5), Float(1), "an image without pixels does not draw");
+	this!refused(gui$Size(3, 2), Float(0) / Float(0), "a scale that is no number does not draw");
 
 	blank gui$Pixels = this.gpu!gui$render(gui$Drawn(), gui$Size(3, 2), Float(1)) ? reason {
 		return this.checks!fail(reason);

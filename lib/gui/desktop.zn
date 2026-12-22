@@ -9,8 +9,8 @@ import std.math;
 kind App = Type;
 Drawn frame(this App, input Input, size Size) mut;
 
-/// The window system and the GPU: the capability that a desktop program's
-/// `main` receives as a parameter and hands to `Desktop` (design §6.1).
+/// The window system and the GPU: the foreign capability that `Desktop`
+/// wraps (design §6.1).
 type Windows = #extern{ cType = "tessera_windows"; global = "tessera_desktop"; }
 
 @primitives$I32 _loadImage(this Windows, width @primitives$I32, height @primitives$I32, rgba @primitives$String) mut foreign "tessera_load_image";
@@ -19,19 +19,33 @@ type Windows = #extern{ cType = "tessera_windows"; global = "tessera_desktop"; }
 @primitives$String _render(this Windows, quads @primitives$List[_Quad], width @primitives$I32, height @primitives$I32) mut foreign "tessera_render";
 @primitives$String _failure(this Windows) foreign "tessera_failure";
 
-/// Runs apps in windows and draws on the GPU. It holds the tables of images
-/// and fonts that the program's windows draw from.
+/// Runs apps in windows and draws on the GPU, with the images and fonts that
+/// the program loaded into the capability's tables. A desktop program's `main`
+/// takes one as a parameter (design §6.1), so `Desktop` keeps exactly one
+/// constructor.
 type Desktop = #struct {
 	_windows &Windows;
 }
 
 Desktop(windows &Windows) => init{ _windows = windows; }
 
+// A picture's side for C, or 0, which C rejects, for a side outside 0 to 8192.
+I32 _side(pixels Int) {
+	if(pixels < 0) {
+		return I32.wrap(0);
+	}
+	if(8192 < pixels) {
+		return I32.wrap(0);
+	}
+	return I32.wrap(pixels);
+}
+
 /// Adds `pixels` to the table of images, one physical pixel per logical
-/// pixel, and returns the handle that draws it. An image without pixels, or
-/// with a side of more than 8192 pixels, gets a handle that draws nothing.
+/// pixel, and returns the handle that draws it. An image without pixels,
+/// with a side of more than 8192 pixels, or with fewer than four bytes for
+/// each pixel gets a handle that draws nothing.
 Image load(this Desktop, pixels Pixels) mut {
-	id Int = Int(I32(this._windows!_loadImage(I32.wrap(pixels.width), I32.wrap(pixels.height), String(pixels.rgba))));
+	id Int = Int(I32(this._windows!_loadImage(_side(pixels.width), _side(pixels.height), String(pixels.rgba))));
 	return Image(id, Px(Float(pixels.width)), Px(Float(pixels.height)));
 }
 
@@ -50,11 +64,12 @@ Font?Unit loadFont(this Desktop, file String) mut {
 
 /// Draws `d` on the GPU into a transparent image of `size` logical pixels, at
 /// `scale` physical pixels per logical pixel, without a window. Aborts with
-/// the reason when no GPU can draw or a side exceeds 8192 pixels.
+/// the reason when no GPU can draw, or when a side has no pixel or more than
+/// 8192.
 Pixels?String render(this Desktop, d Drawn, size Size, scale Float) mut {
 	width Int = Int.truncate(math$ceil(size.width.value * scale));
 	height Int = Int.truncate(math$ceil(size.height.value * scale));
-	rgba String = String(this._windows!_render(_quads(d, scale), I32.wrap(width), I32.wrap(height)));
+	rgba String = String(this._windows!_render(_quads(d, scale), _side(width), _side(height)));
 	if(rgba:byteCount() == 0) {
 		abort String(this._windows:_failure());
 	}
@@ -73,7 +88,7 @@ Unit?String run(this Desktop, app A App, title String) mut {
 /// Opens a window of `size` with `title` and runs `app` in it until the user
 /// closes it. The app's `frame` runs once for each frame the display shows,
 /// also while the user resizes the window. Aborts with the reason when the
-/// window cannot open or the GPU fails.
+/// window cannot open or the GPU fails. One window runs at a time.
 Unit?String run(this Desktop, app A App, title String, size Size) mut {
 	running Running[A] = Running(app, this._windows);
 	failure String = String(running!_loop(title, size.width.value, size.height.value, @primitives$Unit(

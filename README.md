@@ -36,8 +36,7 @@ Drawn frame(this Hello, input Input, size Size) mut {
 	return d;
 }
 
-Unit?@primitives$String main(windows Windows) {
-	desktop Desktop(windows);
+Unit?@primitives$String main(desktop Desktop) {
 	ran Unit = desktop!run(Hello(Toggle(Bool(true))), "Hello") ? reason {
 		abort @primitives$String(reason);
 	}
@@ -45,7 +44,7 @@ Unit?@primitives$String main(windows Windows) {
 }
 ```
 
-The runner works on Linux with X11 and on Windows. macOS is not supported yet.
+The runner works on Linux with X11, on x86-64 and ARM64, and on Windows on x86-64. macOS is not supported yet.
 
 ## Building and testing
 

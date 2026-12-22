@@ -74,7 +74,7 @@ static int32_t key_code(uint32_t key) {
 static int32_t button_number(uint32_t button) { return button <= 2 ? (int32_t)button + 1 : 0; }
 
 static void frame(window *w) {
-  if (w->width == 0 || w->closed) return;
+  if (w->gpu == NULL || w->width == 0 || w->closed) return;
   tessera_event *events = w->events;
   zane_span span = {events, w->event_count};
   /* `on_frame` runs no event loop, so no event arrives until it returns. */

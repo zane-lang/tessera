@@ -340,11 +340,10 @@ A runner takes the app as a parameter of kind `gui$App`, such as the parameter `
 
 ### 6.1 The desktop runner
 
-A desktop program's `main` obtains the window capability through a foreign variable ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1) and hands the app to the runner, through a `gui$Desktop`:
+A desktop program's `main` takes a `gui$Desktop` as a parameter and hands the app to it:
 
 ```zane
-Unit?@primitives$String main(windows gui$Windows) {
-    desktop gui$Desktop(windows);
+Unit?@primitives$String main(desktop gui$Desktop) {
     ran Unit = desktop!gui$run(Synth(...), "Synth") ? reason {
         abort @primitives$String(reason);
     }
@@ -352,13 +351,13 @@ Unit?@primitives$String main(windows gui$Windows) {
 }
 ```
 
-`gui$Desktop` is a reference type that holds the capability, as `Console` does in `std`. The runner keeps a reference to the capability while the loop runs, and a method cannot keep its own subject, so `run` is not a method of `gui$Windows`. `run` returns when the user closes the window. It aborts with a reason when the window cannot open or the GPU fails. Its optional last argument is the window's size in logical pixels, 800 by 600 without it.
+`gui$Desktop` wraps the window capability `gui$Windows`, a foreign variable ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1), as `Console` in `std` wraps the console. Its only constructor takes a `&gui$Windows`, so an entry point may declare it as a capability parameter ([`effects.md`](https://github.com/zane-lang/spec/blob/main/spec/effects.md) §6.1). The runner keeps a reference to `gui$Windows` while the loop runs, and a method cannot keep its own subject, so `run` is a method of the wrapper. `run` returns when the user closes the window. It aborts with a reason when the window cannot open or the GPU fails. A third argument sets the window's size in logical pixels, which is 800 by 600 without it. One window runs at a time.
 
-`gui$Desktop` also holds the GPU renderer's tables: `desktop!load(pixels)` adds an image and `desktop!loadFont(file)` adds a font (§3.3, §7.1). `desktop!render(d, size, scale)` draws a `gui$Drawn` on the GPU into pixels, without a window.
+`gui$Windows` holds the GPU renderer's tables: `desktop!load(pixels)` adds an image and `desktop!loadFont(file)` adds a font (§3.3, §7.1). `desktop!render(d, size, scale)` draws a `gui$Drawn` on the GPU into pixels, without a window.
 
 The runner draws one frame each time the display shows one, and at most 250 a second on a display that makes no frame wait. A wheel's line scrolls 48 logical pixels. The window is black where the app draws nothing.
 
-The runner supports Linux with X11, and Windows on x86-64. On macOS every verb of `gui$Desktop` that draws aborts or draws nothing, because pugl's macOS code is Objective-C, which the toolchain does not compile, so pugl needs an `archive` row there.
+The runner supports Linux with X11, on x86-64 and ARM64, and Windows on x86-64, the targets with a wgpu-native `archive` row. On macOS every verb of `gui$Desktop` that draws aborts or draws nothing, because pugl's macOS code is Objective-C, which the toolchain does not compile, so pugl needs an `archive` row there.
 
 The window library's loop calls back into Zane, and on Windows and macOS it calls back during a window resize, while the loop call has not returned. A context, the pointer C hands back to each callback, is always of a reference type ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8), and an app is a value type. The runner therefore holds the app in a reference type of its own, `type Running[A App] = #struct { app A; ... }`, and passes that as the subject of the foreign loop method. The loop method is generic over `A`, which it may be because `A` appears only inside the type of its context, and C receives every context as the same `void *` ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.1). The loop method is `mut`, so a callback declares `this Running[A] mut` and calls `this.app!frame(...)`. App authors never see the wrapper.
 
@@ -462,9 +461,9 @@ The renderer is Zane code, so a test runs it anywhere. Golden images are PNG fil
 
 ### 8.2 The WebGPU renderer
 
-`gui$Desktop` draws the same list of primitives as the CPU renderer. Zane passes the whole list to C in one call, and one shader draws each primitive as an instanced quad. Both renderers take glyph coverage from the same C function, and the WebGPU renderer keeps it in an atlas of 2048 by 2048 pixels. A glyph too large for the atlas does not draw. An image or a rendered picture has at most 8192 pixels a side.
+`gui$Desktop` draws the same list of primitives as the CPU renderer. Zane passes the whole list to C in one call, and one shader draws each primitive as an instanced quad. Both renderers take glyph coverage from the same C function, and the WebGPU renderer keeps it in an atlas of 2048 by 2048 pixels. A glyph too large for the atlas does not draw, and neither do the glyphs of one frame that find the atlas full. An image or a rendered picture has at most 8192 pixels a side.
 
-The test package `test/desktop` draws scenes with both renderers and compares the pixels. It allows a difference of 3 in each channel, because the GPU computes in 32-bit floats and the CPU renderer in 64-bit ones. The tests need a Vulkan or OpenGL driver, which may be Mesa's software driver, and no window.
+The test package `test/desktop` draws scenes with both renderers and compares the pixels. It allows a difference of 3 in each channel, because the GPU computes in 32-bit floats and the CPU renderer in 64-bit ones. The tests need a Vulkan driver, which may be Mesa's software driver, and no window.
 
 Each program that imports `gui` links the desktop runner, including one that draws only with `gui$CpuRenderer`. On Linux a build therefore needs the X11 development files.
 
