@@ -1,0 +1,64 @@
+package test;
+
+import std.core$;
+import gui;
+import layout;
+
+// A widget made of widgets: a caption field over a row of a knob, a toggle
+// and a button, laid out with the `layout` package.
+type Strip = struct {
+	name gui$TextField;
+	gain gui$Knob;
+	mute gui$Toggle;
+	solo gui$Button;
+}
+
+Strip() => init{
+	name = gui$TextField("Drums");
+	gain = gui$Knob(Float(0.6));
+	mute = gui$Toggle(Bool(true));
+	solo = gui$Button("Solo");
+}
+
+List[gui$Size] controls(this Strip, c gui$Constraints) =>
+	List([this.gain:gui$size(c), this.mute:gui$size(c), this.solo:gui$size(c)]);
+
+layout$Row controlRow() => layout$Row(8, layout$Align.center);
+layout$Flex stripColumn() => layout$Flex.column(6, List([Float(0), Float(1)]));
+
+gui$Size size(this Strip, c gui$Constraints) {
+	free gui$Constraints = c:gui$loosen();
+	row gui$Size = controlRow():layout$measure(this:controls(free));
+	content gui$Size = stripColumn():layout$measure(List([gui$Size(0, this.name:gui$size(free).height), row]));
+	return c:gui$fit(content);
+}
+
+gui$Drawn draw(this Strip, size gui$Size, input gui$Input) mut {
+	free gui$Constraints = gui$Constraints.loose(size);
+	controls List[gui$Size] = this:controls(free);
+	name gui$Size = this.name:gui$size(free);
+	parts List[gui$Rect] = stripColumn():layout$place(size, List([name, controlRow():layout$measure(controls)]));
+	cells List[gui$Rect] = controlRow():layout$place(parts[2]:gui$size(), controls);
+	inner gui$Input = input:gui$within(parts[2]);
+	row gui$Drawn();
+	row!gui$add(cells[1], this.gain!gui$draw(cells[1]:gui$size(), inner:gui$within(cells[1])));
+	row!gui$add(cells[2], this.mute!gui$draw(cells[2]:gui$size(), inner:gui$within(cells[2])));
+	row!gui$add(cells[3], this.solo!gui$draw(cells[3]:gui$size(), inner:gui$within(cells[3])));
+	d gui$Drawn();
+	d!gui$add(parts[1], this.name!gui$draw(parts[1]:gui$size(), input:gui$within(parts[1])));
+	d!gui$add(parts[2], row);
+	return d;
+}
+
+// Input reaches a widget nested in two layouts, and the drawing shows each
+// widget whole at the size the strip measured.
+Unit mixer(this Checks) mut {
+	strip Strip();
+	size gui$Size = strip:size(gui$Constraints.loose(gui$Size(400, 400)));
+	this!golden("strip", shown(strip!draw(size, idle()), size));
+	strip!draw(size, clickFrame(gui$Point(70, size.height - gui$Px(Float(24))), Bool(true)));
+	this!check(~strip.mute.on and ~strip.gain:gui$dragging() and ~strip.name.focused, "a press reaches only the widget it hits");
+	strip!draw(size, clickFrame(gui$Point(20, 10), Bool(true)));
+	this!check(strip.name.focused, "a press reaches the field above the row");
+	return Unit();
+}

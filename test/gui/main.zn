@@ -3,6 +3,7 @@ package test;
 import std.core$;
 import std.math;
 import gui;
+import layout;
 
 Unit?@primitives$String main(console @capabilities$Console, files @capabilities$Filesystem) {
 	checks Checks(console, files);
@@ -18,6 +19,7 @@ Unit?@primitives$String main(console @capabilities$Console, files @capabilities$
 	checks!widgets();
 	checks!texts();
 	checks!textFields();
+	checks!mixer();
 	return checks:finish() ? message {
 		abort message;
 	}

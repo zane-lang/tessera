@@ -1,0 +1,73 @@
+package layout;
+
+import std.core$;
+import std.math;
+import gui;
+
+/// Children in rows of equally wide cells, `gap` apart on both
+/// axes. Each row is as tall as its tallest child, and a child fills its
+/// cell.
+type Grid = struct {
+	_columns Int;
+	gap gui$Px;
+}
+
+/// A grid of `columns` columns, at least one.
+Grid(columns Int, gap gui$Px) => init{ _columns = math$max(columns, 1); gap; }
+
+/// The size that fits children of `sizes` in cells as wide as the widest
+/// child, with every column counted even when the children fill only
+/// some of them.
+gui$Size measure(this Grid, sizes List[gui$Size]) {
+	if(sizes:size() == 0) {
+		return gui$Size(0, 0);
+	}
+	widest gui$Px = _zero();
+	height gui$Px = ~this.gap;
+	in(sizes) {
+		(s);
+		widest = _larger(widest, s.width);
+	}
+	in(this:_rows(sizes)) {
+		(row);
+		height = height + row + this.gap;
+	}
+	return gui$Size(widest * Float(this._columns) + this.gap * Float(this._columns - 1), height);
+}
+
+/// One rectangle per child, in a container of the size `size`. The columns
+/// share the container's width, and the rows start at its top. In a
+/// container narrower than the measured width, each cell keeps the width of
+/// the widest child.
+List[gui$Rect] place(this Grid, size gui$Size, sizes List[gui$Size]) {
+	content gui$Px = this:measure(sizes).width;
+	width gui$Px = _larger(_bounded(size.width, content), content);
+	cell gui$Px = _larger(_zero(), (width - this.gap * Float(this._columns - 1)) / Float(this._columns));
+	rows List[gui$Px] = this:_rows(sizes);
+	rects List[gui$Rect] = List(gui$Rect);
+	y gui$Px = _zero();
+	loop(sizes:size()) {
+		(i);
+		row Int = (i - 1) / this._columns + 1;
+		column Int = math$rem(i - 1, this._columns);
+		if(column == 0 and 1 < row) {
+			y = y + rows[row - 1] + this.gap;
+		}
+		rects!push(gui$Rect((cell + this.gap) * Float(column), y, cell, rows[row]));
+	}
+	return rects;
+}
+
+// The height of each row.
+List[gui$Px] _rows(this Grid, sizes List[gui$Size]) {
+	rows List[gui$Px] = List(gui$Px);
+	loop(sizes:size()) {
+		(i);
+		if(math$rem(i - 1, this._columns) == 0) {
+			rows!push(_zero());
+		}
+		last Int = rows:size();
+		rows[last] = _larger(rows[last], sizes[i].height);
+	}
+	return rows;
+}
