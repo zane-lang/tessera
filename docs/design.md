@@ -484,7 +484,7 @@ The `layout` package holds optional layout helpers such as `Row`, `Column`, `Sta
 | `Stack()`, `Stack(horizontal, vertical)` | on top of each other in the same space |
 | `Grid(columns, gap)` | in rows of equally wide cells, each row as tall as its tallest child |
 
-`layout$Align` is `start`, `center`, `end` or `stretch`. `Row` and `Column` align children at the start by default, and `Flex` and `Stack` stretch them. On an unbounded axis, `place` uses the children's measured extent, so every rectangle is finite. A child larger than its container keeps its size, so with `center` or `end` it can start before the container's edge, and `d!add` clips the child to its own rectangle, not to the container's.
+`layout$Align` is `start`, `center`, `end` or `stretch`. `Row` and `Column` align children at the start by default, and `Flex` and `Stack` stretch them. On an unbounded axis, `place` uses the children's measured extent, so every rectangle is finite. No helper gives a child less than its measured size, also with `stretch` or in a `Grid` narrower than its measured width. A child larger than its container therefore reaches past it, and with `center` or `end` it can start before the container's edge, and `d!add` clips the child to its own rectangle, not to the container's.
 
 ## 10. Implementation order
 
