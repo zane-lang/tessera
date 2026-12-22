@@ -27,7 +27,7 @@ Drawn() => init{ _items = List(_Item); }
 // rectangle. `_Child.drawn` leads back to `Drawn`, and the compiler boxes
 // such a recursive member (adt.md §4).
 type _Item = variant {
-	prim _Prim;
+	prim Primitive;
 	child _Child;
 }
 
@@ -38,29 +38,29 @@ type _Child = struct {
 
 _Child(rect Rect, drawn Drawn) => init{ rect; drawn; }
 
-// The shapes a primitive takes. Every renderer draws each one but a glyph
-// from the same signed distance (shape.zn), so every renderer draws the same
-// edges. A glyph's coverage comes from the font (font.h).
-Int _rectShape() => Int(1);
-Int _shadowShape() => Int(2);
-Int _ellipseShape() => Int(3);
-Int _arcShape() => Int(4);
-Int _segmentShape() => Int(5);
-Int _imageShape() => Int(6);
-Int _glyphShape() => Int(7);
-
-// One primitive, laid out for the renderers. Coordinates are logical pixels
-// in the drawing's own space until flattening moves them to window space.
-// `x0`, `y0`, `x1` and `y1` are a box's corners, a segment's two ends, or,
-// with `x0` and `y0` alone, an arc's centre; `r0` to `r3` are the corner
-// radii from the top left clockwise, or an arc's radius, start and sweep;
-// `stroke` is a border's or a line's width, 0 for a filled shape; the
-// paint's `style` is 0 solid, 1 linear and 2 radial, from `(gx0, gy0)` to
-// `(gx1, gy1)` or out to `gr`; the clip rectangle runs from `(cx0, cy0)` to
-// `(cx1, cy1)`, and a pixel is drawn only when its centre lies inside it. A
-// glyph has its origin at `(x0, y0)`, its font size in `r0`, its number in
-// `glyph` and its font in `font`.
-type _Prim = struct {
+/// One primitive of a drawing, laid out for a renderer: what `primitives`
+/// returns. Only a renderer needs this type; widgets draw with the verbs of
+/// `Drawn`.
+///
+/// `shape` is one of the constants below. `x0`, `y0`, `x1` and `y1` are the
+/// corners of a box, the two ends of a line, or, with `x0` and `y0` alone,
+/// an arc's centre or a glyph's origin on the baseline. `r0` to `r3` are the
+/// corner radii from the top left clockwise. For an arc, `r0`, `r1` and `r2`
+/// are the radius, the start and the sweep, and for a glyph, `r0` is the
+/// font size. `stroke` is the width of a border, a line or an arc, and 0 for
+/// a filled shape. `blur` is the width of a shadow's soft edge.
+///
+/// `style` is 0 for the colour `first`, 1 for a linear gradient from `first`
+/// at `(gx0, gy0)` to `last` at `(gx1, gy1)`, and 2 for a radial one from
+/// `first` at `(gx0, gy0)` to `last` at the distance `gr`. The clip rectangle
+/// runs from `(cx0, cy0)` to `(cx1, cy1)`, and its sides may be infinite. A
+/// renderer draws a pixel only when the pixel's centre lies inside the clip
+/// rectangle.
+///
+/// `image` and `font` are numbers in the renderer's tables, and `glyph` is a
+/// glyph's number in the font. A renderer draws nothing for a number its
+/// table lacks.
+type Primitive = struct {
 	shape Int;
 	x0 Float;
 	y0 Float;
@@ -89,7 +89,18 @@ type _Prim = struct {
 	glyph Int;
 }
 
-_Prim(shape Int) => init{
+// The shapes. Every renderer draws each one but a glyph from the same signed
+// distance (shape.zn), so every renderer draws the same edges. A glyph's
+// coverage comes from `glyphCoverage`.
+Primitive.rect Int(1);
+Primitive.shadow Int(2);
+Primitive.ellipse Int(3);
+Primitive.arc Int(4);
+Primitive.line Int(5);
+Primitive.image Int(6);
+Primitive.glyph Int(7);
+
+Primitive._blank(shape Int) => init{
 	shape;
 	x0 = Float(0);
 	y0 = Float(0);
@@ -121,8 +132,8 @@ _Prim(shape Int) => init{
 Float _infinity() => Float(1) / Float(0);
 
 // A primitive over the box `r`, painted with `paint`.
-_Prim _boxed(shape Int, r Rect, paint Paint) {
-	p _Prim(shape);
+Primitive _boxed(shape Int, r Rect, paint Paint) {
+	p Primitive = Primitive._blank(shape);
 	p.x0 = r.x.value;
 	p.y0 = r.y.value;
 	p.x1 = r.x.value + r.width.value;
@@ -138,8 +149,8 @@ _Prim _boxed(shape Int, r Rect, paint Paint) {
 	return p;
 }
 
-_Prim _rounded(shape Int, r Rect, radii Radii, paint Paint) {
-	p _Prim = _boxed(shape, r, paint);
+Primitive _rounded(shape Int, r Rect, radii Radii, paint Paint) {
+	p Primitive = _boxed(shape, r, paint);
 	p.r0 = radii.topLeft.value;
 	p.r1 = radii.topRight.value;
 	p.r2 = radii.bottomRight.value;
@@ -147,23 +158,23 @@ _Prim _rounded(shape Int, r Rect, radii Radii, paint Paint) {
 	return p;
 }
 
-Unit _push(this Drawn, p _Prim) mut {
+Unit _push(this Drawn, p Primitive) mut {
 	this._items!push(_Item.prim(p));
 	return Unit();
 }
 
 /// Fills the rectangle `r`.
-Unit rect(this Drawn, r Rect, paint Paint) mut => this!_push(_boxed(_rectShape(), r, paint));
+Unit rect(this Drawn, r Rect, paint Paint) mut => this!_push(_boxed(Primitive.rect, r, paint));
 
 /// Fills the rectangle `r` with rounded corners.
-Unit rect(this Drawn, r Rect, radii Radii, paint Paint) mut => this!_push(_rounded(_rectShape(), r, radii, paint));
+Unit rect(this Drawn, r Rect, radii Radii, paint Paint) mut => this!_push(_rounded(Primitive.rect, r, radii, paint));
 
 // Adds a stroke of `width`, or nothing when `width` is not positive.
-Unit _stroke(this Drawn, p _Prim, width Px) mut {
+Unit _stroke(this Drawn, p Primitive, width Px) mut {
 	if(~(Float(0) < width.value)) {
 		return Unit();
 	}
-	stroked _Prim = p;
+	stroked Primitive = p;
 	stroked.stroke = width.value;
 	return this!_push(stroked);
 }
@@ -173,7 +184,7 @@ Unit border(this Drawn, r Rect, width Px, color Color) mut => this!border(r, Rad
 
 /// Strokes a border of `width` inside the edge of `r`, with rounded corners.
 Unit border(this Drawn, r Rect, radii Radii, width Px, color Color) mut {
-	p _Prim = _rounded(_rectShape(), r, radii, Paint.solid(color));
+	p Primitive = _rounded(Primitive.rect, r, radii, Paint.solid(color));
 	return this!_stroke(p, width);
 }
 
@@ -181,13 +192,13 @@ Unit border(this Drawn, r Rect, radii Radii, width Px, color Color) mut {
 /// around its edge. A drop shadow is a shadow of the shape's rectangle
 /// moved down and right, drawn before the shape.
 Unit shadow(this Drawn, r Rect, radii Radii, blur Px, color Color) mut {
-	p _Prim = _rounded(_shadowShape(), r, radii, Paint.solid(color));
+	p Primitive = _rounded(Primitive.shadow, r, radii, Paint.solid(color));
 	p.blur = blur.value;
 	return this!_push(p);
 }
 
 /// Fills the ellipse inside the rectangle `r`.
-Unit ellipse(this Drawn, r Rect, paint Paint) mut => this!_push(_boxed(_ellipseShape(), r, paint));
+Unit ellipse(this Drawn, r Rect, paint Paint) mut => this!_push(_boxed(Primitive.ellipse, r, paint));
 
 /// Fills the circle of `radius` around `center`.
 Unit circle(this Drawn, center Point, radius Px, paint Paint) mut =>
@@ -198,7 +209,7 @@ Unit circle(this Drawn, center Point, radius Px, paint Paint) mut =>
 /// `sweep`, both in radians; angle 0 points right, and a positive sweep runs
 /// clockwise on the screen, since y grows downwards.
 Unit arc(this Drawn, center Point, radius Px, start Float, sweep Float, width Px, color Color) mut {
-	p _Prim = _boxed(_arcShape(), Rect(center.x, center.y, 0, 0), Paint.solid(color));
+	p Primitive = _boxed(Primitive.arc, Rect(center.x, center.y, 0, 0), Paint.solid(color));
 	p.r0 = radius.value;
 	p.r1 = start;
 	p.r2 = sweep;
@@ -207,7 +218,7 @@ Unit arc(this Drawn, center Point, radius Px, start Float, sweep Float, width Px
 
 /// Strokes a line from `from` to `to`, `width` wide with round ends.
 Unit line(this Drawn, from Point, to Point, width Px, color Color) mut {
-	p _Prim = _boxed(_segmentShape(), Rect(from.x, from.y, to.x - from.x, to.y - from.y), Paint.solid(color));
+	p Primitive = _boxed(Primitive.line, Rect(from.x, from.y, to.x - from.x, to.y - from.y), Paint.solid(color));
 	return this!_stroke(p, width);
 }
 
@@ -222,7 +233,7 @@ Unit polyline(this Drawn, points List[Point], width Px, color Color) mut {
 
 /// Draws `image` stretched over the rectangle `r`.
 Unit image(this Drawn, image Image, r Rect) mut {
-	p _Prim = _boxed(_imageShape(), r, Paint.solid(Color(Float(1), Float(1), Float(1), Float(1))));
+	p Primitive = _boxed(Primitive.image, r, Paint.solid(Color(Float(1), Float(1), Float(1), Float(1))));
 	p.image = image.id;
 	return this!_push(p);
 }
@@ -232,7 +243,7 @@ Unit text(this Drawn, run TextRun, at Point, color Color) mut {
 	in(run.glyphs) {
 		(g);
 		origin Point = at + g.origin;
-		p _Prim = _boxed(_glyphShape(), Rect(origin.x, origin.y, 0, 0), Paint.solid(color));
+		p Primitive = _boxed(Primitive.glyph, Rect(origin.x, origin.y, 0, 0), Paint.solid(color));
 		p.r0 = run.fontSize.value;
 		p.font = run.font;
 		p.glyph = g.id;
@@ -261,12 +272,26 @@ Unit add(this Drawn, r Rect, child Drawn) mut {
 // Flattening walks the tree once and gives every primitive in window
 // coordinates, its clip rectangle intersected with every ancestor's.
 type _Flat = struct {
-	prims List[_Prim];
+	prims List[Primitive];
 }
 
-_Flat() => init{ prims = List(_Prim); }
+_Flat() => init{ prims = List(Primitive); }
 
-List[_Prim] _flatten(this Drawn) {
+/// The primitives of `this` in the order that a renderer paints them, in
+/// physical pixels of the window, at `scale` physical pixels per logical
+/// pixel. Each clip rectangle is already cut to those of the drawings around
+/// the primitive. A glyph's origin lies at a quarter of a pixel along the
+/// line and at a pixel's edge across it.
+List[Primitive] primitives(this Drawn, scale Float) {
+	out List[Primitive] = List(Primitive);
+	in(this:_flatten()) {
+		(p);
+		out!push(_scaled(p, scale));
+	}
+	return out;
+}
+
+List[Primitive] _flatten(this Drawn) {
 	out _Flat();
 	out!_walk(this, Float(0), Float(0), ~_infinity(), ~_infinity(), _infinity(), _infinity());
 	return out.prims;
@@ -291,8 +316,8 @@ Unit _walk(this _Flat, d Drawn, ox Float, oy Float, cx0 Float, cy0 Float, cx1 Fl
 	return Unit();
 }
 
-_Prim _moved(p _Prim, ox Float, oy Float, cx0 Float, cy0 Float, cx1 Float, cy1 Float) {
-	q _Prim = p;
+Primitive _moved(p Primitive, ox Float, oy Float, cx0 Float, cy0 Float, cx1 Float, cy1 Float) {
+	q Primitive = p;
 	q.x0 = p.x0 + ox;
 	q.y0 = p.y0 + oy;
 	q.x1 = p.x1 + ox;

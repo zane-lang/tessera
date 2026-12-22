@@ -83,13 +83,13 @@ zane_bytes tessera_font_metrics(zane_bytes font) {
   return out;
 }
 
-zane_bytes tessera_font_glyph(zane_bytes font, int32_t glyph, float size, float shift_x, float shift_y) {
+zane_bytes tessera_font_glyph(zane_bytes font, int32_t glyph, float size, float shift_x) {
   zane_bytes out = {0, 0};
   stbtt_fontinfo info;
   if (!tessera_font_open(font, &info) || glyph < 0 || glyph >= info.numGlyphs || !(size > 0.0f && size <= LARGEST_SIZE)) return out;
   float scale = stbtt_ScaleForMappingEmToPixels(&info, size);
   int x0, y0, x1, y1;
-  stbtt_GetGlyphBitmapBoxSubpixel(&info, glyph, scale, scale, shift_x, shift_y, &x0, &y0, &x1, &y1);
+  stbtt_GetGlyphBitmapBoxSubpixel(&info, glyph, scale, scale, shift_x, 0.0f, &x0, &y0, &x1, &y1);
   int width = x1 - x0, height = y1 - y0;
   if (width <= 0 || height <= 0) return out;
   size_t length = 16 + (size_t)width * (size_t)height;
@@ -99,7 +99,7 @@ zane_bytes tessera_font_glyph(zane_bytes font, int32_t glyph, float size, float 
   tessera_put(bytes + 4, y0);
   tessera_put(bytes + 8, width);
   tessera_put(bytes + 12, height);
-  stbtt_MakeGlyphBitmapSubpixel(&info, bytes + 16, width, height, width, scale, scale, shift_x, shift_y, glyph);
+  stbtt_MakeGlyphBitmapSubpixel(&info, bytes + 16, width, height, width, scale, scale, shift_x, 0.0f, glyph);
   out.data = bytes;
   out.size = length;
   return out;

@@ -1,0 +1,353 @@
+package desktop;
+
+import std.core$;
+import std.math;
+import gui$;
+
+/// The window system and the GPU: the foreign capability that `Desktop`
+/// wraps (design §6.1).
+type Windows = #extern{ cType = "tessera_windows"; global = "tessera_desktop"; }
+
+@primitives$I32 _loadImage(this Windows, width @primitives$I32, height @primitives$I32, rgba @primitives$String) mut foreign "tessera_load_image";
+@primitives$I32 _loadFont(this Windows, file @primitives$String) mut foreign "tessera_load_font";
+@primitives$Unit _present(this Windows, quads @primitives$List[_Quad]) mut foreign "tessera_present";
+@primitives$Bool _offscreen(this Windows) mut foreign "tessera_offscreen";
+@primitives$I32 _missing(this Windows, quads @primitives$List[_Quad], after @primitives$I32, offscreen @primitives$Bool) mut foreign "tessera_missing";
+@primitives$Bool _place(this Windows, quads @primitives$List[_Quad], index @primitives$I32, coverage @primitives$String, offscreen @primitives$Bool) mut foreign "tessera_place";
+@primitives$Unit _forget(this Windows, offscreen @primitives$Bool) mut foreign "tessera_forget";
+@primitives$String _fontFile(this Windows, number @primitives$I32) foreign "tessera_font_file";
+@primitives$String _render(this Windows, quads @primitives$List[_Quad], width @primitives$I32, height @primitives$I32) mut foreign "tessera_render";
+@primitives$String _failure(this Windows) foreign "tessera_failure";
+
+/// Runs apps in windows and draws on the GPU, with the images and fonts that
+/// the program loaded into the capability's tables. A desktop program's `main`
+/// takes one as a parameter (design §6.1), so `Desktop` keeps exactly one
+/// constructor.
+type Desktop = #struct {
+	_windows &Windows;
+}
+
+Desktop(windows &Windows) => init{ _windows = windows; }
+
+// A picture's side for C, or 0, which C rejects, for a side outside 0 to 8192.
+I32 _side(pixels Int) {
+	if(pixels < 0) {
+		return I32.wrap(0);
+	}
+	if(8192 < pixels) {
+		return I32.wrap(0);
+	}
+	return I32.wrap(pixels);
+}
+
+/// Adds `pixels` to the table of images, one physical pixel per logical
+/// pixel, and returns the handle that draws it. An image without pixels,
+/// with a side of more than 8192 pixels, or with fewer than four bytes for
+/// each pixel gets a handle that draws nothing.
+Image load(this Desktop, pixels Pixels) mut {
+	id Int = Int(I32(this._windows!_loadImage(_side(pixels.width), _side(pixels.height), String(pixels.rgba))));
+	return Image(id, Px(Float(pixels.width)), Px(Float(pixels.height)));
+}
+
+/// Adds the TrueType or OpenType font in `file` to the table of fonts and
+/// returns the font. Aborts when the decoder cannot read the file, or when
+/// the font maps no character. The decoder does not check the offsets in a
+/// font file, so `file` must come from a source the program trusts.
+Font?Unit loadFont(this Desktop, file String) mut {
+	font Font = readFont(Int(0), file) ? e {
+		abort Unit();
+	}
+	font.id = Int(I32(this._windows!_loadFont(file)));
+	return font;
+}
+
+/// Draws `d` on the GPU into a transparent image of `size` logical pixels, at
+/// `scale` physical pixels per logical pixel, without a window. Aborts with
+/// the reason when no GPU can draw, or when a side has no pixel or more than
+/// 8192.
+Pixels?String render(this Desktop, d Drawn, size Size, scale Float) mut {
+	width Int = Int.truncate(math$ceil(size.width.value * scale));
+	height Int = Int.truncate(math$ceil(size.height.value * scale));
+	if(~Bool(this._windows!_offscreen())) {
+		abort String(this._windows:_failure());
+	}
+	quads @primitives$List[_Quad] = _quads(d, scale);
+	this._windows!_prepare(quads, Bool(true));
+	rgba String = String(this._windows!_render(quads, _side(width), _side(height)));
+	if(rgba:byteCount() == 0) {
+		abort String(this._windows:_failure());
+	}
+	return Pixels(width, height, rgba:bytes());
+}
+
+/// Opens a window of 800 by 600 logical pixels with `title` and runs `app` in
+/// it until the user closes it.
+Unit?String run(this Desktop, app A App, title String) mut {
+	opened Unit = this!run(app, title, Size(800, 600)) ? reason {
+		abort reason;
+	}
+	return opened;
+}
+
+/// Opens a window of `size` with `title` and runs `app` in it until the user
+/// closes it. The app's `frame` runs once for each frame the display shows,
+/// also while the user resizes the window. Aborts with the reason when the
+/// window cannot open or the GPU fails. One window runs at a time.
+Unit?String run(this Desktop, app A App, title String, size Size) mut {
+	running Running[A] = Running(app, this._windows);
+	failure String = String(running!_loop(title, size.width.value, size.height.value, @primitives$Unit(
+		this Running[A],
+		events @primitives$List[_RawEvent],
+		width @primitives$F64,
+		height @primitives$F64,
+		scale @primitives$F64,
+		time @primitives$F64
+	) mut {
+		this!_frame(events, Size(Px(Float(width)), Px(Float(height))), Float(scale), Float(time));
+		return @primitives$Unit();
+	}));
+	if(0 < failure:byteCount()) {
+		abort failure;
+	}
+	return Unit();
+}
+
+// An app in a window. The window's loop hands it to each frame as the
+// context, so it is a reference type (design §6.1), and it holds the
+// capability that the loop reaches.
+type Running[A App] = #struct {
+	_app A;
+	_windows &Windows;
+	// The pointer and the time of the last frame; `_time` is negative before
+	// the first frame.
+	_pointer Point;
+	_time Float;
+}
+
+Running[A](app A App, windows &Windows) => init{ _app = app; _windows = windows; _pointer = Point(0, 0); _time = ~Float(1); }
+
+@primitives$String _loop(
+	this Running[A App],
+	title @primitives$String,
+	width @primitives$F64,
+	height @primitives$F64,
+	onFrame [@primitives$Unit|this Running[A], @primitives$List[_RawEvent], @primitives$F64, @primitives$F64, @primitives$F64, @primitives$F64] mut
+) mut foreign "tessera_run";
+
+// Runs one frame of the app and draws it.
+Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, scale Float, time Float) mut {
+	events List[Event] = List(Event);
+	loop(Int(raw:size())) {
+		(i);
+		events!push(_event(raw[i]));
+	}
+	delta Float = Float(0);
+	if(~(this._time < Float(0))) {
+		delta = time - this._time;
+	}
+	input Input = Input(this._pointer, events, time, delta);
+	this._pointer = input:pointer();
+	this._time = time;
+	quads @primitives$List[_Quad] = _quads(this._app!frame(input, size), scale);
+	this._windows!_prepare(quads, Bool(false));
+	this._windows!_present(quads);
+	return Unit();
+}
+
+// One event as the window's C code reports it: the `tessera_event` of
+// desktop.h, whose `kind` is `what` here.
+type _RawEvent = struct {
+	what @primitives$I32;
+	code @primitives$I32;
+	x @primitives$F64;
+	y @primitives$F64;
+}
+
+Event _event(e _RawEvent) {
+	what Int = Int(I32(e.what));
+	code Int = Int(I32(e.code));
+	at Point = Point(Px(Float(e.x)), Px(Float(e.y)));
+	if(what == 1) {
+		return Event.motion(at);
+	}
+	if(what == 2) {
+		return Event.press(Click(at, _button(code)));
+	}
+	if(what == 3) {
+		return Event.release(Click(at, _button(code)));
+	}
+	if(what == 4) {
+		return Event.wheel(at);
+	}
+	if(what == 7) {
+		return Event.text(_utf8(code));
+	}
+	return Event.key(KeyPress(code, what == 5));
+}
+
+// The button for a number of `tessera_event`.
+MouseButton _button(number Int) {
+	if(number == 2) {
+		return MouseButton.right;
+	}
+	if(number == 3) {
+		return MouseButton.middle;
+	}
+	return MouseButton.left;
+}
+
+// The text of the one character with the code point `code`.
+String _utf8(code Int) {
+	bytes List[U8] = List(U8);
+	if(code < 128) {
+		bytes!push(U8.wrap(code));
+		return String(bytes);
+	}
+	if(code < 2048) {
+		bytes!push(U8.wrap(192 + code / 64));
+	}
+	if(~(code < 2048) and code < 65536) {
+		bytes!push(U8.wrap(224 + code / 4096));
+		bytes!push(_later(code / 64));
+	}
+	if(~(code < 65536)) {
+		bytes!push(U8.wrap(240 + code / 262144));
+		bytes!push(_later(code / 4096));
+		bytes!push(_later(code / 64));
+	}
+	bytes!push(_later(code));
+	return String(bytes);
+}
+
+// A byte after the first of a UTF-8 character: it holds the low six bits
+// of `bits`.
+U8 _later(bits Int) => U8.wrap(128 + bits - bits / 64 * 64);
+
+// A primitive as the shader reads it: the `tessera_quad` of desktop.h.
+type _Quad = struct {
+	x0 @primitives$F32;
+	y0 @primitives$F32;
+	x1 @primitives$F32;
+	y1 @primitives$F32;
+	r0 @primitives$F32;
+	r1 @primitives$F32;
+	r2 @primitives$F32;
+	r3 @primitives$F32;
+	gx0 @primitives$F32;
+	gy0 @primitives$F32;
+	gx1 @primitives$F32;
+	gy1 @primitives$F32;
+	cx0 @primitives$F32;
+	cy0 @primitives$F32;
+	cx1 @primitives$F32;
+	cy1 @primitives$F32;
+	firstRed @primitives$F32;
+	firstGreen @primitives$F32;
+	firstBlue @primitives$F32;
+	firstAlpha @primitives$F32;
+	lastRed @primitives$F32;
+	lastGreen @primitives$F32;
+	lastBlue @primitives$F32;
+	lastAlpha @primitives$F32;
+	stroke @primitives$F32;
+	blur @primitives$F32;
+	gr @primitives$F32;
+	shape @primitives$I32;
+	style @primitives$I32;
+	image @primitives$I32;
+	font @primitives$I32;
+	glyph @primitives$I32;
+}
+
+_Quad(p Primitive) => init{
+	x0 = _single(p.x0);
+	y0 = _single(p.y0);
+	x1 = _single(p.x1);
+	y1 = _single(p.y1);
+	r0 = _single(p.r0);
+	r1 = _single(p.r1);
+	r2 = _single(p.r2);
+	r3 = _single(p.r3);
+	gx0 = _single(p.gx0);
+	gy0 = _single(p.gy0);
+	gx1 = _single(p.gx1);
+	gy1 = _single(p.gy1);
+	cx0 = _single(p.cx0);
+	cy0 = _single(p.cy0);
+	cx1 = _single(p.cx1);
+	cy1 = _single(p.cy1);
+	firstRed = _single(p.first.red);
+	firstGreen = _single(p.first.green);
+	firstBlue = _single(p.first.blue);
+	firstAlpha = _single(p.first.alpha);
+	lastRed = _single(p.last.red);
+	lastGreen = _single(p.last.green);
+	lastBlue = _single(p.last.blue);
+	lastAlpha = _single(p.last.alpha);
+	stroke = _single(p.stroke);
+	blur = _single(p.blur);
+	gr = _single(p.gr);
+	shape = _number(p.shape);
+	style = _number(p.style);
+	image = _number(p.image);
+	font = _number(p.font);
+	glyph = _number(p.glyph);
+}
+
+@primitives$F32 _single(v Float) => @primitives$F32(F32.round(v));
+
+@primitives$I32 _number(v Int) => @primitives$I32(I32.wrap(v));
+
+// The primitives of `d` in physical pixels, for the shader.
+@primitives$List[_Quad] _quads(d Drawn, scale Float) {
+	quads @primitives$List[_Quad] = @primitives$List(_Quad);
+	in(d:primitives(scale)) {
+		(p);
+		quads!push(_Quad(p));
+	}
+	return quads;
+}
+
+// Draws the glyphs of `quads` that the atlas lacks into it. When they find no
+// room, the atlas starts over with this list's glyphs alone, and a glyph that
+// finds no room even then does not draw.
+Unit _prepare(this Windows, quads @primitives$List[_Quad], offscreen Bool) mut {
+	if(~this!_fill(quads, offscreen)) {
+		this!_forget(@primitives$Bool(offscreen));
+		this!_fill(quads, offscreen);
+	}
+	return Unit();
+}
+
+// Draws the glyphs of `quads` that the atlas lacks into it, and returns
+// whether each found room.
+Bool _fill(this Windows, quads @primitives$List[_Quad], offscreen Bool) mut {
+	// The font file read last, since C returns a copy.
+	font Int = Int(1);
+	file String = standardFontFile();
+	last Int = Int(0);
+	fits Bool = Bool(true);
+	loop(Int(quads:size())) {
+		(i);
+		next I32 = I32(this!_missing(quads, _number(last), @primitives$Bool(offscreen)));
+		if(Int(next) == 0) {
+			return fits;
+		}
+		last = Int(next);
+		q _Quad = quads[last];
+		number Int = Int(I32(q.font));
+		if(~(number == font)) {
+			font = number;
+			file = String(this:_fontFile(q.font));
+			// C keeps no file for the shipped font.
+			if(number == 1) {
+				file = standardFontFile();
+			}
+		}
+		x Float = Float(F32(q.x0));
+		coverage String = glyphCoverage(file, Int(I32(q.glyph)), Float(F32(q.r0)), x - math$floor(x));
+		placed Bool = Bool(this!_place(quads, @primitives$I32(next), coverage, @primitives$Bool(offscreen)));
+		fits = fits and placed;
+	}
+	return fits;
+}

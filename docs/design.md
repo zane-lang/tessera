@@ -1,8 +1,10 @@
 # tessera design
 
-tessera gives Zane a widget-based, immediate-mode GUI library. Users define every widget, layouts included, and the same app code runs as a desktop program and as a plugin loaded by a host. This document records the design of the `gui` and `layout` packages and the decisions behind it. The language rules the design relies on live in the [Zane specification](https://github.com/zane-lang/spec); this document cites them by file and section and does not restate them.
+tessera gives Zane a widget-based, immediate-mode GUI library. Users define every widget, layouts included, and the same app code runs as a desktop program and as a plugin loaded by a host. This document records the design of the `gui`, `desktop` and `layout` packages and the decisions behind it. The language rules the design relies on live in the [Zane specification](https://github.com/zane-lang/spec); this document cites them by file and section and does not restate them.
 
 ## 1. Goals and scope
+
+The library has three packages: `gui` holds the widget protocol, the drawing primitives, text and the CPU renderer; `desktop` runs an app in a window and draws on the GPU (§6.1); `layout` holds optional layout helpers (§9). `desktop` and `layout` import `gui`, and `gui` imports neither.
 
 The library has four goals:
 
@@ -27,6 +29,7 @@ Unicode text shaping is out of scope for the first version, but the text API is 
 | A widget handles raw events itself in `draw`, tested in its own coordinates; the core library interprets no events, and the runner keeps no widget state | No global registry holds all widgets; each widget's behaviour is ordinary code that anyone can write differently (§5) |
 | The `gui` package ships no layout it relies on; layout helpers live in the optional `layout` package | Layouts written by users have the same power as the library's (§4.4, §9) |
 | Apps are passive: a type with methods that a runner calls | Plugin hosts own the event loop, so the app never may; the same app then runs on desktop too (§6) |
+| The desktop runner is a package of its own, `desktop`, and `gui` offers renderers a small public interface | `gui` needs no window system and no GPU library, so a plugin or a headless program can use it alone; a renderer outside `gui`, such as an embedded window's, draws the same primitives and glyphs (§8.3) |
 | Runners are generic over the app type | A method's subject may be a type parameter, so runners need no dynamic dispatch (§6) |
 | App types are value types, which `gui$App` requires; widgets are value `struct`s by default, and the `gui` package does not forbid `#struct` widgets | Widgets need no identity, references or moves; `List[T]` needs a value element type, value siblings can draw in parallel, and snapshots are defined for values (§3.3) |
 | Images and fonts are value handles into the renderer's tables, loaded through the runner's capability | A value type cannot hold a `#handle`; a stale handle names no table entry and draws nothing, so it cannot corrupt memory (§3.3) |
@@ -255,7 +258,7 @@ State that spans frames lives in the widget structs:
 
 ### 5.1 The core library interprets no events
 
-The core of the `gui` package (`gui$Input`, `gui$Drawn` and the runners) interprets nothing. `gui$Input` carries the window's raw events exactly as they arrive: key presses, text input, mouse buttons, movement and wheel. A widget sees every event its parent passes on: `within` only shifts positions, and `outside` holds back what a popup covers (§5.2). Helpers such as `input:pressedIn(r)` are only queries over those events and store no state.
+The core of the library (`gui$Input`, `gui$Drawn` and the runners) interprets nothing. `gui$Input` carries the window's raw events exactly as they arrive: key presses, text input, mouse buttons, movement and wheel. A widget sees every event its parent passes on: `within` only shifts positions, and `outside` holds back what a popup covers (§5.2). Helpers such as `input:pressedIn(r)` are only queries over those events and store no state.
 
 Widgets interpret events, each by its own rules. A text field's `draw` method marks the field focused when a click lands inside it and then takes the following key presses. A knob's `draw` method starts a drag on a press. Tab is an ordinary key: a text field may ignore it, and a form widget may use it to move between its fields. Focus stays consistent without global bookkeeping, because each text field drops its focus when a click lands outside it.
 
@@ -311,7 +314,7 @@ A plugin host drives everything:
 - it calls GUI functions on its main thread and polls the plugin through timers;
 - it calls audio processing on its own audio thread.
 
-On desktop, the `gui` package's desktop runner plays the host's part: it opens a window, runs the loop, and calls the same methods.
+On desktop, the `desktop` package plays the host's part: it opens a window, runs the loop, and calls the same methods.
 
 ```zane
 type Synth = struct {
@@ -336,11 +339,28 @@ kind App = Type;
 Drawn frame(this App, input Input, size Size) mut;
 ```
 
-A runner takes the app as a parameter of kind `gui$App`, such as the parameter `app A App` of `gui$run`, and reaches the app, a veiled value, only through the requirement ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.8). It therefore calls `app!frame(input, size)` with no dynamic dispatch. A type satisfies `gui$App` when its home package declares a matching `frame` ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.12), and the compiler reports a type that does not where the type enters the runner, such as the `gui$run` call, naming the missing `frame` ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.6). `gui$App` is within `Type`, so an app type is a value type (§3.3). A host-format library declares a kind of its own that requires the same `frame`, so one app type satisfies both.
+A runner takes the app as a parameter of kind `gui$App`, such as the parameter `app A App` of `desktop$run`, and reaches the app, a veiled value, only through the requirement ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.8). It therefore calls `app!frame(input, size)` with no dynamic dispatch. A type satisfies `gui$App` when its home package declares a matching `frame` ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.12), and the compiler reports a type that does not where the type enters the runner, such as the `desktop$run` call, naming the missing `frame` ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.6). `gui$App` is within `Type`, so an app type is a value type (§3.3). A host-format library declares a kind of its own that requires the same `frame`, so one app type satisfies both.
 
 ### 6.1 The desktop runner
 
-A desktop program's `main` obtains the window capability through a foreign variable ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1) and hands the app to the runner, as in `windows!gui$run(Synth(...), "Synth")`.
+The package `desktop` holds the runner. A desktop program's `main` takes a `desktop$Desktop` as a parameter and hands the app to it:
+
+```zane
+Unit?@primitives$String main(desktop desktop$Desktop) {
+    ran Unit = desktop!desktop$run(Synth(...), "Synth") ? reason {
+        abort @primitives$String(reason);
+    }
+    return ran;
+}
+```
+
+`desktop$Desktop` wraps the window capability `desktop$Windows`, a foreign variable ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1), as `Console` in `std` wraps the console. Its only constructor takes a `&desktop$Windows`, so an entry point may declare it as a capability parameter ([`effects.md`](https://github.com/zane-lang/spec/blob/main/spec/effects.md) §6.1). The runner keeps a reference to `desktop$Windows` while the loop runs, and a method cannot keep its own subject, so `run` is a method of the wrapper. `run` returns when the user closes the window. It aborts with a reason when the window cannot open or the GPU fails. A third argument sets the window's size in logical pixels, which is 800 by 600 without it. One window runs at a time.
+
+`desktop$Windows` holds the GPU renderer's tables: `desktop!load(pixels)` adds an image and `desktop!loadFont(file)` adds a font (§3.3, §7.1). `desktop!render(d, size, scale)` draws a `gui$Drawn` on the GPU into pixels, without a window.
+
+The runner draws one frame each time the display shows one, and at most 250 a second on a display that makes no frame wait. A wheel's line scrolls 48 logical pixels. The window is black where the app draws nothing.
+
+The runner supports Linux with X11 and macOS, both on x86-64 and ARM64, and Windows on x86-64. wgpu-native enters every build as an `archive` row. pugl compiles from source on Linux and Windows. Its macOS code is Objective-C, which the toolchain does not compile, so pugl is an `archive` row there too. tessera's own releases hold these archives ([`native/`](../native/README.md)).
 
 The window library's loop calls back into Zane, and on Windows and macOS it calls back during a window resize, while the loop call has not returned. A context, the pointer C hands back to each callback, is always of a reference type ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8), and an app is a value type. The runner therefore holds the app in a reference type of its own, `type Running[A App] = #struct { app A; ... }`, and passes that as the subject of the foreign loop method. The loop method is generic over `A`, which it may be because `A` appears only inside the type of its context, and C receives every context as the same `void *` ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.1). The loop method is `mut`, so a callback declares `this Running[A] mut` and calls `this.app!frame(...)`. App authors never see the wrapper.
 
@@ -358,7 +378,7 @@ synth/
   zane.coda
 ```
 
-A host-format library draws the app in the host's window with an **embedded window** that `gui` provides: a handle that opens a child view inside a native parent window, collects the view's events since the last call into a `gui$Input`, and draws a `gui$Drawn` into the view. The host owns the event loop and calls the library on a timer, so the embedded window's C code queues pugl's events in C, and the library reads the queue. No C code calls back into Zane, so the embedded window needs no callback context. [clap's design](https://github.com/zane-lang/clap/blob/main/docs/design.md) §8 describes how `clap` uses it.
+A host-format library draws the app in the host's window with an **embedded window** that tessera provides: a handle that opens a child view inside a native parent window, collects the view's events since the last call into a `gui$Input`, and draws a `gui$Drawn` into the view. The host owns the event loop and calls the library on a timer, so the embedded window's C code queues pugl's events in C, and the library reads the queue. No C code calls back into Zane, so the embedded window needs no callback context. [clap's design](https://github.com/zane-lang/clap/blob/main/docs/design.md) §8 describes how `clap` uses it.
 
 Three facts of the plugin design shape the `gui` package:
 
@@ -380,7 +400,7 @@ The first version draws the primitives most UI needs:
 
 Filled Bézier paths, such as an envelope curve with its area filled, come later.
 
-The GUI needs no graphics intrinsics: drawing is library code over the FFI, and intrinsics stay reserved for what the compiler must understand. The WebGPU renderer (step 3) passes draw lists to C as lists of C-compatible structs, which cross as `zane_span` views ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4), so vertex and command data need neither flattening into `List[F32]` nor one foreign call per command.
+The GUI needs no graphics intrinsics: drawing is library code over the FFI, and intrinsics stay reserved for what the compiler must understand. The WebGPU renderer passes draw lists to C as lists of C-compatible structs, which cross as `zane_span` views ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4), so vertex and command data need neither flattening into `List[F32]` nor one foreign call per command.
 
 ### 7.1 Text that is ready for Unicode
 
@@ -395,7 +415,7 @@ A widget whose size depends on its text measures the text with `gui$textSize(tex
 | Name | Result |
 | --- | --- |
 | `gui$standardFont` | the font the package ships, a subset of Inter Regular for Latin, Greek and Cyrillic text; every renderer holds it as font 1 |
-| `renderer!loadFont(file)` | the font in a TrueType or OpenType file, added to the renderer's table; aborts when `stb_truetype` cannot read the file or the font maps no character |
+| `renderer!loadFont(file)` | the font in a TrueType or OpenType file, added to the renderer's table; `renderer` is a `gui$CpuRenderer` or a `desktop$Desktop`. It aborts when `stb_truetype` cannot read the file or the font maps no character |
 | `gui$TextRun(text, font, fontSize)` | the laid-out text: its glyphs, its `size` and its cursor positions |
 | `run:cursor(offset)`, `run:offsetAt(p)` | the place of the cursor at a byte offset, and the offset nearest to a point |
 | `gui$nextCursor(text, offset)`, `gui$previousCursor(text, offset)` | the cursor positions around `offset`; both step over one code point |
@@ -422,7 +442,7 @@ Each command takes its geometry in the widget's own logical pixels, and a fill t
 
 ## 8. Rendering stack
 
-The stack has five layers, each reached through Zane's C interface. These are recommendations, not yet tried.
+The stack has five layers, each reached through Zane's C interface. The build uses pugl, `wgpu-native`, `stb_truetype` and the CPU renderer. FreeType, HarfBuzz and ThorVG are recommendations, not yet tried.
 
 | Layer | Recommendation | Reason |
 | --- | --- | --- |
@@ -436,11 +456,35 @@ The toolchain compiles only C17 from source ([`ffi.md`](https://github.com/zane-
 
 ### 8.1 The CPU renderer
 
-`gui$CpuRenderer` flattens a `gui$Drawn` into one list of primitives in window coordinates, each with its clip rectangle, and draws each primitive except a glyph from a signed distance: a rounded rectangle, an ellipse, a stroked arc and a line segment, with gradients and images as paints over them. For each of these shapes, a pixel's coverage is the part of a one-pixel ramp across the edge that lies inside the shape. A shadow is a rounded rectangle whose coverage falls off smoothly across its blur width instead, and a pixel is clipped by whether its centre lies inside the clip rectangle. The WebGPU renderer of step 3 evaluates the same distances, so the two renderers draw the same edges.
+`gui$CpuRenderer` flattens a `gui$Drawn` into one list of primitives in window coordinates, each with its clip rectangle, and draws each primitive except a glyph from a signed distance: a rounded rectangle, an ellipse, a stroked arc and a line segment, with gradients and images as paints over them. For each of these shapes, a pixel's coverage is the part of a one-pixel ramp across the edge that lies inside the shape. A shadow is a rounded rectangle whose coverage falls off smoothly across its blur width instead, and a pixel is clipped by whether its centre lies inside the clip rectangle. The WebGPU renderer (§8.2) evaluates the same distances, so the two renderers draw the same edges.
 
-A glyph's coverage comes from `stb_truetype` instead, for a size of at most 8192 physical pixels per em; a larger glyph does not draw. The renderer moves the baseline to the nearest pixel edge, which keeps horizontal stems sharp, and keeps the glyph's fraction of a pixel along the line.
+A glyph's coverage comes from `stb_truetype` instead, for a size of at most 8192 physical pixels per em; a larger glyph does not draw. The renderer moves the baseline to the nearest pixel edge, which keeps horizontal stems sharp, and moves the glyph to the nearest quarter of a pixel along the line, so the WebGPU renderer keeps at most four images of a glyph at one size.
 
 The renderer is Zane code, so a test runs it anywhere. Golden images are PNG files, which the vendored `stb_image_write` and `stb_image` encode and decode through foreign verbs that write only the memory they allocate. A golden check allows a difference of 2 in each channel, because arcs use `sin` and `cos`, whose results may differ between platforms ([`math.md`](https://github.com/zane-lang/spec/blob/main/spec/math.md) §2.2).
+
+### 8.2 The WebGPU renderer
+
+`desktop$Desktop` draws the same list of primitives as the CPU renderer. Zane passes the whole list to C in one call, and one shader draws each primitive as an instanced quad. Before it draws, the runner adds each glyph that its atlas lacks, with the coverage that `gui$glyphCoverage` returns, so both renderers draw the same glyphs. The atlas has 2048 by 2048 pixels. A glyph too large for the atlas does not draw, and neither do the glyphs of one frame that find the atlas full. An image or a rendered picture has at most 8192 pixels a side.
+
+The test package `test/desktop` draws scenes with both renderers and compares the pixels. It allows a difference of 3 in each channel, because the GPU computes in 32-bit floats and the CPU renderer in 64-bit ones. The tests need a Vulkan driver, which may be Mesa's software driver, and no window.
+
+The C code, the archives and the system libraries of the window and the GPU belong to `desktop`, so on Linux only a build with `desktop` needs the X11 development files.
+
+### 8.3 The interface for renderers
+
+A renderer outside `gui` reads a drawing through these names. `desktop` uses them, and the embedded window (§6.2) can use them too:
+
+| Name | Gives |
+| --- | --- |
+| `d:primitives(scale)` | the drawing's `List[Primitive]` in paint order, in physical pixels, each with its clip rectangle |
+| `gui$Primitive` | one primitive: its shape, coordinates, paint, clip rectangle, and its image, font and glyph numbers |
+| `gui$readFont(id, file)` | the `gui$Font` of a font file, as number `id` of the renderer's table |
+| `gui$standardFontFile()` | the file of `gui$standardFont`, which is font 1 in every renderer |
+| `gui$glyphCoverage(file, glyph, size, shift)` | a glyph's position, size and coverage, one byte per pixel |
+
+C code of one package cannot call the C code of another ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §2.5), so the Zane code of a renderer with an atlas in C gets each missing glyph's coverage from `gui` and passes it to that C code.
+
+### 8.4 Foreign capabilities
 
 Windows, the GPU and the clipboard are foreign capabilities ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1). A frame that touches them is therefore never folded at compile time, and a reader sees which code touches the screen.
 
@@ -460,7 +504,7 @@ The `layout` package holds optional layout helpers such as `Row`, `Column`, `Sta
 
 ## 10. Implementation order
 
-Compiler v0.65 implements every language feature the steps rely on. `gui$Px`, `gui$Size`, `gui$Point` and `gui$Rect` arrive with step 1, because the commands of `gui$Drawn` take them (§4.2); step 2 adds constraints, input and widgets.
+Compiler v0.66 implements every language feature the steps rely on. `gui$Px`, `gui$Size`, `gui$Point` and `gui$Rect` arrive with step 1, because the commands of `gui$Drawn` take them (§4.2); step 2 adds constraints, input and widgets.
 
 1. `gui$Drawn`, the draw list, the CPU rasterizer and golden-image tests. No window is needed.
 2. Constraints, input, basic widgets with `size` and `draw` methods, tested headless.
@@ -469,7 +513,7 @@ Compiler v0.65 implements every language feature the steps rely on. `gui$Px`, `g
 5. The `layout` package's helpers.
 6. The embedded window (§6.2), and plugin hosting through host-format libraries such as `clap`, which wait on the compiler features below.
 
-The steps rely on these language features, each of which compiler v0.65 implements:
+The steps rely on these language features, each of which compiler v0.66 implements:
 
 | Feature | Needed for | Spec home |
 | --- | --- | --- |
@@ -481,4 +525,4 @@ The steps rely on these language features, each of which compiler v0.65 implemen
 | Several calls on C-held objects at once | A host's main thread and audio thread calling one plugin instance | [`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.7 |
 | Parameterized packages | Host-format libraries written once for every app | [`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §2.6 |
 
-One need falls to the compiler's runtime rather than to the language: a runtime that starts once per loaded dynamic library. Compiler v0.65 gives each loaded library a runtime of its own, and keeps the library loaded until the process ends, so no thread of its pool outlives its code. Animation needs no clock from the runtime, because the runner puts the frame's time into the input (§5.4).
+One need falls to the compiler's runtime rather than to the language: a runtime that starts once per loaded dynamic library. Compiler v0.66 gives each loaded library a runtime of its own, and keeps the library loaded until the process ends, so no thread of its pool outlives its code. Animation needs no clock from the runtime, because the runner puts the frame's time into the input (§5.4).

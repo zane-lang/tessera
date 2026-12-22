@@ -1,0 +1,249 @@
+package test;
+
+import std.core$;
+import std.math;
+import desktop;
+import gui;
+
+/// Draws scenes on the GPU and on the CPU and compares the pixels. The `gui`
+/// tests compare the CPU renderer with golden images. The tests need a Vulkan
+/// driver, which may be Mesa's software driver, lavapipe.
+Unit?@primitives$String main(console @capabilities$Console, files @capabilities$Filesystem, desktop desktop$Desktop) {
+	scenes Scenes(console, files, desktop);
+	scenes!shapes();
+	scenes!paints();
+	scenes!images();
+	scenes!composition();
+	scenes!texts();
+	scenes!limits();
+	scenes.checks:finish() ? report {
+		abort report;
+	}
+	return Unit();
+}
+
+// The two renderers under comparison, with the same images and fonts.
+type Scenes = #struct {
+	checks Checks;
+	files Filesystem;
+	gpu &desktop$Desktop;
+	cpu gui$CpuRenderer;
+}
+
+Scenes(console &@capabilities$Console, files &@capabilities$Filesystem, desktop &desktop$Desktop) => init{
+	checks = Checks(console);
+	files = Filesystem(files);
+	gpu = desktop;
+	cpu = gui$CpuRenderer();
+}
+
+gui$Color ink() => gui$Color.rgb(30, 30, 40);
+gui$Color accent() => gui$Color.rgb(40, 110, 220);
+gui$Color warm() => gui$Color.rgb(230, 120, 40);
+
+// A drawing over an opaque background. A pixel of low alpha keeps too few
+// bits of its colour on the GPU to compare.
+gui$Drawn backdrop(size gui$Size) {
+	d gui$Drawn();
+	d!gui$rect(gui$Rect(gui$Px(Float(0)), gui$Px(Float(0)), size.width, size.height), gui$Color.rgb(245, 242, 235));
+	return d;
+}
+
+// Compares the two renderers' images of `d` at the scales 1, 1.5 and 2. The
+// GPU rounds each blend to a byte and computes with 32-bit floats, so a
+// channel may differ by 3.
+Unit same(this Scenes, name String, d gui$Drawn, size gui$Size) mut {
+	in(List([Float(1), Float(1.5), Float(2)])) {
+		(scale);
+		this!sameAt(name, d, size, scale);
+	}
+	return Unit();
+}
+
+Unit sameAt(this Scenes, name String, d gui$Drawn, size gui$Size, scale Float) mut {
+	at String = name + " at " + String(scale);
+	drawn gui$Pixels = this.gpu!desktop$render(d, size, scale) ? reason {
+		return this.checks!fail(at + ": " + reason);
+	}
+	worst Int = difference(this.cpu:gui$render(d, size, scale), drawn);
+	this.checks!check(worst < 4, at + ": the GPU differs from the CPU by " + String(worst));
+	return Unit();
+}
+
+// The largest difference of one channel between the two images, or 256
+// when their sizes differ.
+Int difference(a gui$Pixels, b gui$Pixels) {
+	if(~(a.width == b.width) or ~(a.height == b.height)) {
+		return Int(256);
+	}
+	worst Int = Int(0);
+	loop(a.rgba:size()) {
+		(i);
+		worst = math$max(worst, math$abs(Int(a.rgba[i]) - Int(b.rgba[i])));
+	}
+	return worst;
+}
+
+Unit shapes(this Scenes) mut {
+	size gui$Size(64, 64);
+	d gui$Drawn = backdrop(size);
+	d!gui$rect(gui$Rect(8.3, 8, 47.5, 30), accent());
+	d!gui$rect(gui$Rect(6, 6, 52, 52), gui$Radii(0, 8, 16, 24), accent():gui$fade(Float(0.5)));
+	d!gui$border(gui$Rect(6, 6, 52, 52), gui$Radii(0, 8, 16, 24), 3, ink());
+	this!same("rectangles", d, size);
+
+	d = backdrop(size);
+	d!gui$shadow(gui$Rect(14, 18, 36, 36), gui$Radii(6), 8, ink():gui$fade(Float(0.5)));
+	d!gui$rect(gui$Rect(12, 12, 36, 36), gui$Radii(6), gui$Color.rgb(255, 255, 255));
+	this!same("a shadow", d, size);
+
+	d = backdrop(size);
+	d!gui$ellipse(gui$Rect(4, 12, 56, 24), warm());
+	d!gui$circle(gui$Point(32, 48), 12, accent());
+	this!same("ellipses", d, size);
+
+	d = backdrop(size);
+	d!gui$arc(gui$Point(32, 32), 26, Float(0), Float(1.5), 6, accent());
+	d!gui$arc(gui$Point(32, 32), 18, Float(2.3), Float(~4.7), 4, warm());
+	d!gui$arc(gui$Point(32, 32), 10, Float(1), Float(7), 3, ink());
+	d!gui$arc(gui$Point(32, 32), 4, Float(1), Float(0), 3, ink());
+	this!same("arcs", d, size);
+
+	d = backdrop(size);
+	d!gui$polyline(List([gui$Point(4, 52), gui$Point(20, 12), gui$Point(36, 40), gui$Point(60, 8)]), 3, ink());
+	d!gui$line(gui$Point(10, 58), gui$Point(10, 58), 6, warm());
+	this!same("lines", d, size);
+	return Unit();
+}
+
+Unit paints(this Scenes) mut {
+	size gui$Size(64, 64);
+	d gui$Drawn = backdrop(size);
+	d!gui$rect(gui$Rect(4, 4, 56, 24), gui$Paint.linear(gui$Point(4, 0), gui$Point(60, 9), accent(), warm():gui$fade(Float(0.3))));
+	d!gui$circle(gui$Point(32, 46), 14, gui$Paint.radial(gui$Point(32, 46), 14, gui$Color.rgb(255, 255, 255), accent()));
+	d!gui$rect(gui$Rect(4, 34, 12, 12), gui$Paint.linear(gui$Point(4, 0), gui$Point(4, 0), accent(), warm()));
+	this!same("gradients", d, size);
+	return Unit();
+}
+
+// Loads `pixels` into both renderers and returns the handle, which is the
+// same number in each.
+gui$Image loaded(this Scenes, pixels gui$Pixels) mut {
+	this.cpu!gui$load(pixels);
+	return this.gpu!desktop$load(pixels);
+}
+
+// A 4 by 4 image whose colour and alpha change from pixel to pixel.
+gui$Pixels swatch(blue Int) {
+	bytes List[U8] = List(U8);
+	loop(16) {
+		(i);
+		bytes!push(U8.wrap(i * 15));
+		bytes!push(U8.wrap(255 - i * 15));
+		bytes!push(U8.wrap(blue));
+		bytes!push(U8.wrap(128 + i * 7));
+	}
+	return gui$Pixels(Int(4), Int(4), bytes);
+}
+
+Unit images(this Scenes) mut {
+	size gui$Size(64, 64);
+	one gui$Image = this!loaded(swatch(Int(0)));
+	two gui$Image = this!loaded(swatch(Int(255)));
+	d gui$Drawn = backdrop(size);
+	d!gui$image(one, gui$Rect(4, 4, 30, 30));
+	d!gui$rect(gui$Rect(20, 20, 20, 20), accent():gui$fade(Float(0.5)));
+	d!gui$image(two, gui$Rect(30, 30, 30, 30));
+	d!gui$image(one, gui$Rect(40, 4, 20, 20));
+	d!gui$image(gui$Image(Int(99), 4, 4), gui$Rect(0, 0, 8, 8));
+	this!same("images", d, size);
+	empty gui$Image = this.gpu!desktop$load(gui$Pixels(Int(0), Int(0), List(U8)));
+	this.checks!check(empty.id == 0, "an image without pixels gets a handle that draws nothing");
+	return Unit();
+}
+
+Unit composition(this Scenes) mut {
+	size gui$Size(64, 64);
+	grandchild gui$Drawn();
+	grandchild!gui$circle(gui$Point(0, 0), 20, warm());
+	child gui$Drawn();
+	child!gui$circle(gui$Point(16, 16), 24, accent());
+	child!gui$add(gui$Rect(20, 20, 30, 30), grandchild);
+	d gui$Drawn = backdrop(size);
+	d!gui$add(gui$Rect(8, 8, 32.5, 32), child);
+	d!gui$add(gui$Rect(~20, 40, 32, 32), child);
+	this!same("clipped children", d, size);
+	return Unit();
+}
+
+Unit texts(this Scenes) mut {
+	size gui$Size(96, 64);
+	d gui$Drawn = backdrop(size);
+	d!gui$text("Tessera", gui$standardFont, 20, gui$Point(6.4, 4.4), ink());
+	d!gui$text("ÅΩЖ 1.5 →", gui$standardFont, 13, gui$Point(6, 34), accent());
+	d!gui$text("Clipped", gui$standardFont, 20, gui$Point(70, 40), warm());
+	d!gui$text("x", gui$standardFont, 100000, gui$Point(6, 4), ink());
+	this!same("text", d, size);
+
+	file String = this.files:read("test/gui/fonts/digits.otf") ? e {
+		return this.checks!fail("the test font reads");
+	}
+	this.cpu!gui$loadFont(file) ? e {
+		return this.checks!fail("the CPU renderer loads a font");
+	}
+	digits gui$Font = this.gpu!desktop$loadFont(file) ? e {
+		return this.checks!fail("the desktop loads a font");
+	}
+	bold gui$Drawn = backdrop(size);
+	bold!gui$text("12a", digits, 20, gui$Point(6, 4), ink());
+	this!same("a loaded font", bold, size);
+
+	// The shipped font's glyphs here are new to the atlas.
+	mixed gui$Drawn = backdrop(size);
+	mixed!gui$text("12a", digits, 21, gui$Point(6, 4), ink());
+	mixed!gui$text("Standard", gui$standardFont, 17, gui$Point(6, 34), ink());
+	this!same("the shipped font after a loaded one", mixed, size);
+
+	bad Bool = Bool(false);
+	refused gui$Font = this.gpu!desktop$loadFont("no font") ? e {
+		bad = Bool(true);
+		resolve gui$standardFont;
+	}
+	this.checks!check(bad, "a file that is no font does not load");
+
+	// More glyph images than the atlas holds at once: it starts over.
+	wide gui$Size(200, 200);
+	loop(24) {
+		(i);
+		big gui$Drawn = backdrop(wide);
+		big!gui$text("Tessera", gui$standardFont, gui$Px(Float(200 + i * 12)), gui$Point(0, 0), ink());
+		this!sameAt("large text " + String(i), big, wide, Float(1));
+	}
+	return Unit();
+}
+
+// Checks that the GPU renderer aborts with a reason for `size` at `scale`.
+Unit refused(this Scenes, size gui$Size, scale Float, name String) mut {
+	reported String("");
+	drawn gui$Pixels = this.gpu!desktop$render(gui$Drawn(), size, scale) ? reason {
+		reported = reason;
+		resolve gui$Pixels.blank(Int(1), Int(1));
+	}
+	this.checks!check(0 < reported:byteCount(), name);
+	return Unit();
+}
+
+Unit limits(this Scenes) mut {
+	this!refused(gui$Size(9000, 1), Float(1), "an image of more than 8192 pixels a side does not draw");
+	// 2 to the power 32, plus 5: its low 32 bits are the number 5.
+	this!refused(gui$Size(4294967301, 5), Float(1), "a side past 32 bits does not draw");
+	this!refused(gui$Size(gui$Px(~Float(4294967291)), gui$Px(Float(5))), Float(1), "a negative side past 32 bits does not draw");
+	this!refused(gui$Size(0, 5), Float(1), "an image without pixels does not draw");
+	this!refused(gui$Size(3, 2), Float(0) / Float(0), "a scale that is no number does not draw");
+
+	blank gui$Pixels = this.gpu!desktop$render(gui$Drawn(), gui$Size(3, 2), Float(1)) ? reason {
+		return this.checks!fail(reason);
+	}
+	this.checks!check(difference(blank, gui$Pixels.blank(Int(3), Int(2))) == 0, "an empty drawing is transparent");
+	return Unit();
+}

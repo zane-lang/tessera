@@ -13,7 +13,7 @@ permissions:
 env:
   # The version of the `zane` command, which installs and runs the compiler.
   # The compiler's own version comes from the `zane-version` row of zane.coda.
-  ZANE_VERSION: v0.22
+  ZANE_VERSION: v0.23
 
 jobs:
   test:
@@ -36,8 +36,36 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Install the pinned compiler
         run: zane toolchain install "$(awk '$1 == "zane-version" { print $2 }' zane.coda)"
-      - name: Run the test packages
-        run: zane test
+      # A program that does not import `desktop` needs no X11 and downloads
+      # none of the archives that `desktop` names.
+      - name: Test the packages without a window
+        run: |
+          zane test gui
+          zane test layout
+          if zane cache list | grep "^C archive"; then exit 1; fi
+      # `desktop` links X11. Its tests draw with Vulkan, for which Mesa has
+      # a software driver.
+      - name: Install X11 and a Vulkan driver
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libx11-dev libxcursor-dev libxrandr-dev libxext-dev mesa-vulkan-drivers
+      # The archive that `zane` lists afterwards shows that the check above
+      # looks for the right words.
+      - name: Run every test package
+        run: |
+          zane test
+          zane cache list | grep "^C archive"
+      # A program that does not import `desktop` links none of its libraries.
+      # `test/desktop` shows that the search finds them where they are.
+      - name: Check what the test programs link
+        run: |
+          for name in libX11.so wgpuCreateInstance puglNewWorld; do
+            grep -q "$name" out/test/desktop || { echo "test/desktop lacks $name"; exit 1; }
+            for program in gui layout; do
+              if grep -q "$name" "out/test/$program"; then echo "test/$program links $name"; exit 1; fi
+            done
+          done
       # A failing golden-image check writes the image it drew beside the
       # golden one; the artifact lets a reviewer compare the two.
       - name: Keep the images of failing golden checks
