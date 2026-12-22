@@ -27,7 +27,35 @@ jobs:
           path: out
           if-no-files-found: error
 
+  # Mac runners are scarce, so a pull request skips the job `pugl` when the job
+  # passed before with the same files. `pugl-passed` records a pass as a cache
+  # entry. A run that somebody starts by hand always builds, because `publish`
+  # needs the libraries.
+  pugl-inputs:
+    runs-on: ubuntu-latest
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+      passed: ${{ steps.passed.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: key
+        env:
+          HASH: >-
+            ${{ hashFiles('.github/workflows/native.yml', 'native/*.c', 'native/*.h', 'native/*.m',
+            'native/build-pugl.sh', 'native/pins.sh', 'native/licenses/pugl-COPYING.txt') }}
+        run: echo "key=pugl-passed-$HASH" >> "$GITHUB_OUTPUT"
+      - id: passed
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: pugl-passed
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+
   pugl:
+    needs: pugl-inputs
+    if: github.event_name == 'workflow_dispatch' || needs.pugl-inputs.outputs.passed != 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,7 +68,8 @@ jobs:
           git -C "$RUNNER_TEMP/pugl" fetch -q --depth 1 https://github.com/lv2/pugl "$PUGL_COMMIT"
           git -C "$RUNNER_TEMP/pugl" checkout -q FETCH_HEAD
           cmp "$RUNNER_TEMP/pugl/COPYING" native/licenses/pugl-COPYING.txt
-      - run: native/build-pugl.sh "$RUNNER_TEMP/pugl" out
+      # Through `sh`, because the hash of `pugl-inputs` leaves out file modes.
+      - run: sh native/build-pugl.sh "$RUNNER_TEMP/pugl" out
       - name: Open a window with the library
         run: |
           clang -Wall -Wextra -DPUGL_STATIC -I native -I "$RUNNER_TEMP/pugl/include" native/check.c out/libpugl-macos-aarch64.a \
@@ -51,6 +80,16 @@ jobs:
           name: pugl
           path: out
           if-no-files-found: error
+
+  pugl-passed:
+    needs: [pugl-inputs, pugl]
+    runs-on: ubuntu-latest
+    steps:
+      - run: touch pugl-passed
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: pugl-passed
+          key: ${{ needs.pugl-inputs.outputs.key }}
 
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
