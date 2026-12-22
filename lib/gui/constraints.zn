@@ -1,0 +1,75 @@
+package gui;
+
+import std.core$;
+
+/// The maximum of an unbounded axis: IEEE infinity (design §4.3). A child
+/// measured with it may take any size on that axis, and still answers with
+/// a finite size.
+unbounded Px(Float(1) / Float(0));
+
+/// The sizes a child may take: at least `min` and at most `max` on each axis.
+type Constraints = struct {
+	min Size;
+	max Size;
+}
+
+Constraints(min Size, max Size) => init{ min; max; }
+
+/// Any size from zero to `max`.
+Constraints.loose(max Size) => Constraints(Size(0, 0), max);
+
+/// Exactly `s`.
+Constraints.tight(s Size) => Constraints(s, s);
+
+/// `wanted`, clamped to the constraints on each axis. Where the minimum
+/// exceeds the maximum, the minimum wins.
+Size fit(this Constraints, wanted Size) => Size(
+	_larger(this.min.width, _smaller(wanted.width, this.max.width)),
+	_larger(this.min.height, _smaller(wanted.height, this.max.height))
+);
+
+/// The maximum on a bounded axis and the minimum on an unbounded one, for a
+/// widget that fills its space. The result is finite whenever the minimum is.
+Size fill(this Constraints) {
+	width Px = this.min.width;
+	if(this:boundedWidth()) {
+		width = this.max.width;
+	}
+	height Px = this.min.height;
+	if(this:boundedHeight()) {
+		height = this.max.height;
+	}
+	return this:fit(Size(width, height));
+}
+
+/// The same maximum, with the minimum at zero.
+Constraints loosen(this Constraints) => Constraints.loose(this.max);
+
+/// Both bounds shrunk by a padding of `by` on every side, and never below
+/// zero. An unbounded axis stays unbounded.
+Constraints inset(this Constraints, by Px) => Constraints(_shrunk(this.min, by), _shrunk(this.max, by));
+
+/// Whether the width has a finite maximum.
+Bool boundedWidth(this Constraints) => this.max.width < unbounded;
+
+/// Whether the height has a finite maximum.
+Bool boundedHeight(this Constraints) => this.max.height < unbounded;
+
+Size _shrunk(s Size, by Px) => Size(
+	_larger(Px(Float(0)), s.width - by * Float(2)),
+	_larger(Px(Float(0)), s.height - by * Float(2))
+);
+
+Px _smaller(left Px, right Px) {
+	if(right < left) {
+		return right;
+	}
+	return left;
+}
+
+Px _larger(left Px, right Px) {
+	if(left < right) {
+		return right;
+	}
+	return left;
+}

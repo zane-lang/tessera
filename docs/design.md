@@ -99,7 +99,7 @@ d!image(this.logo, gui$Rect(0, 0, size));
 
 Fonts work the same way. A handle to an image that was already freed names no entry in the renderer's table, so the renderer draws nothing in its place; a stale handle cannot corrupt memory. Dear ImGui names textures by plain IDs for the same reason.
 
-A value is copied on assignment, so `k Knob = this.volume; k!drag(...)` changes the copy and leaves `this.volume` as it was. Widget code calls methods on the field itself, `this.volume!drag(...)`, as with every other value type in Zane.
+A value is copied on assignment, so `k Knob = this.volume; k!draw(...)` changes the copy and leaves `this.volume` as it was. Widget code calls methods on the field itself, `this.volume!draw(...)`, as with every other value type in Zane.
 
 ### 3.4 `gui$Drawn`
 
@@ -255,7 +255,7 @@ State that spans frames lives in the widget structs:
 
 ### 5.1 The core library interprets no events
 
-The core of the `gui` package (`gui$Input`, `gui$Drawn` and the runners) interprets nothing. `gui$Input` carries the window's raw events exactly as they arrive: key presses, text input, mouse buttons, movement and wheel. Every widget sees the same events. Helpers such as `input:pressedIn(r)` are only queries over those events and store no state.
+The core of the `gui` package (`gui$Input`, `gui$Drawn` and the runners) interprets nothing. `gui$Input` carries the window's raw events exactly as they arrive: key presses, text input, mouse buttons, movement and wheel. A widget sees every event its parent passes on: `within` only shifts positions, and `outside` holds back what a popup covers (§5.2). Helpers such as `input:pressedIn(r)` are only queries over those events and store no state.
 
 Widgets interpret events, each by its own rules. A text field's `draw` method marks the field focused when a click lands inside it and then takes the following key presses. A knob's `draw` method starts a drag on a press. Tab is an ordinary key: a text field may ignore it, and a form widget may use it to move between its fields. Focus stays consistent without global bookkeeping, because each text field drops its focus when a click lands outside it.
 
@@ -263,7 +263,7 @@ A widget is free to define whatever methods it needs beyond `size` and `draw`. A
 
 ### 5.2 Overlapping widgets
 
-The parent that opens a popup has the popup's rectangle before anything draws, because sizes come first. The parent passes the widgets beneath the popup a masked input, `input:outside(popupRect)`, so they never see clicks meant for the popup.
+The parent that opens a popup has the popup's rectangle before anything draws, because sizes come first. The parent passes the widgets beneath the popup a masked input, `input:outside(popupRect)`, so they never see clicks meant for the popup. `outside` leaves out the presses and the scrolling inside the rectangle, and `over` answers false while the pointer is inside it. Releases and motions stay, so a drag that began beneath the popup still ends when the user releases the button over it.
 
 ### 5.3 The runner keeps no widget state
 
@@ -278,6 +278,27 @@ The runner reads the clock where it already runs C. The desktop runner reads pug
 - **One time per frame.** Every widget in a frame sees the same time, so two animations that start together stay in step.
 - **No capability to pass down.** Zane code reads the clock through `@capabilities$Clock` ([`effects.md`](https://github.com/zane-lang/spec/blob/main/spec/effects.md) §6.6), so a widget that read the clock itself would need that capability passed through every parent. The input already reaches every widget.
 - **Deterministic tests.** A test builds a `gui$Input` with chosen times and draws a widget across frames, so an animation's frames are golden outputs like any other drawing.
+
+### 5.5 The queries of `gui$Input`
+
+A runner or a test builds the input with `gui$Input(pointer, events, time, delta)`: the pointer's position when the frame began, the frame's `gui$Event` values in order, and the frame's time in seconds. Widgets read the `events` field directly or use the queries:
+
+| Member | Result |
+| --- | --- |
+| `events` | the raw events: `motion`, `press`, `release`, `wheel`, `key` and `text` |
+| `within(r)` | the input for a child at `r` (§4.1) |
+| `outside(r)` | the input for the widgets beneath a popup at `r` (§5.2) |
+| `pointer()`, `over(r)` | the pointer's position when the frame ended, and whether it is inside `r` with no popup above it |
+| `pressedIn(r)`, `pressedIn(r, button)` | whether the left button, or `button`, went down inside `r` |
+| `released()`, `released(button)` | whether the left button, or `button`, went up anywhere |
+| `releasedIn(r)` | whether the left button went up inside `r`, where no popup covers it |
+| `mouseDelta()`, `scrolled()` | the distance the pointer moved and the wheel scrolled during the frame |
+| `typed()` | the text the user typed during the frame |
+| `time()`, `delta()` | the frame's timestamp and the time since the previous frame, in seconds |
+
+### 5.6 The widgets `gui` ships
+
+`gui$Knob`, `gui$Button` and `gui$Toggle` draw with the commands of `gui$Drawn` and read `gui$Input` through its public queries, so a program can write its own with the same power. A widget reports its value and its clicks through its fields: a parent reads `this.gain.value` after drawing the knob, and `this.ok.clicked` is true after the frame in which the user releases the left button over the widget, having pressed it there. `draw` sets the field, so a parent that skips drawing the button in a frame does not read `clicked` in that frame. The button has no caption until text arrives in step 4.
 
 ## 6. Apps and runners
 
@@ -418,7 +439,7 @@ The `layout` package holds optional layout helpers such as `Row`, `Column`, `Sta
 Compiler v0.65 implements every language feature the steps rely on. `gui$Px`, `gui$Size`, `gui$Point` and `gui$Rect` arrive with step 1, because the commands of `gui$Drawn` take them (§4.2); step 2 adds constraints, input and widgets.
 
 1. `gui$Drawn`, the draw list, the CPU rasterizer and golden-image tests. No window is needed.
-2. Constraints, `gui$Px`, basic widgets with `size` and `draw` methods, tested headless.
+2. Constraints, input, basic widgets with `size` and `draw` methods, tested headless.
 3. A desktop runner with pugl and the WebGPU renderer.
 4. Text: simple layout first, behind the shaping-ready API.
 5. The `layout` package's helpers.

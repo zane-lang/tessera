@@ -13,6 +13,9 @@ Unit?@primitives$String main(console @capabilities$Console, files @capabilities$
 	checks!emptyShapes();
 	checks!primitives();
 	checks!composition();
+	checks!constraints();
+	checks!inputs();
+	checks!widgets();
 	return checks:finish() ? message {
 		abort message;
 	}
