@@ -1,6 +1,8 @@
 # Suspected defects in pugl
 
-A review of tessera's pull request [#10](https://github.com/zane-lang/tessera/pull/10) by CodeRabbit listed these places in pugl, at the commit that [`native/pins.sh`](../../../../native/pins.sh) names. They are suspected defects: the cause could also be in tessera. Nobody working on tessera has reported them to pugl.
+A review of tessera's pull request [#10](https://github.com/zane-lang/tessera/pull/10) by CodeRabbit listed these places in pugl, at the commit that [`native/pins.sh`](../../../../native/pins.sh) names. They are suspected defects: the cause could also be in tessera. Nobody working on tessera has reported them to pugl. The maintainer plans to report the list in one go, much later.
+
+This is a running list: whoever suspects another defect in pugl adds it here, with how they reproduced it, or under "Not changed" when nobody has.
 
 A change to `lib/desktop/native/window.c` that calls more of pugl can make an entry of the second list matter.
 

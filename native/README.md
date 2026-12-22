@@ -11,7 +11,7 @@
 
 ## Publishing a version
 
-1. Change the versions in `pins.sh` and the hashes in `wgpu-native.sha256`, and raise `RELEASE` to a tag that does not exist. The workflow builds and checks the libraries for the pull request, and publishes nothing.
+1. Change the versions in `pins.sh` and the hashes in `wgpu-native.sha256`, and raise `RELEASE` to a tag that does not exist. The workflow builds and checks the libraries for the pull request, and publishes nothing. It skips pugl when pugl passed before with the same files.
 2. Merge the pull request.
 3. On GitHub, open Actions, then "Native libraries", then "Run workflow" on the branch `main`. The workflow stops when the tag exists, so the files of a published release never change.
 4. Copy each file's URL and its hash from `SHA256SUMS` into the `archive` rows of `lib/desktop/c.coda`.
