@@ -1,3 +1,5 @@
+#include <stdbool.h>
+
 #include <zane_ffi.h>
 
 /* The window system and the GPU, and the tables of images and fonts that the
@@ -6,7 +8,8 @@ typedef struct tessera_windows tessera_windows;
 extern tessera_windows tessera_desktop;
 
 /* One primitive in physical pixels, laid out as the shader's instance.
-   `shape`, `style` and the numbers follow `_Prim` in drawn.zn. */
+   `shape`, `style` and the numbers follow `Primitive` in
+   drawn.zn of the package `gui`. */
 typedef struct tessera_quad {
   float x0, y0, x1, y1;
   float r0, r1, r2, r3;
@@ -45,6 +48,23 @@ int32_t tessera_load_font(tessera_windows *windows, zane_bytes file);
    be opened or drawn. */
 zane_bytes tessera_run(void *app, zane_bytes title, double width, double height,
                        void (*on_frame)(void *app, zane_span events, double width, double height, double scale, double time));
+
+/* A renderer keeps the glyphs it draws in an atlas. In each of these three
+   functions, `offscreen` picks the renderer for images, and false the renderer
+   of the window whose frame is running, and `quads` is a list of `tessera_quad`s.
+
+   `tessera_missing` returns the number, counted from 1, of the first quad
+   after the first `after` ones whose glyph the atlas lacks, or 0 when there
+   is none. `tessera_place` adds the glyph of quad number `index`, from the
+   bytes of `glyphCoverage` in font.zn, and returns false when the atlas is
+   full. `tessera_forget` empties the atlas. */
+int32_t tessera_missing(tessera_windows *windows, zane_span quads, int32_t after, bool offscreen);
+bool tessera_place(tessera_windows *windows, zane_span quads, int32_t index, zane_bytes coverage, bool offscreen);
+void tessera_forget(tessera_windows *windows, bool offscreen);
+
+/* The file of font `number`, or an empty view for the shipped font and for a
+   number the table lacks. */
+zane_bytes tessera_font_file(const tessera_windows *windows, int32_t number);
 
 /* Draws the list of `tessera_quad`s into the window whose frame is running. */
 void tessera_present(tessera_windows *windows, zane_span quads);

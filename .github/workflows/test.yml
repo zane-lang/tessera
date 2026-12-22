@@ -36,7 +36,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Install the pinned compiler
         run: zane toolchain install "$(awk '$1 == "zane-version" { print $2 }' zane.coda)"
-      # `gui` links X11 for its desktop runner. The desktop tests draw with
+      # `desktop` links X11. The desktop tests draw with
       # Vulkan, for which Mesa has a software driver.
       - name: Install X11 and a Vulkan driver
         run: |

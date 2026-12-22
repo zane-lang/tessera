@@ -7,11 +7,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "glyph.h"
 #include "gpu.h"
 #include "shader.h"
 
-/* The shape numbers of `_Prim` that this file handles itself. */
+/* The shape numbers of `Primitive` that this file handles itself. */
 enum { SHAPE_IMAGE = 6, SHAPE_GLYPH = 7 };
 
 /* The atlas's side and the largest side of an image or a window, in pixels.
@@ -23,6 +22,8 @@ tessera_windows tessera_desktop;
 /* A glyph in the atlas: the font, the glyph, the size and the quarter of a
    pixel its origin lies at, and where the atlas holds it. `font` is 0 in an
    empty slot of the table. */
+typedef struct { int left, top, width, height; } tessera_glyph_box;
+
 typedef struct {
   int32_t font, glyph;
   float size;
@@ -378,7 +379,7 @@ static size_t glyph_place(const glyph_slot *slots, size_t capacity, int32_t font
 }
 
 static void forget_glyphs(tessera_gpu *gpu) {
-  memset(gpu->glyphs, 0, gpu->glyph_capacity * sizeof *gpu->glyphs);
+  if (gpu->glyphs != NULL) memset(gpu->glyphs, 0, gpu->glyph_capacity * sizeof *gpu->glyphs);
   gpu->glyph_count = 0;
   gpu->atlas_x = gpu->atlas_y = gpu->atlas_row = 0;
 }
@@ -413,49 +414,47 @@ static bool take_place(tessera_gpu *gpu, tessera_glyph_box box, int *x, int *y) 
   return true;
 }
 
-static tessera_font font_of(const tessera_windows *windows, int32_t number) {
-  tessera_font font = {NULL, 0};
-  if (number == 1)
-    font.data = tessera_shipped_font(&font.size);
-  else if (number > 1 && (size_t)number - 2 < windows->font_count)
-    font = windows->fonts[number - 2];
-  return font;
+/* Whether `q` is a glyph that `prepare` looks for in the atlas, and the
+   quarter of a pixel its origin lies at. */
+static bool wants_glyph(const tessera_quad *q, int *quarter) {
+  if (q->shape != SHAPE_GLYPH || !(fabsf(q->x0) <= 1e6f && fabsf(q->y0) <= 1e6f) || q->font < 1) return false;
+  *quarter = (int)((q->x0 - floorf(q->x0)) * 4.0f) & 3;
+  return true;
 }
 
-/* The glyph that `quad` draws, drawn into the atlas when it is not there.
-   Null when the atlas is full. A glyph without pixels, or larger than the
-   whole atlas, has a box of no width. */
-static const glyph_slot *glyph_of(tessera_gpu *gpu, const tessera_quad *quad, int quarter) {
-  grow_glyphs(gpu);
-  size_t at = glyph_place(gpu->glyphs, gpu->glyph_capacity, quad->font, quad->glyph, quad->r0, quarter);
-  glyph_slot *slot = &gpu->glyphs[at];
-  if (slot->font != 0) return slot;
-  glyph_slot made = {.font = quad->font, .glyph = quad->glyph, .size = quad->r0, .quarter = quarter};
-  tessera_font font = font_of(gpu->windows, quad->font);
-  float shift = (float)quarter / 4.0f;
-  if (font.data != NULL && tessera_glyph_bounds(font.data, font.size, quad->glyph, quad->r0, shift, &made.box) &&
-      made.box.width <= ATLAS_SIDE && made.box.height <= ATLAS_SIDE) {
-    if (!take_place(gpu, made.box, &made.x, &made.y)) return NULL;
-    size_t row = (size_t)made.box.width;
-    uint8_t *pixels = calloc((size_t)made.box.height, row);
-    if (pixels == NULL) abort();
-    tessera_glyph_draw(font.data, font.size, quad->glyph, quad->r0, shift, made.box, pixels, row);
-    write_texture(gpu, gpu->atlas, (uint32_t)made.x, (uint32_t)made.y, (uint32_t)made.box.width, (uint32_t)made.box.height, pixels,
-                  (uint32_t)row);
-    free(pixels);
-  } else {
-    made.box = (tessera_glyph_box){0, 0, 0, 0};
+static glyph_slot *slot_of(tessera_gpu *gpu, const tessera_quad *q, int quarter) {
+  return &gpu->glyphs[glyph_place(gpu->glyphs, gpu->glyph_capacity, q->font, q->glyph, q->r0, quarter)];
+}
+
+static int32_t read_int(const uint8_t *at) {
+  return (int32_t)((uint32_t)at[0] | (uint32_t)at[1] << 8 | (uint32_t)at[2] << 16 | (uint32_t)at[3] << 24);
+}
+
+/* Puts the glyph of `q` into the atlas, from the bytes that `glyphCoverage`
+   in font.zn describes. False when the atlas is full. A glyph without
+   pixels, or larger than the whole atlas, gets a box of no width. */
+static bool add_glyph(tessera_gpu *gpu, const tessera_quad *q, int quarter, zane_bytes coverage) {
+  glyph_slot made = {.font = q->font, .glyph = q->glyph, .size = q->r0, .quarter = quarter};
+  if (coverage.size > 16) {
+    tessera_glyph_box box = {read_int(coverage.data), read_int(coverage.data + 4), read_int(coverage.data + 8), read_int(coverage.data + 12)};
+    if (box.width > 0 && box.height > 0 && box.width <= ATLAS_SIDE && box.height <= ATLAS_SIDE &&
+        (size_t)box.width * (size_t)box.height == coverage.size - 16) {
+      if (!take_place(gpu, box, &made.x, &made.y)) return false;
+      made.box = box;
+      write_texture(gpu, gpu->atlas, (uint32_t)made.x, (uint32_t)made.y, (uint32_t)box.width, (uint32_t)box.height, coverage.data + 16,
+                    (uint32_t)box.width);
+    }
   }
-  *slot = made;
+  grow_glyphs(gpu);
+  *slot_of(gpu, q, quarter) = made;
   gpu->glyph_count++;
-  return slot;
+  return true;
 }
 
 /* A list of quads ready to draw. */
 typedef struct {
   tessera_quad *quads;
   size_t count;
-  bool full;
 } prepared;
 
 static float limited(float v) { return v < -1e6f ? -1e6f : v > 1e6f ? 1e6f : v; }
@@ -464,7 +463,7 @@ static float limited(float v) { return v < -1e6f ? -1e6f : v > 1e6f ? 1e6f : v; 
    and its `gx0` and `gy0` its place in the atlas. The clip's infinite sides
    become finite, since a WGSL compiler may assume that no value is infinite. */
 static prepared prepare(tessera_gpu *gpu, zane_span list) {
-  prepared out = {larger(NULL, list.count + 1, sizeof(tessera_quad)), 0, false};
+  prepared out = {larger(NULL, list.count + 1, sizeof(tessera_quad)), 0};
   const tessera_quad *from = list.data;
   for (size_t i = 0; i < list.count; i++) {
     tessera_quad q = from[i];
@@ -473,14 +472,11 @@ static prepared prepare(tessera_gpu *gpu, zane_span list) {
     if (!(q.cx0 < q.cx1 && q.cy0 < q.cy1)) continue;
     if (q.shape == SHAPE_IMAGE && (q.image < 1 || (size_t)q.image > gpu->windows->image_count)) continue;
     if (q.shape == SHAPE_GLYPH) {
-      if (fabsf(q.x0) > 1e6f || fabsf(q.y0) > 1e6f || q.font < 1) continue;
+      int quarter;
+      if (gpu->glyph_capacity == 0 || !wants_glyph(&q, &quarter)) continue;
+      const glyph_slot *glyph = slot_of(gpu, &q, quarter);
+      if (glyph->font == 0 || glyph->box.width == 0) continue;
       float left = floorf(q.x0);
-      const glyph_slot *glyph = glyph_of(gpu, &q, (int)((q.x0 - left) * 4.0f) & 3);
-      if (glyph == NULL) {
-        out.full = true;
-        continue;
-      }
-      if (glyph->box.width == 0) continue;
       q.x0 = left + (float)glyph->box.left;
       q.y0 = floorf(q.y0) + (float)glyph->box.top;
       q.x1 = q.x0 + (float)glyph->box.width;
@@ -511,14 +507,6 @@ static WGPUBindGroup image_group(tessera_gpu *gpu, int32_t number) {
    `readback` when there is one. */
 static void draw(tessera_gpu *gpu, WGPUTextureView view, WGPUColor background, zane_span list, WGPUTexture texture, WGPUBuffer readback) {
   prepared ready = prepare(gpu, list);
-  if (ready.full) {
-    /* The atlas still holds glyphs of earlier frames. Without them, it has
-       room for this frame's; a glyph that finds none even then does not
-       draw. */
-    free(ready.quads);
-    forget_glyphs(gpu);
-    ready = prepare(gpu, list);
-  }
   const float size[2] = {(float)gpu->width, (float)gpu->height};
   wgpuQueueWriteBuffer(gpu->queue, gpu->frame_buffer, 0, size, sizeof size);
   if (ready.count > gpu->quad_capacity) {
@@ -645,6 +633,52 @@ zane_bytes tessera_failure(const tessera_windows *windows) {
   return (zane_bytes){(const uint8_t *)windows->failure, strlen(windows->failure)};
 }
 
+/* The renderer for images, made by its first use, or null with the reason in
+   `failure`. */
+static tessera_gpu *offscreen_gpu(tessera_windows *windows) {
+  if (windows->offscreen == NULL) {
+    char error[TESSERA_ERROR];
+    windows->offscreen = tessera_gpu_new(windows, NULL, error);
+    if (windows->offscreen == NULL) failed(windows, error);
+  }
+  return windows->offscreen;
+}
+
+static tessera_gpu *gpu_of(tessera_windows *windows, bool offscreen) { return offscreen ? offscreen_gpu(windows) : windows->window; }
+
+int32_t tessera_missing(tessera_windows *windows, zane_span quads, int32_t after, bool offscreen) {
+  tessera_gpu *gpu = gpu_of(windows, offscreen);
+  if (gpu == NULL || after < 0) return 0;
+  const tessera_quad *list = quads.data;
+  for (size_t i = (size_t)after; i < quads.count && i < INT32_MAX; i++) {
+    int quarter;
+    if (wants_glyph(&list[i], &quarter) && (gpu->glyph_capacity == 0 || slot_of(gpu, &list[i], quarter)->font == 0)) return (int32_t)i + 1;
+  }
+  return 0;
+}
+
+bool tessera_place(tessera_windows *windows, zane_span quads, int32_t index, zane_bytes coverage, bool offscreen) {
+  tessera_gpu *gpu = gpu_of(windows, offscreen);
+  if (gpu == NULL || index < 1 || (size_t)index > quads.count) return true;
+  const tessera_quad *q = (const tessera_quad *)quads.data + (index - 1);
+  int quarter;
+  return !wants_glyph(q, &quarter) || add_glyph(gpu, q, quarter, coverage);
+}
+
+void tessera_forget(tessera_windows *windows, bool offscreen) {
+  tessera_gpu *gpu = gpu_of(windows, offscreen);
+  if (gpu != NULL) forget_glyphs(gpu);
+}
+
+zane_bytes tessera_font_file(const tessera_windows *windows, int32_t number) {
+  zane_bytes file = {NULL, 0};
+  if (number > 1 && (size_t)number - 2 < windows->font_count) {
+    file.data = windows->fonts[number - 2].data;
+    file.size = windows->fonts[number - 2].size;
+  }
+  return file;
+}
+
 static void on_mapped(WGPUMapAsyncStatus status, WGPUStringView message, void *userdata, void *unused) {
   (void)message, (void)unused;
   *(int *)userdata = status == WGPUMapAsyncStatus_Success ? 1 : -1;
@@ -652,12 +686,8 @@ static void on_mapped(WGPUMapAsyncStatus status, WGPUStringView message, void *u
 
 zane_bytes tessera_render(tessera_windows *windows, zane_span quads, int32_t width, int32_t height) {
   if (width < 1 || height < 1 || width > LARGEST_SIDE || height > LARGEST_SIDE) return failed(windows, "an image has from 1 to 8192 pixels a side");
-  if (windows->offscreen == NULL) {
-    char error[TESSERA_ERROR];
-    windows->offscreen = tessera_gpu_new(windows, NULL, error);
-    if (windows->offscreen == NULL) return failed(windows, error);
-  }
-  tessera_gpu *gpu = windows->offscreen;
+  tessera_gpu *gpu = offscreen_gpu(windows);
+  if (gpu == NULL) return (zane_bytes){NULL, 0};
   gpu->width = (uint32_t)width;
   gpu->height = (uint32_t)height;
   size_t row = ((size_t)width * 4 + 255) / 256 * 256, size = row * (size_t)height;

@@ -80,5 +80,5 @@ jobs:
           (cd libraries && sha256sum -- *.a > SHA256SUMS && cat SHA256SUMS)
           gh release create "$RELEASE" --target "$GITHUB_SHA" --latest=false \
             --title "Native libraries $RELEASE" \
-            --notes "Static libraries that tessera's gui package links: wgpu-native $WGPU_VERSION and, for macOS, pugl at commit $PUGL_COMMIT. This is not a version of tessera." \
+            --notes "Static libraries that tessera's desktop package links: wgpu-native $WGPU_VERSION and, for macOS, pugl at commit $PUGL_COMMIT. This is not a version of tessera." \
             libraries/* native/licenses/*

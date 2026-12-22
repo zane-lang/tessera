@@ -30,7 +30,33 @@ _FontGlyph(code Int, glyph Int, advance Float) => init{ code; glyph; advance; }
 
 /// The font the package ships, Inter Regular, for Latin, Greek and Cyrillic
 /// text. Every renderer holds it as font 1.
-standardFont Font._read(Int(1), String(_fontStandard()));
+standardFont Font._read(Int(1), standardFontFile());
+
+/// The file of `standardFont`, for a renderer's table of fonts.
+String standardFontFile() => String(_fontStandard());
+
+/// Reads the TrueType or OpenType font in `file` as number `id` of a
+/// renderer's table. Aborts when the decoder cannot read the file, or when the
+/// font maps no character. The decoder does not check the offsets in a font
+/// file, so `file` must come from a source the program trusts.
+Font?Unit readFont(id Int, file String) {
+	font Font = Font._read(id, file);
+	if(font._glyphs:size() == 0) {
+		abort Unit();
+	}
+	return font;
+}
+
+/// The coverage of the glyph number `glyph` of the font in `file`, at `size`
+/// pixels per em, with its origin moved right by `shift` of a pixel. Every
+/// renderer draws text from these bytes, so all of them draw the same pixels.
+/// The first 16 bytes are four little-endian 32-bit integers: the left and
+/// the top edge relative to the origin's pixel, the width and the height. One
+/// byte per pixel follows, row by row from the top. The result is empty when
+/// the glyph covers no pixel, when the font lacks it, and when `size` is not
+/// above 0 and at most 8192.
+String glyphCoverage(file String, glyph Int, size Float, shift Float) =>
+	String(_fontGlyph(file, I32.wrap(glyph), F32.round(size), F32.round(shift)));
 
 // The metrics of the font file `file`, or a font without glyphs when the
 // decoder cannot read the file.

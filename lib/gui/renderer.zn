@@ -25,22 +25,21 @@ Color at(this Pixels, column Int, row Int) {
 /// The renderer that draws on the CPU: it turns a draw list into pixels,
 /// which golden-image tests compare (design §8). It keeps its own tables
 /// of images and fonts, so a test loads them into it as a program loads them
-/// into the desktop runner's renderer (design §3.3, §7.1).
+/// into the desktop runner (design §3.3, §7.1).
 type CpuRenderer = struct {
 	_images List[Pixels];
 	// The font files, the standard font first.
 	_fonts List[String];
 }
 
-CpuRenderer() => init{ _images = List(Pixels); _fonts = List([String(_fontStandard())]); }
+CpuRenderer() => init{ _images = List(Pixels); _fonts = List([standardFontFile()]); }
 
 /// Adds the TrueType or OpenType font in `file` to the renderer's table and
 /// returns the font. Aborts when the decoder cannot read the file, or when
 /// the font maps no character. The decoder does not check the offsets in a
 /// font file, so `file` must come from a source the program trusts.
 Font?Unit loadFont(this CpuRenderer, file String) mut {
-	font Font = Font._read(this._fonts:size() + 1, file);
-	if(font._glyphs:size() == 0) {
+	font Font = readFont(this._fonts:size() + 1, file) ? e {
 		abort Unit();
 	}
 	this._fonts!push(file);
@@ -58,9 +57,9 @@ Image load(this CpuRenderer, pixels Pixels) mut {
 /// physical pixels per logical pixel, and returns the image.
 Pixels render(this CpuRenderer, d Drawn, size Size, scale Float) {
 	canvas _Canvas(Int.truncate(math$ceil(size.width.value * scale)), Int.truncate(math$ceil(size.height.value * scale)));
-	in(d:_flatten()) {
+	in(d:primitives(scale)) {
 		(p);
-		canvas!draw(_scaled(p, scale), this);
+		canvas!draw(p, this);
 	}
 	return canvas:pixels();
 }
@@ -70,13 +69,13 @@ Pixels render(this CpuRenderer, d Drawn, size Size, scale Float) {
 // a pixel along the line, so that the GPU renderer's atlas holds at most four
 // images of a glyph at one size, and to the nearest pixel edge across it,
 // which keeps horizontal stems sharp.
-_Prim _scaled(p _Prim, s Float) {
-	q _Prim = p;
+Primitive _scaled(p Primitive, s Float) {
+	q Primitive = p;
 	q.x0 = p.x0 * s;
 	q.y0 = p.y0 * s;
 	q.x1 = p.x1 * s;
 	q.y1 = p.y1 * s;
-	if(p.shape == _glyphShape()) {
+	if(p.shape == Primitive.glyph) {
 		q.x0 = math$floor(q.x0 * 4.0 + 0.5) / 4.0;
 		q.y0 = math$floor(q.y0 + 0.5);
 	}
@@ -91,10 +90,10 @@ _Prim _scaled(p _Prim, s Float) {
 	q.cy0 = p.cy0 * s;
 	q.cx1 = p.cx1 * s;
 	q.cy1 = p.cy1 * s;
-	if(p.shape == _arcShape()) {
+	if(p.shape == Primitive.arc) {
 		q.r0 = p.r0 * s;
 	}
-	if(~(p.shape == _arcShape())) {
+	if(~(p.shape == Primitive.arc)) {
 		q.r0 = p.r0 * s;
 		q.r1 = p.r1 * s;
 		q.r2 = p.r2 * s;
@@ -145,12 +144,12 @@ type _Span = struct {
 
 _Span(left Int, top Int, right Int, bottom Int) => init{ left; top; right; bottom; }
 
-_Span _reach(p _Prim, width Int, height Int) {
+_Span _reach(p Primitive, width Int, height Int) {
 	x0 Float = math$min(p.x0, p.x1);
 	y0 Float = math$min(p.y0, p.y1);
 	x1 Float = math$max(p.x0, p.x1);
 	y1 Float = math$max(p.y0, p.y1);
-	if(p.shape == _arcShape()) {
+	if(p.shape == Primitive.arc) {
 		x0 = p.x0 - p.r0;
 		y0 = p.y0 - p.r0;
 		x1 = p.x0 + p.r0;
@@ -164,8 +163,8 @@ _Span _reach(p _Prim, width Int, height Int) {
 	return _Span(Int.truncate(math$floor(left)), Int.truncate(math$floor(top)), Int.truncate(math$ceil(right)), Int.truncate(math$ceil(bottom)));
 }
 
-Unit draw(this _Canvas, p _Prim, renderer CpuRenderer) mut {
-	if(p.shape == _glyphShape()) {
+Unit draw(this _Canvas, p Primitive, renderer CpuRenderer) mut {
+	if(p.shape == Primitive.glyph) {
 		if(p.font < 1 or renderer._fonts:size() < p.font) {
 			return Unit();
 		}
@@ -173,7 +172,7 @@ Unit draw(this _Canvas, p _Prim, renderer CpuRenderer) mut {
 	}
 	span _Span = _reach(p, this.width, this.height);
 	shape _Shape = _Shape(p);
-	if(p.shape == _imageShape()) {
+	if(p.shape == Primitive.image) {
 		if(p.image < 1 or renderer._images:size() < p.image) {
 			return Unit();
 		}
@@ -189,14 +188,14 @@ Unit draw(this _Canvas, p _Prim, renderer CpuRenderer) mut {
 }
 
 // Draws a glyph from its coverage, at the origin `_scaled` gave it.
-Unit _glyph(this _Canvas, p _Prim, file String) mut {
+Unit _glyph(this _Canvas, p Primitive, file String) mut {
 	// An infinite or NaN position has no pixel.
 	if(~Rect(Px(p.x0), Px(p.y0), Px(p.r0), Px(p.r0)):isFinite()) {
 		return Unit();
 	}
 	left Float = math$floor(p.x0);
 	baseline Int = Int.truncate(p.y0);
-	bitmap String = String(_fontGlyph(file, I32.wrap(p.glyph), F32.round(p.r0), F32.round(p.x0 - left)));
+	bitmap String = glyphCoverage(file, p.glyph, p.r0, p.x0 - left);
 	if(bitmap:byteCount() < 16) {
 		return Unit();
 	}
@@ -219,7 +218,7 @@ Unit _glyph(this _Canvas, p _Prim, file String) mut {
 	return Unit();
 }
 
-Unit _cover(this _Canvas, p _Prim, span _Span, shape _Shape, source Pixels) mut {
+Unit _cover(this _Canvas, p Primitive, span _Span, shape _Shape, source Pixels) mut {
 	loop(span.top + 1, span.bottom) {
 		(row);
 		y Float = Float(row) - 0.5;
@@ -253,8 +252,8 @@ Unit _blend(this _Canvas, column Int, row Int, color Color, coverage Float) mut 
 }
 
 // The colour of the primitive's paint at the pixel centre `(x, y)`.
-Color _paint(p _Prim, x Float, y Float, source Pixels) {
-	if(p.shape == _imageShape()) {
+Color _paint(p Primitive, x Float, y Float, source Pixels) {
+	if(p.shape == Primitive.image) {
 		column Int = _texel(x, p.x0, p.x1, source.width);
 		row Int = _texel(y, p.y0, p.y1, source.height);
 		return source:at(column, row);

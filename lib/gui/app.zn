@@ -1,0 +1,7 @@
+package gui;
+
+/// The kind of app types: a value type whose package declares the `frame`
+/// that a runner calls once per frame (design §6). `frame` draws the app into
+/// `size` and handles the frame's `input`.
+kind App = Type;
+Drawn frame(this App, input Input, size Size) mut;

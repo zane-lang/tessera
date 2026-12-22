@@ -2,24 +2,26 @@
 
 tessera is a widget-based, immediate-mode GUI library for [Zane](https://github.com/zane-lang). Users define every widget, layouts included, and one app type runs both as a desktop program and as a plugin that a host loads.
 
-The design divides the library into two packages:
+The design divides the library into three packages:
 
 | Package | Contents |
 | --- | --- |
-| `gui` | The widget protocol: `gui$Drawn`, `gui$Input`, `gui$Constraints`, the length type `gui$Px`, the drawing primitives, the text API, the renderers and the desktop runner |
+| `gui` | The widget protocol: `gui$Drawn`, `gui$Input`, `gui$Constraints`, the length type `gui$Px`, the drawing primitives, the text API, the CPU renderer, and the interface that other renderers use |
+| `desktop` | The desktop runner `desktop$Desktop`, which opens a window, runs an app in it and draws on the GPU; it imports `gui` |
 | `layout` | Optional layout helpers, such as `layout$Row`, that turn measured sizes into rectangles; `gui` never depends on them |
 
-[`docs/design.md`](docs/design.md) records the design, the decisions behind it and the order of implementation. The repository builds steps 1 to 5 of the design's §10: the `gui` package holds the geometry types, the draw list `gui$Drawn` with its drawing primitives, the CPU renderer `gui$CpuRenderer`, which draws a `gui$Drawn` into pixels that golden-image tests compare, `gui$Constraints`, `gui$Input`, text layout with `gui$TextRun` and `gui$standardFont`, the desktop runner `gui$Desktop`, which opens a window and draws on the GPU, and the widgets `gui$Knob`, `gui$Button`, `gui$Toggle` and `gui$TextField`. The `layout` package holds `layout$Row`, `layout$Column`, `layout$Flex`, `layout$Stack` and `layout$Grid`.
+[`docs/design.md`](docs/design.md) records the design, the decisions behind it and the order of implementation. The repository builds steps 1 to 5 of the design's §10: the `gui` package holds the geometry types, the draw list `gui$Drawn` with its drawing primitives, the CPU renderer `gui$CpuRenderer`, which draws a `gui$Drawn` into pixels that golden-image tests compare, `gui$Constraints`, `gui$Input`, text layout with `gui$TextRun` and `gui$standardFont`, and the widgets `gui$Knob`, `gui$Button`, `gui$Toggle` and `gui$TextField`. The `desktop` package holds the runner `desktop$Desktop`, which opens a window and draws on the GPU. The `layout` package holds `layout$Row`, `layout$Column`, `layout$Flex`, `layout$Stack` and `layout$Grid`.
 
 ## Running an app in a window
 
-An app is a value type with a `frame` method. `gui$Desktop` runs it:
+An app is a value type with a `frame` method. `desktop$Desktop` runs it:
 
 ```zane
 package hello;
 
 import std.core$;
-import gui$;
+import tessera.desktop$;
+import tessera.gui$;
 
 type Hello = struct {
 	solo Toggle;
@@ -44,7 +46,9 @@ Unit?@primitives$String main(desktop Desktop) {
 }
 ```
 
-The runner works on Linux with X11, on x86-64 and ARM64, and on Windows on x86-64. macOS is not supported yet.
+The imports name tessera by the key that the program's `zane.coda` gives it.
+
+The runner works on Linux with X11 and on macOS, both on x86-64 and ARM64, and on Windows on x86-64.
 
 ## Building and testing
 
@@ -55,7 +59,7 @@ zane toolchain install "$(awk '$1 == "zane-version" { print $2 }' zane.coda)"
 zane test
 ```
 
-On Linux, every program that imports `gui` needs the X11 development files, and `test/desktop` needs a Vulkan driver. On Debian and Ubuntu:
+On Linux, a program that uses `desktop` needs the X11 development files, and `test/desktop` needs a Vulkan driver. On Debian and Ubuntu:
 
 ```sh
 sudo apt-get install libx11-dev libxcursor-dev libxrandr-dev libxext-dev mesa-vulkan-drivers
@@ -93,5 +97,6 @@ tessera's own code is under the [MIT No Attribution](LICENSE) license, so a prog
 | --- | --- | --- |
 | [Inter](https://github.com/rsms/inter), the standard font | `lib/gui/vendor/inter.h`, `test/gui/fonts/` | [SIL Open Font License 1.1](lib/gui/vendor/inter-LICENSE.txt) |
 | [stb](https://github.com/nothings/stb) | `lib/gui/vendor/stb_*.h` | Public domain or MIT, at the user's choice; each file ends with the text |
-| [wgpu-native](https://github.com/gfx-rs/wgpu-native) | The prebuilt libraries of a `native-N` release | [MIT](native/licenses/wgpu-native-LICENSE.MIT.txt) or [Apache 2.0](native/licenses/wgpu-native-LICENSE.APACHE.txt), at the user's choice |
-| [pugl](https://github.com/lv2/pugl) | The prebuilt libraries of a `native-N` release | [ISC](native/licenses/pugl-COPYING.txt), with a second [copyright notice](native/licenses/pugl-NOTICE.txt) |
+| [wgpu-native](https://github.com/gfx-rs/wgpu-native) | The prebuilt libraries of a `native-N` release, `lib/desktop/vendor/webgpu/wgpu.h` | [MIT](native/licenses/wgpu-native-LICENSE.MIT.txt) or [Apache 2.0](native/licenses/wgpu-native-LICENSE.APACHE.txt), at the user's choice |
+| [webgpu-headers](https://github.com/webgpu-native/webgpu-headers) | `lib/desktop/vendor/webgpu/webgpu.h` | [BSD 3-Clause](lib/desktop/vendor/webgpu/webgpu-headers-LICENSE.txt) |
+| [pugl](https://github.com/lv2/pugl) | The prebuilt libraries of a `native-N` release, `lib/desktop/vendor/pugl/` | [ISC](native/licenses/pugl-COPYING.txt), with a second [copyright notice](native/licenses/pugl-NOTICE.txt) |

@@ -1,13 +1,8 @@
-package gui;
+package desktop;
 
 import std.core$;
 import std.math;
-
-/// The kind of app types: a value type whose package declares the `frame`
-/// that a runner calls once per frame (design §6). `frame` draws the app into
-/// `size` and handles the frame's `input`.
-kind App = Type;
-Drawn frame(this App, input Input, size Size) mut;
+import gui$;
 
 /// The window system and the GPU: the foreign capability that `Desktop`
 /// wraps (design §6.1).
@@ -16,6 +11,10 @@ type Windows = #extern{ cType = "tessera_windows"; global = "tessera_desktop"; }
 @primitives$I32 _loadImage(this Windows, width @primitives$I32, height @primitives$I32, rgba @primitives$String) mut foreign "tessera_load_image";
 @primitives$I32 _loadFont(this Windows, file @primitives$String) mut foreign "tessera_load_font";
 @primitives$Unit _present(this Windows, quads @primitives$List[_Quad]) mut foreign "tessera_present";
+@primitives$I32 _missing(this Windows, quads @primitives$List[_Quad], after @primitives$I32, offscreen @primitives$Bool) mut foreign "tessera_missing";
+@primitives$Bool _place(this Windows, quads @primitives$List[_Quad], index @primitives$I32, coverage @primitives$String, offscreen @primitives$Bool) mut foreign "tessera_place";
+@primitives$Unit _forget(this Windows, offscreen @primitives$Bool) mut foreign "tessera_forget";
+@primitives$String _fontFile(this Windows, number @primitives$I32) foreign "tessera_font_file";
 @primitives$String _render(this Windows, quads @primitives$List[_Quad], width @primitives$I32, height @primitives$I32) mut foreign "tessera_render";
 @primitives$String _failure(this Windows) foreign "tessera_failure";
 
@@ -54,8 +53,7 @@ Image load(this Desktop, pixels Pixels) mut {
 /// the font maps no character. The decoder does not check the offsets in a
 /// font file, so `file` must come from a source the program trusts.
 Font?Unit loadFont(this Desktop, file String) mut {
-	font Font = Font._read(Int(0), file);
-	if(font._glyphs:size() == 0) {
+	font Font = readFont(Int(0), file) ? e {
 		abort Unit();
 	}
 	font.id = Int(I32(this._windows!_loadFont(file)));
@@ -69,7 +67,9 @@ Font?Unit loadFont(this Desktop, file String) mut {
 Pixels?String render(this Desktop, d Drawn, size Size, scale Float) mut {
 	width Int = Int.truncate(math$ceil(size.width.value * scale));
 	height Int = Int.truncate(math$ceil(size.height.value * scale));
-	rgba String = String(this._windows!_render(_quads(d, scale), _side(width), _side(height)));
+	quads @primitives$List[_Quad] = _quads(d, scale);
+	this._windows!_prepare(quads, Bool(true));
+	rgba String = String(this._windows!_render(quads, _side(width), _side(height)));
 	if(rgba:byteCount() == 0) {
 		abort String(this._windows:_failure());
 	}
@@ -144,8 +144,9 @@ Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, sca
 	input Input = Input(this._pointer, events, time, delta);
 	this._pointer = input:pointer();
 	this._time = time;
-	d Drawn = this._app!frame(input, size);
-	this._windows!_present(_quads(d, scale));
+	quads @primitives$List[_Quad] = _quads(this._app!frame(input, size), scale);
+	this._windows!_prepare(quads, Bool(false));
+	this._windows!_present(quads);
 	return Unit();
 }
 
@@ -180,11 +181,12 @@ Event _event(e _RawEvent) {
 	return Event.key(KeyPress(code, what == 5));
 }
 
+// The button for a number of `tessera_event`.
 MouseButton _button(number Int) {
-	if(number == MouseButton.right._number) {
+	if(number == 2) {
 		return MouseButton.right;
 	}
-	if(number == MouseButton.middle._number) {
+	if(number == 3) {
 		return MouseButton.middle;
 	}
 	return MouseButton.left;
@@ -253,7 +255,7 @@ type _Quad = struct {
 	glyph @primitives$I32;
 }
 
-_Quad(p _Prim) => init{
+_Quad(p Primitive) => init{
 	x0 = _single(p.x0);
 	y0 = _single(p.y0);
 	x1 = _single(p.x1);
@@ -295,9 +297,49 @@ _Quad(p _Prim) => init{
 // The primitives of `d` in physical pixels, for the shader.
 @primitives$List[_Quad] _quads(d Drawn, scale Float) {
 	quads @primitives$List[_Quad] = @primitives$List(_Quad);
-	in(d:_flatten()) {
+	in(d:primitives(scale)) {
 		(p);
-		quads!push(_Quad(_scaled(p, scale)));
+		quads!push(_Quad(p));
 	}
 	return quads;
+}
+
+// Draws the glyphs of `quads` that the atlas lacks into it. When they find no
+// room, the atlas starts over with this list's glyphs alone, and a glyph that
+// finds no room even then does not draw.
+Unit _prepare(this Windows, quads @primitives$List[_Quad], offscreen Bool) mut {
+	if(~this!_fill(quads, offscreen)) {
+		this!_forget(@primitives$Bool(offscreen));
+		this!_fill(quads, offscreen);
+	}
+	return Unit();
+}
+
+// Draws the glyphs of `quads` that the atlas lacks into it, and returns
+// whether each found room.
+Bool _fill(this Windows, quads @primitives$List[_Quad], offscreen Bool) mut {
+	// The font file read last, since C returns a copy.
+	font Int = Int(1);
+	file String = standardFontFile();
+	last Int = Int(0);
+	fits Bool = Bool(true);
+	loop(Int(quads:size())) {
+		(i);
+		next I32 = I32(this!_missing(quads, _number(last), @primitives$Bool(offscreen)));
+		if(Int(next) == 0) {
+			return fits;
+		}
+		last = Int(next);
+		q _Quad = quads[last];
+		number Int = Int(I32(q.font));
+		if(~(number == font)) {
+			font = number;
+			file = String(this:_fontFile(q.font));
+		}
+		x Float = Float(F32(q.x0));
+		coverage String = glyphCoverage(file, Int(I32(q.glyph)), Float(F32(q.r0)), x - math$floor(x));
+		placed Bool = Bool(this!_place(quads, @primitives$I32(next), coverage, @primitives$Bool(offscreen)));
+		fits = fits and placed;
+	}
+	return fits;
 }
