@@ -163,8 +163,15 @@ type TextField = struct {
 
 TextField(text String) => init{ text; focused = Bool(false); _cursor = text:byteCount(); _scroll = Px(Float(0)); }
 
-/// The cursor's position, a byte offset into the text.
-Int cursor(this TextField) => math$min(this._cursor, this.text:byteCount());
+/// The cursor's position, a byte offset into the text. After the parent
+/// replaces `text`, it is the start of the character the old position falls
+/// in, or the end of a shorter text.
+Int cursor(this TextField) {
+	if(this.text:byteCount() <= this._cursor) {
+		return this.text:byteCount();
+	}
+	return previousCursor(this.text, this._cursor + 1);
+}
 
 /// 160 logical pixels wide and one line high, with 6 logical pixels above and
 /// below the line, where the constraints allow it.
@@ -173,7 +180,7 @@ Size size(this TextField, c Constraints) => c:fit(Size(Px(Float(160)), standardF
 Drawn draw(this TextField, size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
 	padding Px = Px(Float(8));
-	// The parent may have set a shorter text since the last frame.
+	// The parent may have replaced the text since the last frame.
 	this._cursor = this:cursor();
 	in(input.events) {
 		(e);

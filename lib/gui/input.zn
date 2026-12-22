@@ -39,13 +39,14 @@ KeyPress.tab Int(9);
 KeyPress.enter Int(13);
 KeyPress.escape Int(27);
 KeyPress.delete Int(127);
-// Keys without a code point take codes from Unicode's private use area.
-KeyPress.end Int(57395);
-KeyPress.home Int(57396);
-KeyPress.left Int(57397);
-KeyPress.up Int(57398);
-KeyPress.right Int(57399);
-KeyPress.down Int(57400);
+// The keys that type no character take codes after the last code point,
+// U+10FFFF, so no character a layout types has the code of one.
+KeyPress.end Int(1114112);
+KeyPress.home Int(1114113);
+KeyPress.left Int(1114114);
+KeyPress.up Int(1114115);
+KeyPress.right Int(1114116);
+KeyPress.down Int(1114117);
 
 /// One raw event of the window, in the order the window reported it.
 type Event = variant {

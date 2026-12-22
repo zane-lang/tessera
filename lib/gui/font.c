@@ -13,8 +13,6 @@
 
 #include "inter.h"
 
-#define LAST_CODE_POINT 0x1FFFF
-
 /* The largest size a glyph is drawn at, in pixels per em. It bounds the
    bitmap's memory and keeps every coordinate inside an `int`. */
 #define LARGEST_SIZE 8192.0f
@@ -28,6 +26,18 @@ static int tessera_font_open(zane_bytes font, stbtt_fontinfo *info) {
   if (font.size < 12 || font.size > 0x7fffffff) return 0;
   int offset = stbtt_GetFontOffsetForIndex(font.data, 0);
   return offset >= 0 && stbtt_InitFont(info, font.data, offset);
+}
+
+/* The last code point the font may map. A character map of format 12
+   lists its ranges in order, so the last range holds the last code point.
+   The other formats that stb_truetype reads stop at U+FFFF. */
+static int tessera_last_code_point(const stbtt_fontinfo *info) {
+  stbtt_uint8 *map = info->data + info->index_map;
+  if (ttUSHORT(map) != 12) return 0xFFFF;
+  stbtt_uint32 ranges = ttULONG(map + 12);
+  if (ranges == 0) return 0;
+  stbtt_uint32 last = ttULONG(map + 16 + (size_t)(ranges - 1) * 12 + 4);
+  return last < 0x10FFFF ? (int)last : 0x10FFFF;
 }
 
 zane_bytes tessera_font_standard(void) {
@@ -46,7 +56,8 @@ zane_bytes tessera_font_metrics(zane_bytes font) {
   float scale = stbtt_ScaleForMappingEmToPixels(&info, 1.0f);
   if (!(scale > 0.0f)) return out;
   size_t count = 0;
-  for (int code = 1; code <= LAST_CODE_POINT; code++)
+  int last = tessera_last_code_point(&info);
+  for (int code = 1; code <= last; code++)
     if (stbtt_FindGlyphIndex(&info, code)) count++;
   uint8_t *bytes = zane_bytes_alloc(20 + count * 12);
   int ascent, descent, gap, advance;
@@ -58,7 +69,7 @@ zane_bytes tessera_font_metrics(zane_bytes font) {
   tessera_put(bytes + 12, gap);
   tessera_put(bytes + 16, advance);
   uint8_t *at = bytes + 20;
-  for (int code = 1; code <= LAST_CODE_POINT; code++) {
+  for (int code = 1; code <= last; code++) {
     int glyph = stbtt_FindGlyphIndex(&info, code);
     if (!glyph) continue;
     stbtt_GetGlyphHMetrics(&info, glyph, &advance, 0);
