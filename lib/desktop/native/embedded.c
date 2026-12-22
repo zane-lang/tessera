@@ -88,7 +88,7 @@ static bool is_orphan(const tessera_embedded *e) {
 #endif
 }
 
-static bool connect(tessera_embedded *e, char *error) {
+static bool make_view(tessera_embedded *e, char *error) {
   if (e->view.view != NULL) return true;
   bool made = tessera_view_connect(&e->view, PUGL_MODULE, e, on_event, error);
   if (!made) tessera_view_close(&e->view);
@@ -145,7 +145,7 @@ zane_bytes tessera_embedded_open(tessera_embedded *e, int64_t parent, double wid
   if (parent == 0) return tessera_reason("the host gave no parent window");
   e->width = width;
   e->height = height;
-  if (!connect(e, error)) return tessera_reason(error);
+  if (!make_view(e, error)) return tessera_reason(error);
   guard(e);
   puglSetParent(e->view.view, (PuglNativeView)parent);
   if (tessera_view_open(&e->view, e->windows, width, height, false, error)) {
@@ -161,7 +161,7 @@ zane_bytes tessera_embedded_open(tessera_embedded *e, int64_t parent, double wid
 
 double tessera_embedded_scale(tessera_embedded *e) {
   char error[TESSERA_ERROR];
-  connect(e, error);
+  make_view(e, error);
   return e->view.scale;
 }
 
