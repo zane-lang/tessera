@@ -98,6 +98,15 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	second.view!desktop$close();
 	second!place(200, 150);
 	checks!check(second!open(small), "a view that lost its parent window opens in another");
+	// The window system's report of the size is still in the queue.
+	second.view!desktop$input(Float(7));
+	second.view!desktop$resize(large);
+	// Sends the request for the new size too.
+	second.view!desktop$setHidden(Bool(false));
+	host!_wait();
+	host!destroy(second.parent);
+	checks!check(second.view!desktop$input(Float(8)).events:size() == 0 and second!draw(scene(large)), "a size reported before the end of the parent window does no harm");
+	checks!check(~second!open(small), "a view does not open in a window that is gone");
 	return checks:finish() ? report {
 		abort report;
 	}

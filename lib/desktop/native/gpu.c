@@ -589,12 +589,23 @@ static void draw(tessera_gpu *gpu, WGPUTextureView view, WGPUColor background, z
   free(ready.quads);
 }
 
+/* Whether the window of the surface still exists. A host may destroy its
+   window at any time, and configuring a surface without one ends the
+   process. */
+static bool has_window(tessera_gpu *gpu) {
+  WGPUSurfaceCapabilities can = WGPU_SURFACE_CAPABILITIES_INIT;
+  bool found = wgpuSurfaceGetCapabilities(gpu->surface, gpu->adapter, &can) == WGPUStatus_Success && can.formatCount > 0;
+  wgpuSurfaceCapabilitiesFreeMembers(can);
+  return found;
+}
+
 void tessera_gpu_resize(tessera_gpu *gpu, uint32_t width, uint32_t height) {
   if (width > LARGEST_SIDE) width = LARGEST_SIDE;
   if (height > LARGEST_SIDE) height = LARGEST_SIDE;
   if (width == 0 || height == 0) return;
   gpu->width = width;
   gpu->height = height;
+  if (!has_window(gpu)) return;
   WGPUSurfaceConfiguration c = WGPU_SURFACE_CONFIGURATION_INIT;
   c.device = gpu->device;
   c.format = gpu->format;

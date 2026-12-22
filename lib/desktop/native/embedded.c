@@ -88,6 +88,21 @@ static bool is_orphan(const tessera_embedded *e) {
 #endif
 }
 
+/* Whether the host's window `parent` exists. A surface in one that does not
+   would end the process. */
+static bool has_parent(const tessera_embedded *e, int64_t parent) {
+#if defined(__APPLE__)
+  (void)e;
+  return parent != 0;
+#elif defined(_WIN32)
+  (void)e;
+  return IsWindow((HWND)parent);
+#else
+  XWindowAttributes attributes;
+  return parent != 0 && XGetWindowAttributes(puglGetNativeWorld(e->view.world), (Window)parent, &attributes);
+#endif
+}
+
 static bool make_view(tessera_embedded *e, char *error) {
   if (e->view.view != NULL) return true;
   bool made = tessera_view_connect(&e->view, PUGL_MODULE, e, on_event, error);
@@ -142,13 +157,15 @@ void tessera_embedded_free(tessera_embedded *e) {
 zane_bytes tessera_embedded_open(tessera_embedded *e, int64_t parent, double width, double height) {
   char error[TESSERA_ERROR] = {0};
   if (is_open(e)) return tessera_reason("the view is open already");
-  if (parent == 0) return tessera_reason("the host gave no parent window");
   e->width = width;
   e->height = height;
   if (!make_view(e, error)) return tessera_reason(error);
   guard(e);
   puglSetParent(e->view.view, (PuglNativeView)parent);
-  if (tessera_view_open(&e->view, e->windows, width, height, false, error)) {
+  if (!has_parent(e, parent)) {
+    snprintf(error, sizeof error, "the host's window does not exist");
+    tessera_view_close(&e->view);
+  } else if (tessera_view_open(&e->view, e->windows, width, height, false, error)) {
     set_size(e);
     e->hidden = false;
     show(e);
