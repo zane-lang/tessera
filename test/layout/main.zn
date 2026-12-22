@@ -31,6 +31,7 @@ Unit lines(this Checks) mut {
 	this!check(show(layout$Column(4):layout$place(size, three())) == "0,0,20,10 0,14,30,40 0,58,10,20 ", "a column places its children at the left");
 	stretched layout$Row(8, layout$Align.stretch);
 	this!check(show(stretched:layout$place(size, three())) == "0,0,20,50 28,0,30,50 66,0,10,50 ", "stretch fills the row's height");
+	this!check(show(stretched:layout$place(gui$Size(100, 20), three())) == "0,0,20,20 28,0,30,40 66,0,10,20 ", "stretch keeps the height of a child taller than its row");
 	endless gui$Size(gui$unbounded, gui$unbounded);
 	this!check(show(stretched:layout$place(endless, three())) == "0,0,20,40 28,0,30,40 66,0,10,40 ", "a row in an unbounded container takes its measured height");
 	this!check(show(centered:layout$place(gui$Size(100, 20), three())) == "0,5,20,10 28,-10,30,40 66,0,10,20 ", "a child taller than its row starts above it");
@@ -48,6 +49,13 @@ Unit flexes(this Checks) mut {
 	this!check(show(layout$Flex.row(60, weights):layout$place(gui$Size(40, 50), three())) == "0,0,20,50 80,0,30,50 170,0,10,50 ", "gaps wider than the container leave no space to share");
 	odd List[Float] = List([~Float(1), gui$unbounded.value, gui$unbounded.value - gui$unbounded.value, Float(1)]);
 	this!check(show(layout$Flex.row(10, odd):layout$place(gui$Size(120, 50), three())) == "0,0,20,50 30,0,30,50 70,0,10,50 ", "a weight that is no finite positive number counts as 0");
+	// 2 to the power 1023: twice this is infinite.
+	root Float = Float(2);
+	loop(9) {
+		root = root * root;
+	}
+	huge Float = root * (root / 2.0);
+	this!check(show(layout$Flex.row(10, List([Float(0), huge, huge])):layout$place(gui$Size(120, 50), three())) == "0,0,20,50 30,0,50,50 90,0,30,50 ", "weights whose sum is infinite share the space");
 	centered layout$Flex = layout$Flex.row(10, weights, layout$Align.center);
 	this!check(show(centered:layout$place(gui$Size(120, 50), three())) == "0,20,20,10 30,5,40,40 80,15,40,20 ", "a flex row aligns its children");
 	wide layout$Flex = layout$Flex.column(5, List([Float(1)]));
@@ -64,6 +72,7 @@ Unit stacks(this Checks) mut {
 	this!check(sameSize(stack:layout$measure(three()), gui$Size(30, 40)), "a stack fits its widest and tallest child");
 	this!check(show(stack:layout$place(size, three())) == "0,0,100,50 0,0,100,50 0,0,100,50 ", "a stack stretches its children");
 	this!check(show(stack:layout$place(gui$Size(gui$unbounded, gui$unbounded), three())) == "0,0,30,40 0,0,30,40 0,0,30,40 ", "a stack in an unbounded container takes its measured size");
+	this!check(show(stack:layout$place(gui$Size(25, 30), three())) == "0,0,25,30 0,0,30,40 0,0,25,30 ", "a stack keeps the size of a larger child");
 	corner layout$Stack(layout$Align.end, layout$Align.center);
 	this!check(show(corner:layout$place(size, three())) == "80,20,20,10 70,5,30,40 90,15,10,20 ", "a stack aligns each axis on its own");
 	return Unit();
@@ -74,6 +83,7 @@ Unit grids(this Checks) mut {
 	this!check(sameSize(grid:layout$measure(three()), gui$Size(70, 70)), "a grid measures equal columns and its rows");
 	this!check(show(grid:layout$place(gui$Size(110, 200), three())) == "0,0,50,40 60,0,50,40 0,50,50,20 ", "a grid fills its cells row by row");
 	this!check(show(grid:layout$place(gui$Size(gui$unbounded, gui$unbounded), three())) == "0,0,30,40 40,0,30,40 0,50,30,20 ", "a grid in an unbounded container takes its measured width");
+	this!check(show(grid:layout$place(gui$Size(40, 200), three())) == "0,0,30,40 40,0,30,40 0,50,30,20 ", "a grid in a narrow container keeps the width of its widest child");
 	this!check(sameSize(layout$Grid(Int(4), 10):layout$measure(three()), gui$Size(150, 40)), "a grid measures its empty columns");
 	this!check(sameSize(grid:layout$measure(List(gui$Size)), gui$Size(0, 0)), "a grid without children is empty");
 	this!check(show(layout$Grid(Int(0), 10):layout$place(gui$Size(40, 200), three())) == "0,0,40,10 0,20,40,40 0,70,40,20 ", "a grid has at least one column");

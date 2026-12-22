@@ -36,9 +36,12 @@ gui$Size measure(this Grid, sizes List[gui$Size]) {
 }
 
 /// One rectangle per child, in a container of the size `size`. The columns
-/// share the container's width, and the rows start at its top.
+/// share the container's width, and the rows start at its top. In a
+/// container narrower than the measured width, each cell keeps the width of
+/// the widest child.
 List[gui$Rect] place(this Grid, size gui$Size, sizes List[gui$Size]) {
-	width gui$Px = _bounded(size.width, this:measure(sizes).width);
+	content gui$Px = this:measure(sizes).width;
+	width gui$Px = _larger(_bounded(size.width, content), content);
 	cell gui$Px = _larger(_zero(), (width - this.gap * Float(this._columns - 1)) / Float(this._columns));
 	rows List[gui$Px] = this:_rows(sizes);
 	rects List[gui$Rect] = List(gui$Rect);
