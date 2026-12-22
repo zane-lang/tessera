@@ -71,7 +71,9 @@ jobs:
       - name: Publish the release
         run: |
           . native/pins.sh
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE" > /dev/null 2>&1; then
+          # A failed request ends the step, so it never counts as a free tag.
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE" --jq '.[].ref')
+          if grep -qxF "refs/tags/$RELEASE" <<< "$tags"; then
             echo "::error::The tag $RELEASE exists. Raise RELEASE in native/pins.sh."
             exit 1
           fi

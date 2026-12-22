@@ -17,7 +17,7 @@ for pair in aarch64:arm64 x86_64:x86_64; do
   dir=$work/${pair%:*}
   mkdir "$dir"
   for source in "$pugl/src/common.c" "$pugl/src/internal.c" "$pugl/src/mac.m" "$here/metal.m"; do
-    # 11.0 is the oldest macOS that `zanec` builds for.
+    # `zanec` compiles a package's C for macOS 11.0 as well.
     clang -arch "${pair#*:}" -mmacosx-version-min=11.0 -O2 -DPUGL_STATIC \
       -I "$pugl/include" -I "$pugl/src" -ffile-prefix-map="$pugl=pugl" -ffile-prefix-map="$here=native" \
       -c "$source" -o "$dir/$(basename "$source").o"

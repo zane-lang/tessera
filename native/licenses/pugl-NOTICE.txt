@@ -1,0 +1,4 @@
+pugl's files src/mac.m and src/mac.h, which libpugl-macos-ARCH.a contains,
+name a second copyright holder under the licence in pugl-COPYING.txt:
+
+Copyright 2017 Hanspeter Portner <dev@open-music-kontrollers.ch>

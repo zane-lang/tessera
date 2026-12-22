@@ -67,6 +67,9 @@ static PuglStatus create(PuglView *view) {
 }
 
 static void destroy(PuglView *view) {
+  /* The layer does not retain its delegate, and the GPU's surface may keep
+     the layer longer than the view. */
+  [view->impl->drawView.layer setDelegate:nil];
   [view->impl->drawView removeFromSuperview];
   [view->impl->drawView release];
   view->impl->drawView = nil;
