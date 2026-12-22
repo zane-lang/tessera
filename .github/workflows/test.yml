@@ -44,17 +44,18 @@ jobs:
           zane test layout
           if zane cache list | grep "^C archive"; then exit 1; fi
       # `desktop` links X11. Its tests draw with Vulkan, for which Mesa has
-      # a software driver.
-      - name: Install X11 and a Vulkan driver
+      # a software driver, and `test/embedded` opens windows on a display that
+      # Xvfb provides.
+      - name: Install X11, a display and a Vulkan driver
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libx11-dev libxcursor-dev libxrandr-dev libxext-dev mesa-vulkan-drivers
+            libx11-dev libxcursor-dev libxrandr-dev libxext-dev mesa-vulkan-drivers xvfb
       # The archive that `zane` lists afterwards shows that the check above
       # looks for the right words.
       - name: Run every test package
         run: |
-          zane test
+          xvfb-run --auto-servernum zane test
           zane cache list | grep "^C archive"
       # A program that does not import `desktop` links none of its libraries.
       # `test/desktop` shows that the search finds them where they are.

@@ -4,7 +4,7 @@ A review of tessera's pull request [#10](https://github.com/zane-lang/tessera/pu
 
 This is a running list: whoever suspects another defect in pugl adds it here, with how they reproduced it, or under "Not changed" when nobody has.
 
-A change to `lib/desktop/native/window.c` that calls more of pugl can make an entry of the second list matter.
+A change to `lib/desktop/native/view.c`, `window.c` or `embedded.c` that calls more of pugl can make an entry under "Not changed" matter.
 
 ## Changed by `tessera.patch`
 
@@ -38,19 +38,48 @@ Small C programs reproduced these four with pugl alone, not with a whole tessera
 - **Reproduced:** under Wine, a program sent the messages for left down, right down and right up. The window had lost the capture, and kept it with the patch. The program set the key state itself and moved no real mouse.
 - **Could tessera be the cause?** Probably not. pugl's interface has no call for the capture, so tessera cannot change it. pugl may intend this behaviour, since its documentation does not describe it.
 
+## Avoided in tessera's own code
+
+These matter for a view embedded in a host's window. tessera's C code avoids them, so the vendored files stay as they are.
+
+### Window class of another plugin on Windows
+
+- **Where:** `src/win.c`, `puglWinCreateWindow`.
+- **What goes wrong:** `puglRegisterWindowClass` registers the class for the DLL that holds pugl, but `CreateWindowEx` gets no module. When two plugins of a process use one class name, a window of the first can run the window procedure of the second.
+- **Reproduced:** under Wine 9.0, a program loaded two DLLs with a copy of pugl each and one class name. It opened a view from the first, from the second, and from the first again. The last view ran the second DLL's window procedure. With a name of its own per DLL, each view ran its own. Nobody has run the program on Windows itself.
+- **In tessera:** `tessera_view_connect` puts an address of the loaded file into the class name of an embedded view.
+- **Could tessera be the cause?** Partly. pugl's documentation requires a class name that differs from any other application's, and every plugin with tessera would have the same one.
+
+### Events of a destroyed window on X11
+
+- **Where:** `src/x11.c`, `getCurrentConfiguration`, which the events `MapNotify` and `VisibilityNotify` reach.
+- **What goes wrong:** when the host has destroyed the parent window, `XGetWindowAttributes` fails with `BadWindow` for an event that waited in the queue. Xlib's default error handler then ends the process.
+- **Reproduced:** the test package `test/embedded` destroys a parent window before it closes the view. The process ended in `_XDefaultError`, called from `getCurrentConfiguration`.
+- **In tessera:** `embedded.c` ignores errors on the view's own connection while pugl runs.
+- **Could tessera be the cause?** Probably not, but a host that closes the view first never reaches it.
+
+### Embedded views on macOS
+
+Found by reading `src/mac.m`. Nobody has reproduced these.
+
+- `puglHide` and `puglShow` change only a window of pugl's own, so they do not hide or show an embedded view. `embedded.c` sends `setHidden:` to the view.
+- `puglRealize` gives the draw view of an embedded view no size. `embedded.c` sets the size after it opens the view.
+- pugl reports a new size or scale only when the view next draws. `embedded.c` asks for a redraw until the report arrives.
+- Two plugins with a copy of pugl each define Objective-C classes with the same names, such as `PuglWrapperView`. The Objective-C runtime then logs a warning. Each copy should still use its own classes, because the compiled code refers to them directly.
+
 ## Not changed
 
 CodeRabbit reported these from reading the code. Nobody has reproduced them. The last column names why tessera's window does not reach them, or why the effect is small.
 
 | Where | Suspected defect | In tessera |
 |---|---|---|
-| `common.c`, `puglNewWorld`, `puglNewView` | A failure leaks what the function allocated before it | Reached without an X11 display: one small string leaks |
+| `common.c`, `puglNewWorld`, `puglNewView` | A failure leaks what the function allocated before it | Reached without an X11 display: one small string leaks, for an embedded view at each attempt to open |
 | `common.c`, `puglFreeView` | The view's strings are free before the `PUGL_UNREALIZE` event | The event function reads no view string |
-| `common.c`, getters for position and size | They ignore the current hints before the first configure event | tessera sets only `PUGL_DEFAULT_SIZE` |
-| `common.c`, setters for position and size | They return a failure for a valid hint before the view is real | tessera sets only `PUGL_DEFAULT_SIZE` |
+| `common.c`, getters for position and size | They ignore the current hints before the first configure event | tessera sets `PUGL_DEFAULT_SIZE` before the view is real, and `PUGL_CURRENT_SIZE` after |
+| `common.c`, setters for position and size | They return a failure for a valid hint before the view is real | tessera sets `PUGL_CURRENT_SIZE` only after the view is real |
 | `internal.c`, `puglSetBlob` | A failed allocation leaves a pointer to freed memory | tessera uses no clipboard function |
 | `internal.c`, `puglSetBlob` | Clearing the data leaks it | tessera uses no clipboard function |
-| `internal.c`, reset of the position hint | The hint becomes (0, 0) instead of unset | tessera sets no position hint and does not call `puglReconfigure` |
+| `internal.c`, reset of the position hint | The hint becomes (0, 0) instead of unset | tessera sets no position hint and does not call `puglReconfigure`; the default of an embedded view is (0, 0) as well |
 | `internal.c`, blank callback | An error from the event function leaves the backend entered | The event function always returns success |
 | `win.c`, `initKeyEvent` | The view and root coordinates of a key event are swapped | tessera reads no coordinates of a key event |
 | `win.c`, aspect ratio | The height comes from a multiplication instead of a division | tessera sets no aspect hint |

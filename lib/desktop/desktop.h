@@ -49,6 +49,51 @@ int32_t tessera_load_font(tessera_windows *windows, zane_bytes file);
 zane_bytes tessera_run(void *app, zane_bytes title, double width, double height,
                        void (*on_frame)(void *app, zane_span events, double width, double height, double scale, double time));
 
+/* A view inside a window that a host owns. The host runs the event loop, so
+   none of these functions waits, and all of them run on the thread that runs
+   the host's windows. Sizes are logical pixels. */
+typedef struct tessera_embedded tessera_embedded;
+
+/* The view's size, and how many events arrived since the last update. */
+typedef struct tessera_collected {
+  double width, height;
+  int32_t events;
+} tessera_collected;
+
+/* Makes a view that is not open yet. */
+tessera_embedded *tessera_embedded_new(tessera_windows *windows);
+void tessera_embedded_free(tessera_embedded *view);
+
+/* Opens the view inside `parent`, the host's native window: an `HWND`, an
+   `NSView *` or an X11 window's number. The result is empty, or why the view
+   could not open. */
+zane_bytes tessera_embedded_open(tessera_embedded *view, int64_t parent, double width, double height);
+
+/* Closes the view, which may open again. */
+void tessera_embedded_close(tessera_embedded *view);
+
+/* The physical pixels per logical pixel: the scale the host set, or the
+   window system's. */
+double tessera_embedded_scale(tessera_embedded *view);
+void tessera_embedded_set_scale(tessera_embedded *view, double scale);
+
+void tessera_embedded_resize(tessera_embedded *view, double width, double height);
+void tessera_embedded_set_hidden(tessera_embedded *view, bool hidden);
+
+/* Collects the events that arrived, for as many calls of
+   `tessera_embedded_event`. */
+tessera_collected tessera_embedded_update(tessera_embedded *view);
+
+/* The next event collected. */
+tessera_event tessera_embedded_event(tessera_embedded *view);
+
+/* `tessera_embedded_begin` makes `tessera_present` draw into the view until
+   `tessera_embedded_end`, and returns false, with nothing to end, when the
+   view shows nothing. The result of `tessera_embedded_end` is empty, or why
+   the GPU failed. */
+bool tessera_embedded_begin(tessera_embedded *view);
+zane_bytes tessera_embedded_end(tessera_embedded *view);
+
 /* A renderer keeps the glyphs it draws in an atlas. In each of these three
    functions, `offscreen` picks the renderer for images, and false the renderer
    of the window whose frame is running, and `quads` is a list of `tessera_quad`s.
