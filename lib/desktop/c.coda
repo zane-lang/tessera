@@ -25,6 +25,7 @@ c [
     system   Xext                                         *-linux-*
     system   m                                            *-linux-*
     system   dl                                           *-linux-*
+    system   gcc_s                                        *-linux-*
     system   user32                                       *-windows-*
     system   gdi32                                        *-windows-*
     system   dwmapi                                       *-windows-*
