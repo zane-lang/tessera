@@ -97,7 +97,7 @@ type Image = struct { id Int; width Px; height Px; }   // an entry in the render
 d!image(this.logo, gui$Rect(0, 0, size));
 ```
 
-Fonts work the same way. A handle to an image that was already freed names no entry in the renderer's table, so the renderer draws nothing in its place; a stale handle cannot corrupt memory. Dear ImGui names textures by plain IDs for the same reason.
+Fonts work the same way, except that a `gui$Font` also holds the font's metrics, because `size` measures text without a renderer (§7.1). A handle to an image that was already freed names no entry in the renderer's table, so the renderer draws nothing in its place; a stale handle cannot corrupt memory. Dear ImGui names textures by plain IDs for the same reason.
 
 A value is copied on assignment, so `k Knob = this.volume; k!draw(...)` changes the copy and leaves `this.volume` as it was. Widget code calls methods on the field itself, `this.volume!draw(...)`, as with every other value type in Zane.
 
@@ -263,7 +263,7 @@ A widget is free to define whatever methods it needs beyond `size` and `draw`. A
 
 ### 5.2 Overlapping widgets
 
-The parent that opens a popup has the popup's rectangle before anything draws, because sizes come first. The parent passes the widgets beneath the popup a masked input, `input:outside(popupRect)`, so they never see clicks meant for the popup. `outside` leaves out the presses and the scrolling inside the rectangle, and `over` answers false while the pointer is inside it. Releases and motions stay, so a drag that began beneath the popup still ends when the user releases the button over it.
+The parent that opens a popup has the popup's rectangle before anything draws, because sizes come first. The parent passes the widgets beneath the popup a masked input, `input:outside(popupRect)`, so they never see clicks meant for the popup. `outside` leaves out the presses and the scrolling inside the rectangle, and `over` answers false while the pointer is inside it. Releases and motions stay, so a drag that began beneath the popup still ends when the user releases the button over it. Keys and typed text stay too: a press inside the popup is no click for the text field beneath it, so the field keeps its focus, as an editor with a completion list needs. A parent whose popup takes the keys sets the field's `focused` to false when it opens the popup.
 
 ### 5.3 The runner keeps no widget state
 
@@ -281,7 +281,7 @@ The runner reads the clock where it already runs C. The desktop runner reads pug
 
 ### 5.5 The queries of `gui$Input`
 
-A runner or a test builds the input with `gui$Input(pointer, events, time, delta)`: the pointer's position when the frame began, the frame's `gui$Event` values in order, and the frame's time in seconds. Widgets read the `events` field directly or use the queries:
+A runner or a test builds the input with `gui$Input(pointer, events, time, delta)`: the pointer's position when the frame began, the frame's `gui$Event` values in order, and the frame's time in seconds. A key event holds a `gui$KeyPress`: whether the key went down, and its `code`, which is the Unicode code point the key types without modifiers, or a constant such as `gui$KeyPress.backspace`, `gui$KeyPress.enter` or `gui$KeyPress.left` for a key that types none. Widgets read the `events` field directly or use the queries:
 
 | Member | Result |
 | --- | --- |
@@ -290,6 +290,7 @@ A runner or a test builds the input with `gui$Input(pointer, events, time, delta
 | `outside(r)` | the input for the widgets beneath a popup at `r` (§5.2) |
 | `pointer()`, `over(r)` | the pointer's position when the frame ended, and whether it is inside `r` with no popup above it |
 | `pressedIn(r)`, `pressedIn(r, button)` | whether the left button, or `button`, went down inside `r` |
+| `pressed()` | whether the left button went down anywhere |
 | `released()`, `released(button)` | whether the left button, or `button`, went up anywhere |
 | `releasedIn(r)` | whether the left button went up inside `r`, where no popup covers it |
 | `mouseDelta()`, `scrolled()` | the distance the pointer moved and the wheel scrolled during the frame |
@@ -298,7 +299,7 @@ A runner or a test builds the input with `gui$Input(pointer, events, time, delta
 
 ### 5.6 The widgets `gui` ships
 
-`gui$Knob`, `gui$Button` and `gui$Toggle` draw with the commands of `gui$Drawn` and read `gui$Input` through its public queries, so a program can write its own with the same power. A widget reports its value and its clicks through its fields: a parent reads `this.gain.value` after drawing the knob, and `this.ok.clicked` is true after the frame in which the user releases the left button over the widget, having pressed it there. `draw` sets the field, so a parent that skips drawing the button in a frame does not read `clicked` in that frame. The button has no caption until text arrives in step 4.
+`gui$Knob`, `gui$Button`, `gui$Toggle` and `gui$TextField` draw with the commands of `gui$Drawn` and read the public fields and queries of `gui$Input`, so a program can write its own with the same power. A widget reports its value and its clicks through its fields: a parent reads `this.gain.value` after drawing the knob, and `this.ok.clicked` is true after the frame in which the user releases the left button over the widget, having pressed it there. `draw` sets the field, so a parent that skips drawing the button in a frame does not read `clicked` in that frame. A text field holds its `text` and whether it is `focused`; it edits one line, so it draws a line feed as a space and leaves the control characters out of typed text. Selections come later.
 
 ## 6. Apps and runners
 
@@ -387,9 +388,19 @@ The first version lays out text without Unicode shaping. Three rules let shaping
 
 1. The text API takes whole strings and returns a laid-out run of glyph IDs and their positions. No widget draws one character at a time, so a shaping library such as HarfBuzz can replace the simple layout code.
 2. Cursor positions and selections are byte offsets into the UTF-8 string.
-3. Cursor movement goes through one function, "next cursor position", which can later step over whole grapheme clusters instead of bytes.
+3. Cursor movement goes through one function, `gui$nextCursor`, with `gui$previousCursor` for the other direction. They step over whole code points now and can later step over whole grapheme clusters.
 
-A widget whose size depends on its text measures the text with a function such as `gui$textSize(...)` in its `size` method.
+A widget whose size depends on its text measures the text with `gui$textSize(text, font, fontSize)` in its `size` method. `size` receives no renderer, so a `gui$Font` is a value that holds the advance of every character the font maps, beside its `id` in the renderer's font table:
+
+| Name | Result |
+| --- | --- |
+| `gui$standardFont` | the font the package ships, a subset of Inter Regular for Latin, Greek and Cyrillic text; every renderer holds it as font 1 |
+| `renderer!loadFont(file)` | the font in a TrueType or OpenType file, added to the renderer's table; aborts when `stb_truetype` cannot read the file or the font maps no character |
+| `gui$TextRun(text, font, fontSize)` | the laid-out text: its glyphs, its `size` and its cursor positions |
+| `run:cursor(offset)`, `run:offsetAt(p)` | the place of the cursor at a byte offset, and the offset nearest to a point |
+| `gui$nextCursor(text, offset)`, `gui$previousCursor(text, offset)` | the cursor positions around `offset`; both step over one code point |
+
+The simple layout places one glyph per code point from left to right, starts a new line at each line feed, and applies no kerning. A byte that starts no valid UTF-8 character draws as U+FFFD, and a font draws its glyph 0 for a character it lacks. `stb_truetype` does not check the offsets inside a font file, so a program loads only fonts it trusts.
 
 ### 7.2 The commands of `gui$Drawn`
 
@@ -404,6 +415,7 @@ Each command takes its geometry in the widget's own logical pixels, and a fill t
 | `arc(center, radius, start, sweep, width, color)` | an arc with round ends; angles in radians, 0 pointing right, a positive sweep running clockwise on the screen |
 | `line(from, to, width, color)`, `polyline(points, width, color)` | lines with round ends |
 | `image(image, r)` | a `gui$Image` stretched over `r` |
+| `text(run, at, color)`, `text(text, font, fontSize, at, color)` | a laid-out text, or a string it lays out, with its top-left corner at `at` |
 | `add(r, child)` | a child's drawing, moved to `r` and clipped to it |
 
 `gui$Paint.solid`, `gui$Paint.linear` and `gui$Paint.radial` make the three paints. Colours are sRGB values with straight alpha, and the renderers blend in sRGB space, as browsers do.
@@ -417,14 +429,16 @@ The stack has five layers, each reached through Zane's C interface. These are re
 | Window and input | pugl (C) | Built for plugins and apps: pugl embeds a child view in a host's parent window or opens a standalone window. SDL3 and GLFW assume they own the process and its loop, which breaks inside a host |
 | GPU | WebGPU through `wgpu-native` (prebuilt releases, C header `webgpu.h`) | Runs on Vulkan, Metal and D3D12, and creates its surface from a native window handle, so top-level windows and plugin child views work the same |
 | 2D renderer | Written for Zane, in Zane plus a little C | One shader drawing rounded rectangles with borders and shadows as instanced quads, plus textured quads for images and glyphs, covers most UI. ThorVG or a simple stroker adds arcs and paths. Skia is rejected: it is very large and has no stable C API |
-| Text | FreeType plus HarfBuzz, with a glyph atlas | The robust route; `stb_truetype` suffices for a first Latin-only prototype |
+| Text | FreeType plus HarfBuzz, with a glyph atlas | The robust route; the first version uses `stb_truetype` and lays out text in Zane (§7.1) |
 | CPU fallback | A rasterizer for the draw list, written for Zane | Golden-image tests in CI without a GPU or a window |
 
 The toolchain compiles only C17 from source ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §2.2). C++ libraries such as HarfBuzz and ThorVG, and Rust libraries such as `wgpu-native`, therefore enter a build as `archive` rows of prebuilt static libraries ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §2.3, §2.4). Code from an archive never runs at compile time, which the GUI does not need.
 
 ### 8.1 The CPU renderer
 
-`gui$CpuRenderer` flattens a `gui$Drawn` into one list of primitives in window coordinates, each with its clip rectangle, and draws each primitive from a signed distance: a rounded rectangle, an ellipse, a stroked arc and a line segment, with gradients and images as paints over them. For each of these shapes, a pixel's coverage is the part of a one-pixel ramp across the edge that lies inside the shape. A shadow is a rounded rectangle whose coverage falls off smoothly across its blur width instead, and a pixel is clipped by whether its centre lies inside the clip rectangle. The WebGPU renderer of step 3 evaluates the same distances, so the two renderers draw the same edges.
+`gui$CpuRenderer` flattens a `gui$Drawn` into one list of primitives in window coordinates, each with its clip rectangle, and draws each primitive except a glyph from a signed distance: a rounded rectangle, an ellipse, a stroked arc and a line segment, with gradients and images as paints over them. For each of these shapes, a pixel's coverage is the part of a one-pixel ramp across the edge that lies inside the shape. A shadow is a rounded rectangle whose coverage falls off smoothly across its blur width instead, and a pixel is clipped by whether its centre lies inside the clip rectangle. The WebGPU renderer of step 3 evaluates the same distances, so the two renderers draw the same edges.
+
+A glyph's coverage comes from `stb_truetype` instead, for a size of at most 8192 physical pixels per em; a larger glyph does not draw. The renderer moves the baseline to the nearest pixel edge, which keeps horizontal stems sharp, and keeps the glyph's fraction of a pixel along the line.
 
 The renderer is Zane code, so a test runs it anywhere. Golden images are PNG files, which the vendored `stb_image_write` and `stb_image` encode and decode through foreign verbs that write only the memory they allocate. A golden check allows a difference of 2 in each channel, because arcs use `sin` and `cos`, whose results may differ between platforms ([`math.md`](https://github.com/zane-lang/spec/blob/main/spec/math.md) §2.2).
 

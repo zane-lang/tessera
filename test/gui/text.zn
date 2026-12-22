@@ -1,0 +1,149 @@
+package test;
+
+import std.core$;
+import gui;
+
+Unit texts(this Checks) mut {
+	font gui$Font = gui$standardFont;
+	one gui$Size = gui$textSize("Aa", font, 16);
+	twice gui$Size = gui$textSize("AaAa", font, 16);
+	this!check(gui$Px(Float(0)) < one.width and near(twice.width, one.width * Float(2)), "advances add up");
+	this!check(near(gui$textSize("Aa", font, 32).width, one.width * Float(2)), "a text grows with its font size");
+	lines gui$TextRun = gui$TextRun("Aa\nAaAa", font, 16);
+	this!check(near(lines.size.width, twice.width) and near(lines.size.height, one.height * Float(2)), "a line feed starts a line");
+	empty gui$Size = gui$textSize("", font, 16);
+	this!check(empty.width == gui$Px(Float(0)) and empty.height == one.height, "an empty text is one line high");
+
+	// "aé€" takes 1, 2 and 3 bytes.
+	mixed String("aé€");
+	this!check(gui$nextCursor(mixed, Int(0)) == 1 and gui$nextCursor(mixed, Int(1)) == 3 and gui$nextCursor(mixed, Int(3)) == 6, "the cursor steps over whole characters");
+	this!check(gui$nextCursor(mixed, Int(6)) == 6 and gui$previousCursor(mixed, Int(0)) == 0, "the cursor stops at both ends");
+	this!check(gui$previousCursor(mixed, Int(6)) == 3 and gui$previousCursor(mixed, Int(3)) == 1, "the cursor steps back over whole characters");
+	this!check(gui$TextRun(mixed, font, 16).glyphs:size() == 3, "each character gets one glyph");
+	// A continuation byte alone, a cut character, an overlong form and a
+	// surrogate are each invalid from their first byte.
+	broken String(List([U8(128), U8(226), U8(130), U8(192), U8(175), U8(237), U8(160), U8(128)]));
+	this!check(gui$TextRun(broken, font, 16).glyphs:size() == 8, "each invalid byte gets a replacement character");
+
+	run gui$TextRun = gui$TextRun(mixed, font, 16);
+	this!check(run:gui$cursor(Int(0)).x == gui$Px(Float(0)) and run:gui$cursor(Int(6)).x == run.size.width, "the cursor runs from edge to edge");
+	this!check(samePoint(run:gui$cursor(Int(2)), run:gui$cursor(Int(1))), "an offset inside a character gives its start");
+	this!check(run:gui$offsetAt(run:gui$cursor(Int(3))) == 3 and run:gui$offsetAt(gui$Point(900, 0)) == 6, "a point finds the nearest cursor position");
+	this!check(lines:gui$offsetAt(gui$Point(0, 25)) == 3 and lines:gui$offsetAt(gui$Point(900, 5)) == 2 and lines:gui$offsetAt(gui$Point(900, 900)) == 7, "a point finds its line");
+
+	this!check(gui$nextCursor(mixed, Int(~3)) == 1, "an offset before the text counts as its start");
+	this!check(near(font:gui$lineHeight(16), one.height) and lines.lineHeight == one.height, "a line is as high as the font's line height");
+
+	size gui$Size(96, 64);
+	d gui$Drawn = backdrop(size);
+	d!gui$text("Tessera", font, 20, gui$Point(6, 4), ink());
+	d!gui$text("ÅΩЖ 1.5 →", font, 13, gui$Point(6, 34), accent());
+	d!gui$text("Clipped", font, 20, gui$Point(70, 40), warm());
+	this!golden("text", render(d, size));
+	renderer gui$CpuRenderer();
+	this!golden("text@2x", renderer:gui$render(d, size, Float(2)));
+
+	placed gui$Drawn = backdrop(size);
+	placed!gui$text(gui$TextRun("Tessera", font, 20), gui$Point(6, 4), ink());
+	direct gui$Drawn = backdrop(size);
+	direct!gui$text("Tessera", font, 20, gui$Point(6, 4), ink());
+	this!check(String(render(placed, size).rgba) == String(render(direct, size).rgba), "a laid-out run draws as its text does");
+	odd gui$Drawn = backdrop(size);
+	odd!gui$text("Tessera", font, 0, gui$Point(6, 4), ink());
+	odd!gui$text("Tessera", font, ~20, gui$Point(6, 4), ink());
+	odd!gui$text("Tessera", font, 100000, gui$Point(6, 4), ink());
+	odd!gui$text("Tessera", font, gui$unbounded, gui$Point(6, 4), ink());
+	this!check(String(render(odd, size).rgba) == String(render(backdrop(size), size).rgba), "a font size that is not positive, too large or infinite draws nothing");
+
+	// Inter Bold with its digits alone, so a letter draws glyph 0. The font
+	// also maps U+20000 to the digit 2.
+	file String = this._files:read("test/gui/fonts/digits.otf") ? e {
+		return this!fail("the test font reads");
+	}
+	digits gui$Font = renderer!gui$loadFont(file) ? e {
+		return this!fail("a font file loads");
+	}
+	bold gui$Drawn = backdrop(gui$Size(64, 32));
+	bold!gui$text("12a", digits, 20, gui$Point(6, 4), ink());
+	two gui$Drawn = backdrop(gui$Size(64, 32));
+	two!gui$text("2", digits, 20, gui$Point(6, 4), ink());
+	far gui$Drawn = backdrop(gui$Size(64, 32));
+	far!gui$text("𠀀", digits, 20, gui$Point(6, 4), ink());
+	this!check(String(renderer:gui$render(far, gui$Size(64, 32), Float(1)).rgba) == String(renderer:gui$render(two, gui$Size(64, 32), Float(1)).rgba), "a font maps characters above U+1FFFF");
+	this!golden("text-loaded", renderer:gui$render(bold, gui$Size(64, 32), Float(1)));
+	this!golden("text-unloaded", render(bold, gui$Size(64, 32)));
+
+	loaded gui$Font = renderer!gui$loadFont("not a font") ? e {
+		return this!pass();
+	}
+	this!fail("a file that is no font aborts the loader");
+	return Unit();
+}
+
+Unit textFields(this Checks) mut {
+	size gui$Size(96, 28);
+	field gui$TextField = gui$TextField("hé");
+	field!gui$draw(size, keyFrame(gui$KeyPress.backspace));
+	this!check(field.text == "hé" and ~field.focused, "a field without focus ignores keys");
+	this!golden("field", shown(field!gui$draw(size, idle()), size));
+	field!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
+	this!check(field.focused and field:gui$cursor() == 3, "a click past the text puts the cursor at its end");
+	field!gui$draw(size, typeFrame("llo"));
+	this!check(field.text == "héllo" and field:gui$cursor() == 6, "typed text goes in at the cursor");
+	this!golden("field-focused", shown(field!gui$draw(size, idle()), size));
+	field!gui$draw(size, keyFrame(gui$KeyPress.home));
+	field!gui$draw(size, keyFrame(gui$KeyPress.right));
+	field!gui$draw(size, keyFrame(gui$KeyPress.right));
+	this!check(field:gui$cursor() == 3, "the arrow keys step over whole characters");
+	field!gui$draw(size, keyFrame(gui$KeyPress.backspace));
+	this!check(field.text == "hllo" and field:gui$cursor() == 1, "backspace deletes the character before the cursor");
+	field!gui$draw(size, keyFrame(gui$KeyPress.delete));
+	this!check(field.text == "hlo" and field:gui$cursor() == 1, "delete removes the character after the cursor");
+	field!gui$draw(size, keyFrame(gui$KeyPress.left));
+	field!gui$draw(size, keyFrame(gui$KeyPress.backspace));
+	this!check(field.text == "hlo" and field:gui$cursor() == 0, "backspace at the start deletes nothing");
+	field!gui$draw(size, keyFrame(gui$KeyPress.end));
+	field!gui$draw(size, typeFrame(" and a long line"));
+	this!golden("field-scrolled", shown(field!gui$draw(size, idle()), size));
+	field!gui$draw(size, clickFrame(gui$Point(10, 90), Bool(true)));
+	this!check(~field.focused, "a click elsewhere drops the focus");
+	// One frame types, clicks before the text and types again.
+	field!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
+	field.text = String("bc");
+	shorter gui$TextField = gui$TextField("bc");
+	shorter!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
+	this!check(String(shown(field!gui$draw(size, idle()), size).rgba) == String(shown(shorter!gui$draw(size, idle()), size).rgba), "a shortened text scrolls back into view");
+	field!gui$draw(size, gui$Input(gui$Point(0, 0), List([
+		gui$Event.text("d"),
+		gui$Event.press(gui$Click(gui$Point(2, 10), gui$MouseButton.left)),
+		gui$Event.motion(gui$Point(90, 90)),
+		gui$Event.text("a")
+	]), Float(0), Float(0)));
+	this!check(field.text == "abcd" and field.focused, "a field applies a frame's events in order");
+	field!gui$draw(size, keyFrame(gui$KeyPress.end));
+	field!gui$draw(size, typeFrame("e\nf\t"));
+	this!check(field.text == "abcdef" and field:gui$cursor() == 6, "a field leaves control characters out of typed text");
+	broken gui$TextField = gui$TextField("a\nb");
+	spaced gui$TextField = gui$TextField("a b");
+	this!check(String(shown(broken!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true))), size).rgba) == String(shown(spaced!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true))), size).rgba), "a field draws a line feed as a space");
+	under gui$TextField = gui$TextField("a");
+	under!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
+	under!gui$draw(size, clickFrame(gui$Point(200, 10), Bool(true)):gui$outside(gui$Rect(190, 0, 20, 20)));
+	this!check(under.focused, "a click in a popup keeps the focus beneath it");
+	field.text = String("x");
+	this!check(field:gui$cursor() == 1, "the cursor stays inside a text the parent shortens");
+	field.text = String("abc");
+	field!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
+	field!gui$draw(size, keyFrame(gui$KeyPress.left));
+	field.text = String("a€");
+	field!gui$draw(size, typeFrame("b"));
+	this!check(field.text == "ab€", "an edit splits no character of a text the parent replaces");
+	return Unit();
+}
+
+gui$Input keyFrame(code Int) =>
+	gui$Input(gui$Point(0, 0), List([gui$Event.key(gui$KeyPress(code, Bool(true))), gui$Event.key(gui$KeyPress(code, Bool(false)))]), Float(0), Float(0));
+
+gui$Input typeFrame(text String) => gui$Input(gui$Point(0, 0), List([gui$Event.text(text)]), Float(0), Float(0));
+
+Bool near(a gui$Px, b gui$Px) => a - b < gui$Px(Float(0.001)) and b - a < gui$Px(Float(0.001));

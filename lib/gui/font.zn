@@ -1,0 +1,95 @@
+package gui;
+
+import std.core$;
+
+@primitives$String _fontStandard() foreign "tessera_font_standard";
+@primitives$String _fontMetrics(font @primitives$String) foreign "tessera_font_metrics";
+@primitives$String _fontGlyph(font @primitives$String, glyph @primitives$I32, size @primitives$F32, shiftX @primitives$F32, shiftY @primitives$F32) foreign "tessera_font_glyph";
+
+/// A font in the renderer's table, with the metrics that lay out text. A
+/// widget measures text from this value alone, so `size` needs no renderer
+/// (design §7.1). Every length is a fraction of the font size.
+type Font = struct {
+	id Int;
+	ascent Float;
+	descent Float;
+	lineGap Float;
+	// The advance of glyph 0, which stands for characters the font lacks.
+	_missing Float;
+	// The characters the font maps, in order of their code points.
+	_glyphs List[_FontGlyph];
+}
+
+type _FontGlyph = struct {
+	code Int;
+	glyph Int;
+	advance Float;
+}
+
+_FontGlyph(code Int, glyph Int, advance Float) => init{ code; glyph; advance; }
+
+/// The font the package ships, Inter Regular, for Latin, Greek and Cyrillic
+/// text. Every renderer holds it as font 1.
+standardFont Font._read(Int(1), String(_fontStandard()));
+
+// The metrics of the font file `file`, or a font without glyphs when the
+// decoder cannot read the file.
+Font._read(id Int, file String) {
+	bytes String = String(_fontMetrics(file));
+	glyphs List[_FontGlyph] = List(_FontGlyph);
+	if(bytes:byteCount() < 20) {
+		return init{ id; ascent = Float(0); descent = Float(0); lineGap = Float(0); _missing = Float(0); _glyphs = glyphs; }
+	}
+	em Float = Float(_int32(bytes, Int(0)));
+	loop((bytes:byteCount() - 20) / 12) {
+		(i);
+		at Int = 8 + i * 12;
+		glyphs!push(_FontGlyph(_int32(bytes, at), _int32(bytes, at + 4), Float(_int32(bytes, at + 8)) / em));
+	}
+	return init{
+		id;
+		ascent = Float(_int32(bytes, Int(4))) / em;
+		descent = Float(_int32(bytes, Int(8))) / em;
+		lineGap = Float(_int32(bytes, Int(12))) / em;
+		_missing = Float(_int32(bytes, Int(16))) / em;
+		_glyphs = glyphs;
+	}
+}
+
+// The little-endian 32-bit integer after the first `offset` bytes.
+Int _int32(bytes String, offset Int) {
+	value Int = Int(bytes:byteAt(offset + 1)) + Int(bytes:byteAt(offset + 2)) * 256
+		+ Int(bytes:byteAt(offset + 3)) * 65536 + Int(bytes:byteAt(offset + 4)) * 16777216;
+	if(2147483647 < value) {
+		return value - 4294967296;
+	}
+	return value;
+}
+
+/// The distance between two baselines at the font size `size`.
+Px lineHeight(this Font, size Px) => size * (this.ascent + this.descent + this.lineGap);
+
+// The glyph that draws the code point `code`: glyph 0 when the font has none.
+_FontGlyph _glyph(this Font, code Int) {
+	low Int = Int(1);
+	high Int = this._glyphs:size();
+	// Each run halves the range, and 21 halvings cover every code point.
+	loop(21) {
+		guard(~(low < high));
+		middle Int = (low + high) / 2;
+		before Bool = this._glyphs[middle].code < code;
+		if(before) {
+			low = middle + 1;
+		}
+		if(~before) {
+			high = middle;
+		}
+	}
+	if(low <= this._glyphs:size()) {
+		found _FontGlyph = this._glyphs[low];
+		if(found.code == code) {
+			return found;
+		}
+	}
+	return _FontGlyph(code, Int(0), this._missing);
+}
