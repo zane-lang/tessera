@@ -57,6 +57,10 @@ jobs:
         run: |
           xvfb-run --auto-servernum zane test
           zane cache list | grep "^C archive"
+      # `zane test` builds the test packages alone, so the example application
+      # needs a build of its own.
+      - name: Build the example application
+        run: zane build tasks
       # A program that does not import `desktop` links none of its libraries.
       # `test/desktop` shows that the search finds them where they are.
       - name: Check what the test programs link

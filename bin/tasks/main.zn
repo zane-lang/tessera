@@ -1,0 +1,207 @@
+package tasks;
+
+import std.core$;
+import desktop$;
+import gui$;
+import layout;
+
+/// A task list in a window. The user adds tasks, checks them off, filters
+/// them, and switches between a dark and a light theme. The program keeps the
+/// tasks in memory alone, so they are gone after the window closes.
+Unit?@primitives$String main(desktop Desktop) {
+	ran Unit = desktop!run(Tasks(), "Tasks", Size(460, 560)) ? reason {
+		abort @primitives$String(reason);
+	}
+	return ran;
+}
+
+/// The app: the state of every widget in the window. `desktop$Desktop` calls
+/// `frame` once for each frame.
+type Tasks = struct {
+	light Toggle[DefaultStyle];
+	title TextField[DefaultStyle];
+	add Button[DefaultStyle];
+	filter Segments[DefaultStyle];
+	list VirtualList[TaskRows, DefaultStyle];
+	done Progress[DefaultStyle];
+	clear Enabled[Button[DefaultStyle]];
+}
+
+Tasks() => init{
+	light = Toggle(Bool(false));
+	title = _focusedField();
+	add = Button("Add");
+	filter = Segments(List([String("All"), String("Open"), String("Done")]), 1);
+	list = VirtualList(TaskRows(List([
+		Task("Open a window with desktop$Desktop", Bool(true)),
+		Task("Lay out the widgets with the layout package", Bool(true)),
+		Task("Write a widget of your own", Bool(false)),
+		Task("Give the widgets a style of your own", Bool(false))
+	])), 36);
+	done = Progress(Float(0));
+	clear = Enabled(Button("Clear done"), Bool(false));
+}
+
+// The field for a new task, which has the keyboard focus from the start.
+TextField[DefaultStyle] _focusedField() {
+	field TextField[DefaultStyle] = TextField("");
+	field.focused = Bool(true);
+	return field;
+}
+
+/// Draws the window's content: four lines of fixed height, and the list, which
+/// takes the height that they leave.
+Drawn frame(this Tasks, input Input, size Size) mut {
+	this!_moveFocus(input);
+	free Constraints = Constraints.loose(size);
+	content Rect = layout$Inset(20):layout$place(size, Size(0, 0));
+	lines List[Size] = List([
+		Size(0, 24),
+		this.title:size(free),
+		this.filter:size(free),
+		Size(0, 0),
+		this.clear:size(free)
+	]);
+	column layout$Flex = layout$Flex.column(14, List([Float(0), Float(0), Float(0), Float(1), Float(0)]));
+	parts List[Rect] = column:layout$place(content:size(), lines);
+	inner Input = input:within(content);
+
+	page Drawn();
+	page!add(parts[1], this!_header(parts[1]:size(), inner:within(parts[1])));
+	page!add(parts[2], this!_entry(parts[2]:size(), inner:within(parts[2])));
+	page!add(parts[3], this.filter!draw(parts[3]:size(), inner:within(parts[3])));
+	page!add(parts[4], this!_tasks(parts[4]:size(), inner:within(parts[4])));
+	page!add(parts[5], this!_footer(parts[5]:size(), inner:within(parts[5])));
+
+	d Drawn();
+	d!rect(Rect(0, 0, size), this:_background());
+	d!add(content, page);
+	return d;
+}
+
+// Tab moves the keyboard focus through the field, the button and the filter.
+Unit _moveFocus(this Tasks, input Input) mut {
+	now Int = input:tab(List([this.title.focused, this.add.focused, this.filter.focused]));
+	this.title.focused = now == 1;
+	this.add.focused = now == 2;
+	this.filter.focused = now == 3;
+	return Unit();
+}
+
+// The heading, and the switch between the themes at the right.
+Drawn _header(this Tasks, size Size, input Input) mut {
+	heading TextRun = TextRun("Tasks", standardFont, 20);
+	caption TextRun = this:_style():text("Light theme", unbounded);
+	sizes List[Size] = List([heading.size, caption.size, this.light:size(Constraints.loose(size))]);
+	cells List[Rect] = layout$Flex.row(10, List([Float(1), Float(0), Float(0)]), layout$Align.center):layout$place(size, sizes);
+	before Bool = this.light.on;
+	toggle Drawn = this.light!draw(cells[3]:size(), input:within(cells[3]));
+	if(~(this.light.on == before)) {
+		this!_restyle();
+	}
+	ink Color = this:_style():ink(State{});
+	d Drawn();
+	d!text(heading, cells[1]:origin(), ink);
+	d!text(caption, cells[2]:origin(), ink:fade(Float(0.7)));
+	d!add(cells[3], toggle);
+	return d;
+}
+
+// The field and the button that add a task. Enter in the field adds one too.
+Drawn _entry(this Tasks, size Size, input Input) mut {
+	free Constraints = Constraints.loose(size);
+	sizes List[Size] = List([this.title:size(free), this.add:size(free)]);
+	cells List[Rect] = layout$Flex.row(8, List([Float(1), Float(0)])):layout$place(size, sizes);
+	field Drawn = this.title!draw(cells[1]:size(), input:within(cells[1]));
+	button Drawn = this.add!draw(cells[2]:size(), input:within(cells[2]));
+	entered Bool = this.title.focused and input:wentDown(KeyPress.enter);
+	if(entered or this.add.clicked) {
+		this!_addTask();
+	}
+	d Drawn();
+	d!add(cells[1], field);
+	if(this.title.text:isEmpty()) {
+		d!text(this:_style():text("What needs doing?", unbounded), cells[1]:origin() + Point(12, 6), this:_style():ink(State{}):fade(Float(0.45)));
+	}
+	d!add(cells[2], button);
+	return d;
+}
+
+// Adds a task with the field's text, unless it is blank, and empties the field.
+Unit _addTask(this Tasks) mut {
+	title String = this.title.text:trim();
+	if(~title:isEmpty()) {
+		task Task(title, Bool(false));
+		task!restyle(this:_style());
+		this.list.rows!add(task);
+	}
+	this.title.text = String("");
+	this.title.focused = Bool(true);
+	this.add.focused = Bool(false);
+	return Unit();
+}
+
+// The rows that pass the filter, or a note when none does.
+Drawn _tasks(this Tasks, size Size, input Input) mut {
+	this.list.rows!show(this.filter.chosen);
+	rows Drawn = this.list!draw(size, input);
+	this.list.rows!finish(input);
+	if(0 < this.list.rows:rowCount()) {
+		return rows;
+	}
+	note TextRun = this:_style():text("Nothing here", unbounded);
+	d Drawn();
+	d!text(note, layout$Place():layout$place(size, note.size):origin(), this:_style():ink(State{}):fade(Float(0.45)));
+	return d;
+}
+
+// How many tasks are done, and the button that removes them.
+Drawn _footer(this Tasks, size Size, input Input) mut {
+	done Int = this.list.rows:doneCount();
+	all Int = this.list.rows.tasks:size();
+	this.done.value = Float(0);
+	if(0 < all) {
+		this.done.value = Float(done) / Float(all);
+	}
+	this.clear.enabled = 0 < done;
+	free Constraints = Constraints.loose(size);
+	count TextRun = this:_style():text(String(done) + " of " + String(all) + " done", unbounded);
+	sizes List[Size] = List([count.size, this.done:size(free), this.clear:size(free)]);
+	cells List[Rect] = layout$Flex.row(12, List([Float(0), Float(1), Float(0)]), layout$Align.center):layout$place(size, sizes);
+	d Drawn();
+	d!text(count, cells[1]:origin(), this:_style():ink(State{}));
+	d!add(cells[2], this.done!draw(cells[2]:size(), input:within(cells[2])));
+	d!add(cells[3], this.clear!draw(cells[3]:size(), input:within(cells[3])));
+	if(this.clear.content.clicked) {
+		this.list.rows!removeDone();
+	}
+	return d;
+}
+
+DefaultStyle _style(this Tasks) {
+	if(this.light.on) {
+		return DefaultStyle(Theme.light);
+	}
+	return DefaultStyle(Theme.dark);
+}
+
+Color _background(this Tasks) {
+	if(this.light.on) {
+		return Color.rgb(236, 238, 243);
+	}
+	return Color.rgb(24, 26, 32);
+}
+
+// Gives every widget the style of the chosen theme.
+Unit _restyle(this Tasks) mut {
+	style DefaultStyle = this:_style();
+	this.light.style = style;
+	this.title.style = style;
+	this.add.style = style;
+	this.filter.style = style;
+	this.list.bar.style = style;
+	this.done.style = style;
+	this.clear.content.style = style;
+	this.list.rows!restyle(style);
+	return Unit();
+}
