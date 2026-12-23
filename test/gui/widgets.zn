@@ -77,14 +77,14 @@ Unit inputs(this Checks) mut {
 Unit widgets(this Checks) mut {
 	// A toggle too low for its thumb draws none.
 	low gui$Size(8, 4);
-	flat gui$StandardToggle = gui$Toggle(Bool(false));
+	flat gui$Toggle[gui$DefaultStyle] = gui$Toggle(Bool(false));
 	flatPixels gui$Pixels = render(flat!gui$draw(low, idle()), low);
 	this!check(flatPixels:gui$at(Int(2), Int(2)) == flatPixels:gui$at(Int(5), Int(2)), "a tiny toggle draws no thumb");
 
 	left gui$MouseButton = gui$MouseButton.left;
 	wide gui$Size(72, 28);
 	room gui$Constraints = gui$Constraints.loose(gui$Size(200, 200));
-	button gui$StandardButton = gui$Button("Play");
+	button gui$Button[gui$DefaultStyle] = gui$Button("Play");
 	natural gui$Size = button:gui$size(room);
 	this!check(natural.width == gui$textSize("Play", gui$standardFont, 13).width + gui$Px(Float(24)), "a button is as wide as its caption and padding");
 	this!golden("button", shown(button!gui$draw(wide, idle()), wide));
@@ -112,7 +112,7 @@ Unit widgets(this Checks) mut {
 	this!check(~button.clicked, "a release over a popup is no click beneath it");
 
 	small gui$Size(40, 22);
-	toggle gui$StandardToggle = gui$Toggle(Bool(false));
+	toggle gui$Toggle[gui$DefaultStyle] = gui$Toggle(Bool(false));
 	this!check(sameSize(toggle:gui$size(room), small), "a toggle has a natural size");
 	this!golden("toggle", shown(toggle!gui$draw(small, idle()), small));
 	drawn gui$Drawn = toggle!gui$draw(small, clickFrame(gui$Point(5, 5), Bool(true)));

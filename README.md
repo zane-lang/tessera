@@ -24,10 +24,10 @@ import tessera.desktop$;
 import tessera.gui$;
 
 type Hello = struct {
-	solo StandardToggle;
+	solo Toggle[DefaultStyle];
 }
 
-Hello(solo StandardToggle) => init{ solo; }
+Hello(solo Toggle[DefaultStyle]) => init{ solo; }
 
 Drawn frame(this Hello, input Input, size Size) mut {
 	free Constraints = Constraints.loose(size);
@@ -52,24 +52,24 @@ The runner works on Linux with X11 and on macOS, both on x86-64 and ARM64, and o
 
 ## Styling widgets
 
-A style is a value whose type declares what the widget draws with. `gui$Button[S ButtonStyle]` holds one, and so do `gui$Toggle` and `gui$TextField`. A widget built without a style takes `gui$Standard`, and `gui$StandardButton` is short for `gui$Button[gui$Standard]`.
+A style is a value whose type declares what the widget draws with. `gui$Button[S ButtonStyle]` holds one, and so do `gui$Toggle` and `gui$TextField`. A widget built without a style takes `gui$DefaultStyle`, so the type of `gui$Button("Play")` is `gui$Button[gui$DefaultStyle]`.
 
-`gui$Standard` draws from a `gui$Theme`, so a program changes the colours of the standard look with a theme of its own:
+`gui$DefaultStyle` draws from a `gui$Theme`, so a program changes the colours of the default look with a theme of its own:
 
 ```zane
-light Standard(Theme.light);
-play StandardButton = Button("Play", light);
-play.style = Standard(Theme.dark);     // a program may change it while it runs
+light DefaultStyle(Theme.light);
+play Button[DefaultStyle] = Button("Play", light);
+play.style = DefaultStyle(Theme.dark);     // a program may change it while it runs
 ```
 
-A program changes more than the theme with a type of its own, which declares the methods of the kind `gui$ButtonStyle` and may call `Standard` for the parts it keeps:
+A program changes more than the theme with a type of its own, which declares the methods of the kind `gui$ButtonStyle` and may call `DefaultStyle` for the parts it keeps:
 
 ```zane
 type Danger = struct {
-	base Standard;
+	base DefaultStyle;
 }
 
-Danger() => init{ base = Standard(); }
+Danger() => init{ base = DefaultStyle(); }
 
 TextRun text(this Danger, text String) => this.base:text(text);
 Color buttonInk(this Danger, state State) => this.base:buttonInk(state);

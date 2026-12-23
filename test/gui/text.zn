@@ -82,7 +82,7 @@ Unit texts(this Checks) mut {
 
 Unit textFields(this Checks) mut {
 	size gui$Size(96, 28);
-	field gui$StandardField = gui$TextField("hé");
+	field gui$TextField[gui$DefaultStyle] = gui$TextField("hé");
 	field!gui$draw(size, keyFrame(gui$KeyPress.backspace));
 	this!check(field.text == "hé" and ~field.focused, "a field without focus ignores keys");
 	this!golden("field", shown(field!gui$draw(size, idle()), size));
@@ -110,7 +110,7 @@ Unit textFields(this Checks) mut {
 	// One frame types, clicks before the text and types again.
 	field!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
 	field.text = String("bc");
-	shorter gui$StandardField = gui$TextField("bc");
+	shorter gui$TextField[gui$DefaultStyle] = gui$TextField("bc");
 	shorter!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
 	this!check(String(shown(field!gui$draw(size, idle()), size).rgba) == String(shown(shorter!gui$draw(size, idle()), size).rgba), "a shortened text scrolls back into view");
 	field!gui$draw(size, gui$Input(gui$Point(0, 0), List([
@@ -123,10 +123,10 @@ Unit textFields(this Checks) mut {
 	field!gui$draw(size, keyFrame(gui$KeyPress.end));
 	field!gui$draw(size, typeFrame("e\nf\t"));
 	this!check(field.text == "abcdef" and field:gui$cursor() == 6, "a field leaves control characters out of typed text");
-	broken gui$StandardField = gui$TextField("a\nb");
-	spaced gui$StandardField = gui$TextField("a b");
+	broken gui$TextField[gui$DefaultStyle] = gui$TextField("a\nb");
+	spaced gui$TextField[gui$DefaultStyle] = gui$TextField("a b");
 	this!check(String(shown(broken!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true))), size).rgba) == String(shown(spaced!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true))), size).rgba), "a field draws a line feed as a space");
-	under gui$StandardField = gui$TextField("a");
+	under gui$TextField[gui$DefaultStyle] = gui$TextField("a");
 	under!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
 	under!gui$draw(size, clickFrame(gui$Point(200, 10), Bool(true)):gui$outside(gui$Rect(190, 0, 20, 20)));
 	this!check(under.focused, "a click in a popup keeps the focus beneath it");
