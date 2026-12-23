@@ -52,8 +52,8 @@ int32_t tessera_load_font(tessera_windows *windows, zane_bytes file);
    the last frame set (`tessera_respond`). It passes `app`, the frame's events,
    the window's size in logical pixels, its physical pixels per logical pixel and
    the time in seconds. It returns when the user closes the window. `on_frame`
-   draws through `tessera_present`, unless `tessera_is_shown` returns true. The result is empty, or why the window could
-   not be opened or drawn. */
+   draws through `tessera_present`, unless `tessera_is_shown` returns true. The
+   result is empty, or why the window could not be opened or drawn. */
 zane_bytes tessera_run(void *app, zane_bytes title, double width, double height,
                        void (*on_frame)(void *app, zane_span events, double width, double height, double scale, double time));
 
@@ -174,7 +174,10 @@ void tessera_forget(tessera_windows *windows, bool offscreen);
    number the table lacks. */
 zane_bytes tessera_font_file(const tessera_windows *windows, int32_t number);
 
-/* Draws the list of `tessera_quad`s into the window whose frame is running. */
+/* Draws the list of `tessera_quad`s into the window whose frame is running. The
+   caller first passes the same list to `tessera_is_shown`, or to
+   `tessera_embedded_is_shown` for a view, because only these two record what the
+   window shows. */
 void tessera_present(tessera_windows *windows, zane_span quads);
 
 /* Draws the list of `tessera_quad`s on the GPU into a transparent image of
