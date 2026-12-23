@@ -243,7 +243,7 @@ Unit pixelEdges(this Checks) mut {
 	this!check(p:gui$at(Int(10), Int(5)) == ink() and p:gui$at(Int(10), Int(17)) == ink(), "a border's top and bottom edges fill one row each");
 	this!check(p:gui$at(Int(10), Int(4)) == paper() and p:gui$at(Int(10), Int(18)) == paper(), "a border leaves the rows around it blank");
 
-	// Each box ends where the next one starts, at 8.5 and at 12.7.
+	// Each box ends where the next box starts, at 8.5 and at 12.7.
 	d = backdrop(size);
 	d!gui$rect(gui$Rect(0, 4.2, 24, 4.3), ink());
 	d!gui$rect(gui$Rect(0, 8.5, 24, 4.2), ink());

@@ -101,7 +101,7 @@ Primitive _snapped(p Primitive) {
 // length of 1 may end up slightly less than 1 away from the position.
 Bool _fillsPixel(length Float) => Float(0.999) < length;
 
-// The pixel edge nearest to `v`, and the lower one when `v` is the centre of a
+// The pixel edge nearest to `v`, and the lower edge when `v` is the centre of a
 // pixel. A clip rectangle at `v` ends at the same edge, because a renderer
 // draws the pixels whose centres lie inside the clip rectangle.
 Float _pixelEdge(v Float) => math$ceil(v - 0.5);
