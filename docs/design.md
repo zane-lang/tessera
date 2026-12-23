@@ -619,9 +619,9 @@ The toolchain compiles only C17 from source ([`ffi.md`](https://github.com/zane-
 
 ### 8.1 The CPU renderer
 
-`gui$CpuRenderer` flattens a `gui$Drawn` into one list of primitives in window coordinates, each with its clip rectangle, and draws each primitive except a glyph and a strip from a signed distance: a rounded rectangle, an ellipse, a stroked arc and a line segment, with gradients and images as paints over them. For each of these shapes, a pixel's coverage is the part of a one-pixel ramp across the edge that lies inside the shape. A strip, one piece of a filled area (`d!area`), is covered as far as the pixel lies between its upper and its lower edge. A shadow is a rounded rectangle whose coverage falls off smoothly across its blur width instead, and a pixel is clipped by whether its centre lies inside the clip rectangle. The WebGPU renderer (§8.2) evaluates the same distances, so the two renderers draw the same edges.
+`gui$CpuRenderer` flattens a `gui$Drawn` into one list of primitives in window coordinates, each with its clip rectangle, and draws each primitive except a glyph and a strip from a signed distance: a rounded rectangle, an ellipse, a stroked arc and a line segment, with gradients and images as paints over them. For each of these shapes, a pixel's coverage is the part of a one-pixel ramp across the edge that lies inside the shape. A strip is one piece of a filled area (`d!area`) or of a filled path (`d!fill`). It covers the pixel columns whose centres lie between its two ends, and each pixel as far as the pixel lies between its upper and its lower edge. A shadow is a rounded rectangle whose coverage falls off smoothly across its blur width instead, and a pixel is clipped by whether its centre lies inside the clip rectangle. The WebGPU renderer (§8.2) evaluates the same distances, so the two renderers draw the same edges.
 
-A glyph's coverage comes from `stb_truetype` instead, for a size of at most 8192 physical pixels per em; a larger glyph does not draw. The renderer moves the baseline to the nearest pixel edge, which keeps horizontal stems sharp, and moves the glyph to the nearest quarter of a pixel along the line, so the WebGPU renderer keeps at most four images of a glyph at one size.
+A glyph's coverage comes from `stb_truetype` instead, for a size of at most 8192 physical pixels per em; a larger glyph does not draw. The renderer moves the baseline to the nearest pixel edge, which keeps horizontal stems sharp, and moves the glyph to the nearest quarter of a pixel along the line, so the WebGPU renderer keeps at most four images of an upright glyph at one size. A slanted glyph moves to the nearest quarter of a pixel on both axes, which gives at most sixteen images for each angle.
 
 The renderer is Zane code, so a test runs it anywhere. Golden images are PNG files, which the vendored `stb_image_write` and `stb_image` encode and decode through foreign verbs that write only the memory they allocate. A golden check allows a difference of 2 in each channel, because arcs use `sin` and `cos`, whose results may differ between platforms ([`math.md`](https://github.com/zane-lang/spec/blob/main/spec/math.md) §2.2).
 
@@ -681,7 +681,7 @@ Four helpers place one child, so they take one size and return one rectangle:
 
 ## 10. Implementation order
 
-Compiler v0.66 implements every language feature the steps rely on. `gui$Px`, `gui$Size`, `gui$Point` and `gui$Rect` arrive with step 1, because the commands of `gui$Drawn` take them (§4.2); step 2 adds constraints, input and widgets.
+Compiler v0.67 implements every language feature the steps rely on. `gui$Px`, `gui$Size`, `gui$Point` and `gui$Rect` arrive with step 1, because the commands of `gui$Drawn` take them (§4.2); step 2 adds constraints, input and widgets.
 
 1. `gui$Drawn`, the draw list, the CPU rasterizer and golden-image tests. No window is needed.
 2. Constraints, input, basic widgets with `size` and `draw` methods, tested headless.
@@ -690,7 +690,7 @@ Compiler v0.66 implements every language feature the steps rely on. `gui$Px`, `g
 5. The `layout` package's helpers.
 6. The embedded view (§6.2), with which host-format libraries such as `clap` run an app inside a plugin host.
 
-The steps rely on these language features, each of which compiler v0.66 implements:
+The steps rely on these language features, each of which compiler v0.67 implements:
 
 | Feature | Needed for | Spec home |
 | --- | --- | --- |
@@ -702,4 +702,4 @@ The steps rely on these language features, each of which compiler v0.66 implemen
 | Several calls on C-held objects at once | A host's main thread and audio thread calling one plugin instance | [`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.7 |
 | Parameterized packages | Host-format libraries written once for every app | [`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §2.6 |
 
-One need falls to the compiler's runtime rather than to the language: a runtime that starts once per loaded dynamic library. Compiler v0.66 gives each loaded library a runtime of its own, and keeps the library loaded until the process ends, so no thread of its pool outlives its code. Animation needs no clock from the runtime, because the runner puts the frame's time into the input (§5.4).
+One need falls to the compiler's runtime rather than to the language: a runtime that starts once per loaded dynamic library. Compiler v0.67 gives each loaded library a runtime of its own, and keeps the library loaded until the process ends, so no thread of its pool outlives its code. Animation needs no clock from the runtime, because the runner puts the frame's time into the input (§5.4).

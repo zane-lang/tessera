@@ -150,35 +150,6 @@ String _trimmed(text String) {
 	return text:slice(1, kept);
 }
 
-// `values` in ascending order. `sort` of `std.core` takes lists of integers alone.
-List[Float] _sorted(values List[Float]) {
-	count Int = values:size();
-	if(count < 2) {
-		return values;
-	}
-	half Int = count / 2;
-	a List[Float] = _sorted(values:slice(Int(1), half));
-	b List[Float] = _sorted(values:slice(half + 1, count - half));
-	merged List[Float] = List(Float);
-	i Int = Int(1);
-	k Int = Int(1);
-	loop(count) {
-		fromB Bool = a:size() < i;
-		if(~fromB and k <= b:size()) {
-			fromB = b[k] < a[i];
-		}
-		if(fromB) {
-			merged!push(b[k]);
-			k = k + 1;
-		}
-		if(~fromB) {
-			merged!push(a[i]);
-			i = i + 1;
-		}
-	}
-	return merged;
-}
-
 // The finite values of `values`, in ascending order.
 List[Float] _known(values List[Float]) {
 	known List[Float] = List(Float);
@@ -188,7 +159,8 @@ List[Float] _known(values List[Float]) {
 			known!push(v);
 		}
 	}
-	return _sorted(known);
+	known!sort();
+	return known;
 }
 
 // The value below which the part `part` of `sorted` lies, between two values where

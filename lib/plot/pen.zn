@@ -201,7 +201,8 @@ Unit to(this _Fill, x Float, a Float, b Float) mut {
 				cuts!push(t);
 			}
 		}
-		in(_sorted(cuts)) {
+		cuts!sort();
+		in(cuts) {
 			(t);
 			this!_put(fromX + (x - fromX) * t, fromA + (a - fromA) * t, fromB + (b - fromB) * t);
 		}

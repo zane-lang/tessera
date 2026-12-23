@@ -89,8 +89,10 @@ Bool ==(left Cursor, right Cursor) => left.number == right.number;
 /// an arc's centre or a glyph's origin on the baseline. `r0` to `r3` are the
 /// corner radii from the top left clockwise. For an arc, `r0`, `r1` and `r2`
 /// are the radius, the start and the sweep. For a glyph, `r0` is the font size
-/// and `r1` the angle by which it is turned clockwise around its origin. `stroke` is the width of a border, a line or an arc, and 0 for
-/// a filled shape. `blur` is the width of a shadow's soft edge.
+/// and `r1` the angle by which it is turned clockwise around its origin. For a
+/// strip, `(x0, y0)` and `(x1, y1)` are the ends of one edge, and `r0` and `r1`
+/// the distances of the other edge below them. `stroke` is the width of a
+/// border, a line or an arc, and 0 for a filled shape. `blur` is the width of a shadow's soft edge.
 ///
 /// `style` is 0 for the colour `first`, 1 for a linear gradient from `first`
 /// at `(gx0, gy0)` to `last` at `(gx1, gy1)`, and 2 for a radial one from
@@ -131,9 +133,9 @@ type Primitive = struct {
 	glyph Int;
 }
 
-// The shapes. Every renderer draws each one but a glyph from the same signed
-// distance (shape.zn), so every renderer draws the same edges. A glyph's
-// coverage comes from `glyphCoverage`.
+// The shapes. Every renderer draws each one but a glyph and a strip from the same
+// signed distance (shape.zn), so every renderer draws the same edges. A glyph's
+// coverage comes from `glyphCoverage`, and a strip's from its two edges.
 Primitive.rect Int(1);
 Primitive.shadow Int(2);
 Primitive.ellipse Int(3);

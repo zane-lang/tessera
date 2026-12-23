@@ -1,6 +1,6 @@
-zane-commit a84fe0907acaf622a0989bca18bdb022ae27c119
+zane-commit d2a7217f3ea028bb2c455039f21ffdebd7875919
 
 resolutions [
     key  url                               commit
-    std  https://github.com/zane-lang/std  5b3deac925aeaf12a96e32331f53306bc25edf10
+    std  https://github.com/zane-lang/std  9ac6a86af5e22da3083559ca4290d37da2ee22c5
 ]

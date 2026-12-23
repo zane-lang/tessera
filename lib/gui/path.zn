@@ -212,8 +212,9 @@ List[Float] _cuts(sides List[_Side]) {
 			}
 		}
 	}
+	cuts!sort();
 	kept List[Float] = List(Float);
-	in(_sorted(cuts)) {
+	in(cuts) {
 		(cut);
 		if(kept:isEmpty()) {
 			kept!push(cut);
@@ -223,33 +224,4 @@ List[Float] _cuts(sides List[_Side]) {
 		}
 	}
 	return kept;
-}
-
-// `values` in ascending order. `sort` of `std.core` takes lists of integers alone.
-List[Float] _sorted(values List[Float]) {
-	count Int = values:size();
-	if(count < 2) {
-		return values;
-	}
-	half Int = count / 2;
-	a List[Float] = _sorted(values:slice(Int(1), half));
-	b List[Float] = _sorted(values:slice(half + 1, count - half));
-	merged List[Float] = List(Float);
-	i Int = Int(1);
-	k Int = Int(1);
-	loop(count) {
-		fromB Bool = a:size() < i;
-		if(~fromB and k <= b:size()) {
-			fromB = b[k] < a[i];
-		}
-		if(fromB) {
-			merged!push(b[k]);
-			k = k + 1;
-		}
-		if(~fromB) {
-			merged!push(a[i]);
-			i = i + 1;
-		}
-	}
-	return merged;
 }
