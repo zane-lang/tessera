@@ -97,8 +97,9 @@ Unit?String run(this Desktop, app A App, title String) mut {
 
 /// Opens a window of `size` with `title` and runs `app` in it until the user
 /// closes it. The app's `frame` runs after each event, while the user resizes the
-/// window, and as long as each frame changes the picture. While the picture stays
-/// the same, `frame` runs every tenth of a second, or sooner after a `gui$wake`.
+/// window, and as long as each frame changes the picture. After two frames
+/// in a row without a change, `frame` runs every tenth of a second, or sooner after
+/// a `gui$wake`.
 /// The runner draws a frame only when its picture differs from the picture that the
 /// window shows, so an app requests no frame for an animation or for a level that
 /// another thread measures.

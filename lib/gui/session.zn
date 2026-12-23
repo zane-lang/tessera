@@ -36,8 +36,8 @@ Float _checkAfter() => Float(0.1);
 
 // The most time that a check passes to the widgets. A check may come later than
 // `_checkAfter()`, for example at the next tick of a plugin host's timer, and the
-// widgets then still receive the whole time. A longer pause, as while the window
-// is hidden, passes this much.
+// widgets then still receive the whole time. A longer pause, as after the
+// window with a resting picture was hidden, passes this much.
 Float _longestCheck() => Float(0.2);
 
 // The most time that the first step of an animation covers: one frame of a

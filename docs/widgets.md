@@ -32,7 +32,7 @@ Zane has no dynamic dispatch, so no container can hold a list of children of dif
 
 The parent's own code draws the children of a layout and of a frame.
 
-A widget that changes with time requests no redraw: the runner compares each frame's picture with the picture that the window shows, and draws when they differ (design §5.4). A widget therefore only advances its state by `input:delta()`. A widget that needs a frame at an exact time, as `Tooltip` does, calls `d!wake(seconds)`.
+A widget that changes with time requests no redraw: the runner compares each frame's picture with the picture that the window shows, and draws when they differ (design §5.4). A widget therefore only advances its state by `input:delta()`, or draws what belongs to `input:time()`. A widget that needs a frame at an exact time, as `Tooltip` does, calls `d!wake(seconds)`.
 
 ## 3. Tessera: layouts
 

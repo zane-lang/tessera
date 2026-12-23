@@ -322,7 +322,7 @@ The edges of rectangles lie on whole pixels (§7), so a slow animation may show 
 
 The runner reads a monotonic clock once per frame and stores the reading in the frame's `gui$Input`. A widget reads it with `input:time()`, the frame's timestamp, and `input:delta()`, the time since the previous frame. Both are queries over the input, like `input:pressedIn(r)`, so `input:within(r)` passes them to a child unchanged. `delta` is 0 in the first frame. Checks pass their time too, so a value that adds up the deltas while the picture stands still follows the clock, such as the 1.5 seconds for which a level meter holds a peak. Two limits apply while the picture rests:
 
-- A check passes at most 0.2 seconds, so a value does not jump after a window was hidden for an hour.
+- A check passes at most 0.2 seconds, so a value does not jump after a window with a resting picture was hidden for an hour.
 - A frame with an event passes at most 1/60 of a second, so an animation that the event starts begins at its beginning.
 
 An animation that starts at a check, without an event, would jump, because the delta of that frame holds the time since the last check. The library's own animations therefore limit the step with which a value leaves its resting place to 1/60 of a second.
