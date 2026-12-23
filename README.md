@@ -10,7 +10,7 @@ The design divides the library into three packages:
 | `desktop` | The desktop runner `desktop$Desktop`, which opens a window, runs an app in it and draws on the GPU, and the view `desktop$Embedded`, which draws in the window of a plugin host; it imports `gui` |
 | `layout` | Optional layout helpers, such as `layout$Row`, that turn measured sizes into rectangles; `gui` never depends on them |
 
-[`docs/design.md`](docs/design.md) records the design, the decisions behind it and the order of implementation. The repository builds steps 1 to 6 of the design's §10: the `gui` package holds the geometry types, the draw list `gui$Drawn` with its drawing primitives, the CPU renderer `gui$CpuRenderer`, which draws a `gui$Drawn` into pixels that golden-image tests compare, `gui$Constraints`, `gui$Input`, text layout with `gui$TextRun` and `gui$standardFont`, and the widgets `gui$Button`, `gui$Toggle` and `gui$TextField`. The `desktop` package holds the runner `desktop$Desktop`, which opens a window and draws on the GPU, and `desktop$Embedded`, which does the same inside a host's window. The `layout` package holds `layout$Row`, `layout$Column`, `layout$Flex`, `layout$Stack` and `layout$Grid`.
+[`docs/design.md`](docs/design.md) records the design, the decisions behind it and the order of implementation. The repository builds steps 1 to 6 of the design's §10: the `gui` package holds the geometry types, the draw list `gui$Drawn` with its drawing primitives, the CPU renderer `gui$CpuRenderer`, which draws a `gui$Drawn` into pixels that golden-image tests compare, `gui$Constraints`, `gui$Input`, text layout with `gui$TextRun` and `gui$standardFont`, and the widgets `gui$Button`, `gui$Toggle` and `gui$TextField`, each drawn in the look that its style declares. The `desktop` package holds the runner `desktop$Desktop`, which opens a window and draws on the GPU, and `desktop$Embedded`, which does the same inside a host's window. The `layout` package holds `layout$Row`, `layout$Column`, `layout$Flex`, `layout$Stack` and `layout$Grid`.
 
 ## Running an app in a window
 
@@ -24,10 +24,10 @@ import tessera.desktop$;
 import tessera.gui$;
 
 type Hello = struct {
-	solo Toggle;
+	solo StandardToggle;
 }
 
-Hello(solo Toggle) => init{ solo; }
+Hello(solo StandardToggle) => init{ solo; }
 
 Drawn frame(this Hello, input Input, size Size) mut {
 	free Constraints = Constraints.loose(size);
@@ -49,6 +49,39 @@ Unit?@primitives$String main(desktop Desktop) {
 The imports name tessera by the key that the program's `zane.coda` gives it.
 
 The runner works on Linux with X11 and on macOS, both on x86-64 and ARM64, and on Windows on x86-64.
+
+## Styling widgets
+
+A style is a value whose type declares what the widget draws with. `gui$Button[S ButtonStyle]` holds one, and so do `gui$Toggle` and `gui$TextField`. A widget built without a style takes `gui$Standard`, and `gui$StandardButton` is short for `gui$Button[gui$Standard]`.
+
+`gui$Standard` draws from a `gui$Theme`, so a program changes the colours of the standard look with a theme of its own:
+
+```zane
+light Standard(Theme.light);
+play StandardButton = Button("Play", light);
+play.style = Standard(Theme.dark);     // a program may change it while it runs
+```
+
+A program changes more than the theme with a type of its own, which declares the methods of the kind `gui$ButtonStyle` and may call `Standard` for the parts it keeps:
+
+```zane
+type Danger = struct {
+	base Standard;
+}
+
+Danger() => init{ base = Standard(); }
+
+TextRun text(this Danger, text String) => this.base:text(text);
+Color buttonInk(this Danger, state State) => this.base:buttonInk(state);
+
+Box button(this Danger, state State) {
+	box Box = this.base:button(state);
+	box.fill = Paint(Color.rgb(200, 40, 40));
+	return box;
+}
+
+delete Button[Danger] = Button("Delete", Danger());
+```
 
 ## Building and testing
 

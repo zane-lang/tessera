@@ -51,7 +51,7 @@ In all three kinds, the parent's own code draws each child.
 
 | Container | Purpose | State | Stage |
 | --- | --- | --- | --- |
-| `Box` | Padding, background, border, corner radii and shadow around one child | none | 1 |
+| `Box` | Padding, background, border, corner radii and shadow around one child | none | exists |
 | `Scroll` | A window onto larger content, scrolled on one axis or both, with scroll bars | offset, dragged bar | 1 |
 | `ScrollBar` | The bar alone, for a widget that scrolls its own content | drag | 1 |
 | `Pages` | Several pages of which one shows, with a sliding change, as in a slideshow; the arrows and the dots are optional | page, animation | 1 |
@@ -93,7 +93,7 @@ In all three kinds, the parent's own code draws each child.
 | `Draggable` | The drag state of a rectangle; it draws nothing, and sliders, scroll bars, dividers and knobs build on it | 1 |
 | `Button` | A `Box`, a `Clickable` and a caption | exists, to be rebuilt |
 | `Toggle` | An on-off switch | exists |
-| `TextField` | One line of text to edit; it gains a `box` field, selection and the clipboard | exists, to be extended |
+| `TextField` | One line of text to edit; it gains selection and the clipboard | exists, to be extended |
 | `Checkbox` | A box with a check mark, and a third state for a mixed selection | 1 |
 | `Radio` | A group of options of which one is chosen | 1 |
 | `Slider` | A value on a line, horizontal or vertical | 1 |
@@ -158,9 +158,7 @@ A password field is a `TextField` that draws a dot for each character, and a sea
 
 ## 9. What the widgets share
 
-**Box fields.** `Button`, `TextField`, `TextArea` and `Select` each hold a public `box` field with a default style, so a program changes their background without a second container. `Text` has no background.
-
-**Styles.** The colours of the existing widgets are private to `gui`. A public `Theme` value with colours, radii and font sizes would give both repositories one look, and a program could replace it.
+**Styles.** Each widget takes its look from a style (design §5.7): a kind lists the methods that the style declares, and the widget's type argument names the style's type. `Button`, `TextField`, `TextArea` and `Select` get their background from a `gui$Box` that the style returns. `Text` has no background. `gui$Theme` holds the colours and lengths that `gui$Standard` draws from. The widgets of `clap` will take styles the same way, with a standard style of their own that also draws from a `gui$Theme`, because only the package that declares `gui$Standard` can add methods to it for a kind.
 
 **Audio values.** The audio controls hold a value from 0 to 1, and a scale maps it to the parameter's unit: linear, stepped, decibels, or frequency on a logarithmic axis. `Knob`, `Fader`, `ValueBox`, `Spectrum` and `FilterCurve` share the scales. Each control also offers fine movement with Shift, a reset with a double-click, and steps with the wheel.
 
@@ -193,7 +191,7 @@ One part still needs a design decision before the displays of `clap` start:
 
 ## 11. Order of work
 
-1. Add `Box`, `Clickable`, `Draggable` and `Text`.
+1. Give clap's `Knob` a style, and add `Clickable`, `Draggable` and `Text`.
 2. Add modifier keys, click counts, wheel handling and the pointer's shape to the input, and add the overlay list to `gui$Drawn`.
 3. Add the other stage 1 widgets of tessera.
 4. Add gestures and audio data to `clap`, then its stage 1 widgets.

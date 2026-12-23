@@ -72,7 +72,7 @@ Widgets compose through fields. A composite widget holds its parts as typed fiel
 ```zane
 type ChannelStrip = struct {
     gain Knob;
-    mute Button;
+    mute StandardButton;
 }
 ```
 
@@ -305,6 +305,31 @@ A runner or a test builds the input with `gui$Input(pointer, events, time, delta
 `gui$Button`, `gui$Toggle` and `gui$TextField` draw with the commands of `gui$Drawn` and read the public fields and queries of `gui$Input`, so a program can write its own with the same power. A widget reports its value and its clicks through its fields: a parent reads `this.mute.on` after drawing the toggle, and `this.ok.clicked` is true after the frame in which the user releases the left button over the widget, having pressed it there. `draw` sets the field, so a parent that skips drawing the button in a frame does not read `clicked` in that frame. A text field holds its `text` and whether it is `focused`; it edits one line, so it draws a line feed as a space and leaves the control characters out of typed text. Selections come later.
 
 `gui` ships the widgets that programs of every kind use. Controls for audio, such as knobs, live in the `widgets` package of [`clap`](https://github.com/zane-lang/clap). The knobs in this document's examples are widgets that the example's own program defines.
+
+### 5.7 Styles
+
+A widget's look comes from its style, a value that the widget holds in its public field `style`. The style's type is the widget's type argument, and a kind lists the methods it declares:
+
+| Kind | Methods |
+| --- | --- |
+| `gui$ButtonStyle` | `button(state)`, the `gui$Box` around the caption; `buttonInk(state)`, the caption's colour; `text(text)`, the caption laid out |
+| `gui$ToggleStyle` | `toggleSize()`; `toggleTrack(state)` and `toggleThumb(state)`, the two colours |
+| `gui$FieldStyle` | `field(state)`, the box around the text; `fieldInk(state)`; `caret()`, the cursor's colour; `text(text)`, the line laid out |
+
+`gui$State` holds the widget's interaction state: `hovered`, `held`, `focused` and `on`. The widget's `size` method asks for the box in the default state, so the padding of the other states does not change the widget's natural size.
+
+The methods of `ButtonStyle`, `ToggleStyle` and `FieldStyle` have different names, apart from `text`, so one type can style every widget of a program. `gui$Standard` is such a type. It draws from a `gui$Theme`, which holds four colours, a corner radius and a font size, and `Theme.dark` and `Theme.light` are the themes that `gui` ships.
+
+| Decision | Reason |
+| --- | --- |
+| The style is a type argument | The compiler checks that a style declares every method, and each look has one definition. Zane has no dynamic dispatch, so a field cannot hold a style of any type |
+| A kind requires methods, not associated constants | A style with fields, such as `gui$Standard`, changes while the program runs, and a method may depend on the state |
+| The widget holds the style | A parent calls `size` and `draw` without a style |
+| A style lays out the text instead of returning a `gui$Font` | A `Font` holds an entry for each character it maps, and a style that held or returned one would copy that list |
+
+A list holds widgets of one style type, because its elements have one type. A program that needs buttons of several looks in one list declares one style type with a field that holds the look's number.
+
+`gui$Box` is the decoration around some content: padding, fill, border, corner radii and shadow. `d!box(r, box)` draws it over a rectangle, `box:size(content)` measures it and `box:inner(size)` returns the content's rectangle. A container uses it the same way. The shadow reaches past `r`, so a parent draws a box with a shadow inside its own space. A widget's own box fills the widget's space, and `d!add` clips a shadow there.
 
 ## 6. Apps and runners
 

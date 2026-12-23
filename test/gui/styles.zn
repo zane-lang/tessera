@@ -1,0 +1,78 @@
+package test;
+
+import std.core$;
+import gui;
+
+// A style that keeps the standard text and changes the colours, the corners
+// and the padding.
+type Danger = struct {
+	base gui$Standard;
+}
+
+Danger() => init{ base = gui$Standard(); }
+
+gui$TextRun text(this Danger, text String) => this.base:gui$text(text);
+gui$Color buttonInk(this Danger, state gui$State) => gui$Color.rgb(255, 255, 255);
+
+gui$Box button(this Danger, state gui$State) {
+	box gui$Box = this.base:gui$button(state);
+	box.padding = gui$Insets(24, 4, 8, 4);
+	box.fill = gui$Paint(gui$Color.rgb(200, 40, 40));
+	if(state.held) {
+		box.fill = gui$Paint(gui$Color.rgb(120, 20, 20));
+	}
+	box.radii = gui$Radii(12);
+	return box;
+}
+
+Unit boxes(this Checks) mut {
+	box gui$Box = gui$Box{
+		padding = gui$Insets(4, 6, 8, 10);
+		fill = gui$Paint(accent());
+		radii = gui$Radii(6);
+		borderWidth = 2;
+		borderColor = ink();
+		shadowOffset = gui$Point(0, 4);
+		shadowBlur = 8;
+		shadowColor = ink();
+	}
+	this!check(sameSize(box:gui$size(gui$Size(20, 10)), gui$Size(32, 26)), "a box adds its padding to its content");
+	inner gui$Rect = box:gui$inner(gui$Size(32, 26));
+	this!check(samePoint(inner:gui$origin(), gui$Point(4, 6)) and sameSize(inner:gui$size(), gui$Size(20, 10)), "the content lies inside the padding");
+	this!check(sameSize(box:gui$inner(gui$Size(5, 5)):gui$size(), gui$Size(0, 0)), "a box smaller than its padding has no space for content");
+
+	size gui$Size(48, 48);
+	d gui$Drawn = backdrop(size);
+	d!gui$box(gui$Rect(8, 6, 32, 30), box);
+	this!golden("box", render(d, size));
+
+	bare gui$Drawn = backdrop(size);
+	bare!gui$box(gui$Rect(8, 6, 32, 30), gui$Box{});
+	this!check(String(render(bare, size).rgba) == String(render(backdrop(size), size).rgba), "a default box paints nothing");
+	return Unit();
+}
+
+Unit styles(this Checks) mut {
+	room gui$Constraints = gui$Constraints.loose(gui$Size(200, 200));
+	delete gui$Button[Danger] = gui$Button("Delete", Danger());
+	size gui$Size = delete:gui$size(room);
+	text gui$Size = gui$textSize("Delete", gui$standardFont, 13);
+	this!check(sameSize(size, gui$Size(text.width + gui$Px(Float(32)), text.height + gui$Px(Float(8)))), "a style's padding sets a button's size");
+	this!golden("button-danger", shown(delete!gui$draw(size, idle()), size));
+	this!golden("button-danger-held", shown(delete!gui$draw(size, clickFrame(gui$Point(10, 10), Bool(true))), size));
+
+	// The style is a field, so a program changes the theme while it runs.
+	light gui$Standard(gui$Theme.light);
+	wide gui$Size(72, 28);
+	button gui$StandardButton = gui$Button("Play");
+	button.style = light;
+	this!golden("button-light", shown(button!gui$draw(wide, idle()), wide));
+	small gui$Size(40, 22);
+	toggle gui$StandardToggle = gui$Toggle(Bool(true), light);
+	this!golden("toggle-light", shown(toggle!gui$draw(small, idle()), small));
+	field gui$StandardField = gui$TextField("Name", light);
+	long gui$Size = field:gui$size(room);
+	field!gui$draw(long, clickFrame(gui$Point(20, 10), Bool(true)));
+	this!golden("field-light", shown(field!gui$draw(long, idle()), long));
+	return Unit();
+}
