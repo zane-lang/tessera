@@ -1,0 +1,113 @@
+package test;
+
+import std.core$;
+import desktop;
+import gui;
+
+/// Embeds views in the windows of a host, as a plugin does. `host.c` plays the
+/// host on X11: it owns the windows, sends the views events, and reads what
+/// the windows show. The tests need an X11 display, which may be Xvfb, and a
+/// Vulkan driver, which may be Mesa's software driver.
+Unit?@primitives$String main(console @capabilities$Console, host Host, windows desktop$Windows) {
+	checks Checks(console);
+	editor Editor(desktop$Embedded(windows, windows!desktop$view()), host);
+	editor!place(200, 150);
+	if(editor.parent == 0) {
+		abort @primitives$String("the tests need an X11 display");
+	}
+	small gui$Size = gui$Size(gui$Px(Float(100)), gui$Px(Float(80)));
+	large gui$Size = gui$Size(gui$Px(Float(180)), gui$Px(Float(120)));
+
+	// Before the view opens.
+	checks!check(editor.view!desktop$input(Float(1)).events:size() == 0, "a closed view has no events");
+	checks!check(editor!draw(scene(small)), "a closed view draws nothing and does not fail");
+	checks!check(0.0 < editor.view!desktop$scale(), "a closed view has the window system's scale");
+	homeless Editor(desktop$Embedded(windows, windows!desktop$view()), host);
+	checks!check(~homeless!open(small), "a view needs a parent window");
+
+	// The window, its size and its pixels.
+	editor.view!desktop$setScale(Float(1));
+	checks!check(editor!open(small), "the view opens");
+	checks!check(~editor!open(small), "an open view does not open again");
+	checks!check(editor!shows(small, Float(1), 100, 80), "the host's window shows the drawing");
+	first Int = editor!child();
+	checks!check(host!width(first) == 100, "the view has the size it opened with");
+	editor.view!desktop$resize(large);
+	checks!check(editor!shows(large, Float(1), 180, 120), "a resized view draws its new size");
+	editor.view!desktop$resize(small);
+	editor.view!desktop$setScale(Float(1.5));
+	checks!check(editor!shows(small, Float(1.5), 150, 120), "a scaled view keeps its logical size");
+	checks!check(host!width(first) == 150, "a scaled view covers more pixels");
+
+	// The events.
+	editor.view!desktop$input(Float(2));
+	host!move(first, 30, 45);
+	host!button(first, 30, 45, Bool(true));
+	host!button(first, 60, 45, Bool(false));
+	host!key(first);
+	log String = String("");
+	input gui$Input = editor.view!desktop$input(Float(2.5));
+	in(input.events) {
+		(e);
+		log = log + told(e) + " ";
+	}
+	checks!check(log == "motion 20,30 press 20,30 release 40,30 key 97 text a ", "the events arrive in order and in logical pixels, not " + log);
+	checks!check(input:gui$delta() == 0.5, "the delta is the time since the last input");
+	checks!check(input:gui$pointer().x.value == 20.0, "the pointer follows the motions");
+	checks!check(editor.view!desktop$input(Float(3)).events:size() == 0, "each event arrives once");
+
+	// A second view beside the first, as a host opens the windows of two
+	// instances of one plugin.
+	second Editor(desktop$Embedded(windows, windows!desktop$view()), host);
+	second!place(200, 150);
+	second.view!desktop$setScale(Float(1));
+	checks!check(second!open(large), "a second view opens beside the first");
+	checks!check(second!shows(large, Float(1), 180, 120), "the second view shows its drawing");
+	host!raise(editor.parent);
+	checks!check(editor!shows(small, Float(1.5), 150, 120), "the first view still draws");
+
+	// Hidden, closed and opened again.
+	editor.view!desktop$setHidden(Bool(true));
+	host!_wait();
+	checks!check(~host!visible(first), "a view hides without another frame");
+	checks!check(editor!draw(scene(small)), "a hidden view does not fail to draw");
+	editor.view!desktop$input(Float(4));
+	editor.view!desktop$setHidden(Bool(false));
+	editor.view!desktop$input(Float(5));
+	checks!check(host!visible(first), "the host's window shows the view again");
+	editor.view!desktop$setHidden(Bool(true));
+	editor.view!desktop$close();
+	editor.view!desktop$close();
+	checks!check(editor!child() == 0, "a closed view leaves the host's window");
+	checks!check(editor!open(small), "a closed view opens again");
+	checks!check(editor.view!desktop$input(Float(5.5)):gui$pointer().x.value == 0.0, "a view opened again forgets the pointer");
+	checks!check(editor!shows(small, Float(1.5), 150, 120), "a view that was hidden draws once it is opened again");
+	editor.view!desktop$close();
+	checks!check(editor!open(small), "a closed view opens a third time");
+	checks!check(editor.view!desktop$input(~Float(2)):gui$delta() == 0.0, "the first input has no delta, whatever its time");
+	checks!check(editor.view!desktop$input(~Float(1.5)):gui$delta() == 0.5, "a clock may start below 0");
+
+	// A host that destroys its window before it closes the view.
+	host!destroy(editor.parent);
+	editor.view!desktop$resize(large);
+	editor.view!desktop$setHidden(Bool(true));
+	editor.view!desktop$setHidden(Bool(false));
+	checks!check(editor.view!desktop$input(Float(6)).events:size() == 0, "a view without its parent window has no events");
+	checks!check(editor!draw(scene(small)), "a view without its parent window draws nothing");
+	host!destroy(second.parent);
+	second.view!desktop$close();
+	second!place(200, 150);
+	checks!check(second!open(small), "a view that lost its parent window opens in another");
+	// The window system's report of the size is still in the queue.
+	second.view!desktop$input(Float(7));
+	second.view!desktop$resize(large);
+	// Sends the request for the new size too.
+	second.view!desktop$setHidden(Bool(false));
+	host!_wait();
+	host!destroy(second.parent);
+	checks!check(second.view!desktop$input(Float(8)).events:size() == 0 and second!draw(scene(large)), "a size reported before the end of the parent window does no harm");
+	checks!check(~second!open(small), "a view does not open in a window that is gone");
+	return checks:finish() ? report {
+		abort report;
+	}
+}

@@ -1,7 +1,9 @@
 c [
     setting  value                                        target
     source   native/gpu.c                                 *
+    source   native/view.c                                *
     source   native/window.c                              *
+    source   native/embedded.c                            *
     source   vendor/pugl/src/common.c                     *-linux-*
     source   vendor/pugl/src/internal.c                   *-linux-*
     source   vendor/pugl/src/x11.c                        *-linux-*

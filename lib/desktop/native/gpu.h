@@ -21,7 +21,7 @@ struct tessera_windows {
   /* The fonts the program loaded, from number 2. */
   tessera_font *fonts;
   size_t font_count;
-  /* The renderer of the window whose frame is running. */
+  /* The renderer of the window or the embedded view whose frame is running. */
   tessera_gpu *window;
   /* The renderer that draws into images, made by its first use. */
   tessera_gpu *offscreen;
@@ -30,9 +30,10 @@ struct tessera_windows {
 };
 
 /* The renderer for the surface that `surface_source` describes, or for
-   images when it is null. Null when no GPU can draw, with the reason in
+   images when it is null. When `paced`, presenting a frame waits for the
+   display. Null when no GPU can draw, with the reason in
    `error`, which has room for `TESSERA_ERROR` bytes. */
-tessera_gpu *tessera_gpu_new(tessera_windows *windows, WGPUChainedStruct *surface_source, char *error);
+tessera_gpu *tessera_gpu_new(tessera_windows *windows, WGPUChainedStruct *surface_source, bool paced, char *error);
 void tessera_gpu_free(tessera_gpu *gpu);
 
 /* The first error the GPU reported, or null. */

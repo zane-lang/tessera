@@ -4,7 +4,7 @@ tessera gives Zane a widget-based, immediate-mode GUI library. Users define ever
 
 ## 1. Goals and scope
 
-The library has three packages: `gui` holds the widget protocol, the drawing primitives, text and the CPU renderer; `desktop` runs an app in a window and draws on the GPU (§6.1); `layout` holds optional layout helpers (§9). `desktop` and `layout` import `gui`, and `gui` imports neither.
+The library has three packages: `gui` holds the widget protocol, the drawing primitives, text and the CPU renderer; `desktop` runs an app in a window of its own (§6.1) or draws it in a host's window (§6.2), on the GPU; `layout` holds optional layout helpers (§9). `desktop` and `layout` import `gui`, and `gui` imports neither.
 
 The library has four goals:
 
@@ -29,7 +29,7 @@ Unicode text shaping is out of scope for the first version, but the text API is 
 | A widget handles raw events itself in `draw`, tested in its own coordinates; the core library interprets no events, and the runner keeps no widget state | No global registry holds all widgets; each widget's behaviour is ordinary code that anyone can write differently (§5) |
 | The `gui` package ships no layout it relies on; layout helpers live in the optional `layout` package | Layouts written by users have the same power as the library's (§4.4, §9) |
 | Apps are passive: a type with methods that a runner calls | Plugin hosts own the event loop, so the app never may; the same app then runs on desktop too (§6) |
-| The desktop runner is a package of its own, `desktop`, and `gui` offers renderers a small public interface | `gui` needs no window system and no GPU library, so a plugin or a headless program can use it alone; a renderer outside `gui`, such as an embedded window's, draws the same primitives and glyphs (§8.3) |
+| The desktop runner is a package of its own, `desktop`, and `gui` offers renderers a small public interface | `gui` needs no window system and no GPU library, so a plugin or a headless program can use it alone; a renderer outside `gui`, such as one for another GPU library, draws the same primitives and glyphs (§8.3) |
 | Runners are generic over the app type | A method's subject may be a type parameter, so runners need no dynamic dispatch (§6) |
 | App types are value types, which `gui$App` requires; widgets are value `struct`s by default, and the `gui` package does not forbid `#struct` widgets | Widgets need no identity, references or moves; `List[T]` needs a value element type, value siblings can draw in parallel, and snapshots are defined for values (§3.3) |
 | Images and fonts are value handles into the renderer's tables, loaded through the runner's capability | A value type cannot hold a `#handle`; a stale handle names no table entry and draws nothing, so it cannot corrupt memory (§3.3) |
@@ -374,11 +374,27 @@ synth/
     synth/           package synth: the app type, its frame verb, the DSP
   bin/
     synthapp/        package synthapp: main runs the app in a desktop window
-    synthclap/       package synthclap: export clap[synth$Synth];
+    synthclap/       package synthclap: export clap.clap[synth$Synth];
   zane.coda
 ```
 
-A host-format library draws the app in the host's window with an **embedded window** that tessera provides: a handle that opens a child view inside a native parent window, collects the view's events since the last call into a `gui$Input`, and draws a `gui$Drawn` into the view. The host owns the event loop and calls the library on a timer, so the embedded window's C code queues pugl's events in C, and the library reads the queue. No C code calls back into Zane, so the embedded window needs no callback context. [clap's design](https://github.com/zane-lang/clap/blob/main/docs/design.md) §8 describes how `clap` uses it.
+A host-format library draws the app in the host's window with an **embedded view**, `desktop$Embedded`: a child view inside a native parent window of the host. [clap's design](https://github.com/zane-lang/clap/blob/main/docs/design.md) §8 describes how `clap` uses it.
+
+| Name | Does |
+| --- | --- |
+| `desktop$Embedded(windows, windows!desktop$view())` | makes a view that is not open yet; `windows` is the capability `desktop$Windows`, whose images and fonts the view draws with |
+| `view!open(parent, size)` | opens the view inside the host's window `parent`, a native handle as a number: an `HWND`, an `NSView *` or an X11 window. Aborts with the reason when it cannot |
+| `view!close()` | closes the view, which may open again |
+| `view!resize(size)`, `view!setHidden(hidden)` | resize, hide and show the view |
+| `view!scale()`, `view!setScale(scale)` | the physical pixels per logical pixel: the host's scale, or the window system's when the host sets none |
+| `view!input(time)`, `view:size()` | the `gui$Input` with every event since the last call, and the size that belongs to it |
+| `view!draw(d)` | draws a `gui$Drawn` into the view. Aborts with the reason when the GPU fails |
+
+The host owns the event loop and calls the library on a timer. `open` waits until the GPU is ready. `draw` presents a frame without waiting for the display where the GPU offers such a mode, because several plugins share the host's main thread and each wait would hold up all of them. Where the GPU offers none, `draw` waits for the display. The desktop runner does wait, which paces its loop (§6.1).
+
+The view's C code queues pugl's events in C, and `input` reads the queue. On X11 the events arrive when `input` asks pugl for them, and on Windows and macOS also between two calls, when the host's loop hands them to the view. No C code calls back into Zane, so the view needs no callback context, unlike the runner's loop.
+
+A process may hold several plugins, each with its own copy of tessera and pugl. Windows finds a window class by its name, so each copy names its class after an address of its own. On X11, a host may destroy its window before it closes the view. The view's window is then gone too, and a request that names it is an X11 error, on which Xlib by default ends the process. The view therefore ignores X11 errors on its own connection while it runs pugl, and hands all others to the host's handler. Configuring a GPU surface whose window is gone would end the process too, so the view first finds out whether the window exists. Xlib has one handler for the whole process, so the view sets its own only for the length of each call.
 
 Three facts of the plugin design shape the `gui` package:
 
@@ -466,13 +482,13 @@ The renderer is Zane code, so a test runs it anywhere. Golden images are PNG fil
 
 `desktop$Desktop` draws the same list of primitives as the CPU renderer. Zane passes the whole list to C in one call, and one shader draws each primitive as an instanced quad. Before it draws, the runner adds each glyph that its atlas lacks, with the coverage that `gui$glyphCoverage` returns, so both renderers draw the same glyphs. The atlas has 2048 by 2048 pixels. A glyph too large for the atlas does not draw, and neither do the glyphs of one frame that find the atlas full. An image or a rendered picture has at most 8192 pixels a side.
 
-The test package `test/desktop` draws scenes with both renderers and compares the pixels. It allows a difference of 3 in each channel, because the GPU computes in 32-bit floats and the CPU renderer in 64-bit ones. The tests need a Vulkan driver, which may be Mesa's software driver, and no window.
+The test package `test/desktop` draws scenes with both renderers and compares the pixels. It allows a difference of 3 in each channel, because the GPU computes in 32-bit floats and the CPU renderer in 64-bit ones. The tests need a Vulkan driver, which may be Mesa's software driver, and no window. The test package `test/embedded` plays a plugin host on X11: it opens a parent window, embeds a view in it, sends the view events, and compares the pixels of the host's window with the CPU renderer's.
 
 The C code, the archives and the system libraries of the window and the GPU belong to `desktop`, so on Linux only a build with `desktop` needs the X11 development files.
 
 ### 8.3 The interface for renderers
 
-A renderer outside `gui` reads a drawing through these names. `desktop` uses them, and the embedded window (§6.2) can use them too:
+A renderer outside `gui` reads a drawing through these names. `desktop` uses them for the desktop runner and for embedded views:
 
 | Name | Gives |
 | --- | --- |
@@ -511,7 +527,7 @@ Compiler v0.66 implements every language feature the steps rely on. `gui$Px`, `g
 3. A desktop runner with pugl and the WebGPU renderer.
 4. Text: simple layout first, behind the shaping-ready API.
 5. The `layout` package's helpers.
-6. The embedded window (§6.2), and plugin hosting through host-format libraries such as `clap`, which wait on the compiler features below.
+6. The embedded view (§6.2), with which host-format libraries such as `clap` run an app inside a plugin host.
 
 The steps rely on these language features, each of which compiler v0.66 implements:
 

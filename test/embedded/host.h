@@ -1,0 +1,35 @@
+#include <stdbool.h>
+
+#include <zane_ffi.h>
+
+/* The windows of a host, on an X11 connection of the host's own. */
+typedef struct test_host { void *display; } test_host;
+extern test_host test_windows;
+
+/* Opens a window of the host with `width` by `height` pixels and returns its
+   number, or 0 without a display. */
+int64_t test_open(test_host *host, int32_t width, int32_t height);
+/* Puts `window` above the others, since each opens at the same place. */
+void test_raise(test_host *host, int64_t window);
+void test_destroy(test_host *host, int64_t window);
+
+/* The view that the program embedded in `window`, or 0. */
+int64_t test_child(test_host *host, int64_t window);
+
+/* Sends `view` the pointer's motion to (x, y), then the press, or the release,
+   of its left button there. */
+void test_move(test_host *host, int64_t view, int32_t x, int32_t y);
+void test_button(test_host *host, int64_t view, int32_t x, int32_t y, bool down);
+
+/* Sends `view` the press of the key that types `a` without a modifier. */
+void test_key(test_host *host, int64_t view);
+
+bool test_visible(test_host *host, int64_t view);
+int32_t test_width(test_host *host, int64_t view);
+
+/* What `window` shows, four bytes per pixel, or nothing when the window is
+   smaller. */
+zane_bytes test_pixels(test_host *host, int64_t window, int32_t width, int32_t height);
+
+/* Lets the other clients of the display work for a moment. */
+void test_wait(test_host *host);

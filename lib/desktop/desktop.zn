@@ -154,6 +154,144 @@ Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, sca
 	return Unit();
 }
 
+/// A view inside a window that a host owns, such as a plugin's editor in the
+/// window of an audio program (design §6.2). The host runs the event loop, so
+/// the program calls `input` and `draw` from the host's timer, on the thread
+/// that runs the host's windows. Only `open` waits, until the GPU is ready.
+type Embedded = #struct {
+	_view View;
+	_windows &Windows;
+	// The pointer and the time of the last input since the view opened. Without
+	// one, `_timed` is false.
+	_pointer Point;
+	_time Float;
+	_timed Bool;
+	_size Size;
+}
+
+/// A view that is not open yet, and draws with the images and fonts loaded
+/// into `windows`. Only a `mut` method may write a capability, so the caller
+/// makes `view` with `windows!desktop$view()`.
+Embedded(windows &Windows, view ^View) => init{
+	_view = view;
+	_windows = windows;
+	_pointer = Point(0, 0);
+	_time = Float(0);
+	_timed = Bool(false);
+	_size = Size(0, 0);
+}
+
+/// The window system's part of an `Embedded`.
+type View = #handle{ cType = "tessera_embedded"; free = "tessera_embedded_free"; }
+
+^View view(this Windows) mut foreign "tessera_embedded_new";
+@primitives$String _open(this View, parent @primitives$I64, width @primitives$F64, height @primitives$F64) mut foreign "tessera_embedded_open";
+@primitives$Unit _close(this View) mut foreign "tessera_embedded_close";
+@primitives$F64 _scale(this View) mut foreign "tessera_embedded_scale";
+@primitives$Unit _setScale(this View, scale @primitives$F64) mut foreign "tessera_embedded_set_scale";
+@primitives$Unit _resize(this View, width @primitives$F64, height @primitives$F64) mut foreign "tessera_embedded_resize";
+@primitives$Unit _setHidden(this View, hidden @primitives$Bool) mut foreign "tessera_embedded_set_hidden";
+_Collected _update(this View) mut foreign "tessera_embedded_update";
+_RawEvent _event(this View) mut foreign "tessera_embedded_event";
+@primitives$Bool _begin(this View) mut foreign "tessera_embedded_begin";
+@primitives$String _end(this View) mut foreign "tessera_embedded_end";
+
+// The `tessera_collected` of desktop.h.
+type _Collected = struct {
+	width @primitives$F64;
+	height @primitives$F64;
+	events @primitives$I32;
+}
+
+/// Opens the view with `size` at the top-left corner of the host's window
+/// `parent`, and shows it, also when it was hidden before. `parent` is the
+/// native handle as a number: an `HWND`, an `NSView *` or an X11 window. Aborts
+/// with the reason when the view is open already, or cannot open, or no GPU can
+/// draw into it.
+Unit?String open(this Embedded, parent Int, size Size) mut {
+	failure String = String(this._view!_open(parent, size.width.value, size.height.value));
+	if(0 < failure:byteCount()) {
+		abort failure;
+	}
+	this._size = size;
+	this._pointer = Point(0, 0);
+	this._timed = Bool(false);
+	return Unit();
+}
+
+/// Closes the view, which `open` may open again. Closing a closed view does
+/// nothing. When the host destroys the parent window first, the view closes at
+/// the next `input`.
+Unit close(this Embedded) mut {
+	this._view!_close();
+	return Unit();
+}
+
+/// The physical pixels per logical pixel: the scale `setScale` set, or the
+/// window system's. The view need not be open.
+Float scale(this Embedded) mut => Float(this._view!_scale());
+
+/// Sets the scale that the host uses. The logical size stays.
+Unit setScale(this Embedded, scale Float) mut {
+	this._view!_setScale(scale);
+	return Unit();
+}
+
+/// Resizes the view. `size` returns the new size once the window system has
+/// reported it to an `input`.
+Unit resize(this Embedded, size Size) mut {
+	this._view!_resize(size.width.value, size.height.value);
+	return Unit();
+}
+
+/// Hides the open view, or shows it again. A hidden view stays open.
+Unit setHidden(this Embedded, hidden Bool) mut {
+	this._view!_setHidden(hidden);
+	return Unit();
+}
+
+/// The view's size in logical pixels, as of the last `input`.
+Size size(this Embedded) => this._size;
+
+/// Collects the events that the view received since the last call into the
+/// input of one frame. `time` is the frame's time in seconds, of any clock that
+/// never runs backwards. The first input after `open` has a delta of 0.
+Input input(this Embedded, time Float) mut {
+	collected _Collected = this._view!_update();
+	this._size = Size(Px(Float(collected.width)), Px(Float(collected.height)));
+	events List[Event] = List(Event);
+	loop(Int(I32(collected.events))) {
+		events!push(_event(this._view!_event()));
+	}
+	delta Float = Float(0);
+	if(this._timed) {
+		delta = time - this._time;
+	}
+	input Input = Input(this._pointer, events, time, delta);
+	this._pointer = input:pointer();
+	this._time = time;
+	this._timed = Bool(true);
+	return input;
+}
+
+/// Draws `d` into the view. Draws nothing while the view is closed or hidden,
+/// or before the window system has reported its size.
+/// Aborts with the reason when the GPU fails, after which the view draws
+/// again once it was closed and opened.
+Unit?String draw(this Embedded, d Drawn) mut {
+	if(~Bool(this._view!_begin())) {
+		return Unit();
+	}
+	quads @primitives$List[_Quad] = _quads(d, Float(this._view!_scale()));
+	this._windows!_prepare(quads, Bool(false));
+	this._windows!_present(quads);
+	failure String = String(this._view!_end());
+	if(0 < failure:byteCount()) {
+		abort failure;
+	}
+	return Unit();
+}
+
 // One event as the window's C code reports it: the `tessera_event` of
 // desktop.h, whose `kind` is `what` here.
 type _RawEvent = struct {

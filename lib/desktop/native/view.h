@@ -1,0 +1,48 @@
+/* A view that pugl opens and the GPU renderer draws into: the window of the
+   desktop runner, or a view embedded in a host's window. */
+#ifndef TESSERA_VIEW_H
+#define TESSERA_VIEW_H
+
+#include <pugl/pugl.h>
+
+#include "gpu.h"
+
+typedef struct tessera_view {
+  PuglWorld *world;
+  PuglView *view;
+  tessera_gpu *gpu;
+  /* The events since the last frame. */
+  tessera_event *events;
+  size_t event_count, event_capacity;
+  /* The size in physical pixels, 0 until pugl reports it. */
+  uint32_t width, height;
+  /* Physical pixels per logical pixel. */
+  double scale;
+  /* The scale the host set, or 0 for the window system's. */
+  double host_scale;
+} tessera_view;
+
+/* Connects to the window system and makes a view, not open yet, whose events
+   go to `on_event` and whose handle is `handle`. Returns false with the
+   reason in `error`, which has room for `TESSERA_ERROR` bytes. */
+bool tessera_view_connect(tessera_view *v, PuglWorldType type, void *handle, PuglEventFunc on_event, char *error);
+
+/* Opens the view of a connected `v` with a size in logical pixels, and its
+   renderer. `paced` makes each frame wait for the display. Returns false with
+   the reason in `error`. */
+bool tessera_view_open(tessera_view *v, tessera_windows *windows, double width, double height, bool paced, char *error);
+
+/* Handles the events that a window and an embedded view share: a new size,
+   and the pointer, wheel, key and text events. */
+void tessera_view_event(tessera_view *v, const PuglEvent *event);
+
+/* Closes the view and releases what it holds. */
+void tessera_view_close(tessera_view *v);
+
+/* A side of `size` logical pixels as pugl takes it, in physical pixels. */
+PuglSpan tessera_view_span(const tessera_view *v, double size);
+
+/* A copy of `text`, which Zane releases. */
+zane_bytes tessera_reason(const char *text);
+
+#endif

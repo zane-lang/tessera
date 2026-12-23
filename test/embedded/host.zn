@@ -1,0 +1,136 @@
+package test;
+
+import std.core$;
+import desktop;
+import gui;
+
+/// The host that host.c plays.
+type Host = #extern{ cType = "test_host"; global = "test_windows"; }
+
+@primitives$I64 _open(this Host, width @primitives$I32, height @primitives$I32) mut foreign "test_open";
+@primitives$Unit _raise(this Host, window @primitives$I64) mut foreign "test_raise";
+@primitives$Unit _destroy(this Host, window @primitives$I64) mut foreign "test_destroy";
+@primitives$I64 _child(this Host, window @primitives$I64) mut foreign "test_child";
+@primitives$Unit _move(this Host, view @primitives$I64, x @primitives$I32, y @primitives$I32) mut foreign "test_move";
+@primitives$Unit _button(this Host, view @primitives$I64, x @primitives$I32, y @primitives$I32, down @primitives$Bool) mut foreign "test_button";
+@primitives$Unit _key(this Host, view @primitives$I64) mut foreign "test_key";
+@primitives$Bool _visible(this Host, view @primitives$I64) mut foreign "test_visible";
+@primitives$I32 _width(this Host, view @primitives$I64) mut foreign "test_width";
+@primitives$String _pixels(this Host, window @primitives$I64, width @primitives$I32, height @primitives$I32) mut foreign "test_pixels";
+@primitives$Unit _wait(this Host) mut foreign "test_wait";
+
+@primitives$I32 _short(n Int) => @primitives$I32(I32.wrap(n));
+
+Int open(this Host, width Int, height Int) mut => Int(this!_open(_short(width), _short(height)));
+Unit raise(this Host, window Int) mut {
+	this!_raise(window);
+	return Unit();
+}
+Unit destroy(this Host, window Int) mut {
+	this!_destroy(window);
+	return Unit();
+}
+Int child(this Host, window Int) mut => Int(this!_child(window));
+Unit move(this Host, view Int, x Int, y Int) mut {
+	this!_move(view, _short(x), _short(y));
+	return Unit();
+}
+Unit button(this Host, view Int, x Int, y Int, down Bool) mut {
+	this!_button(view, _short(x), _short(y), down);
+	return Unit();
+}
+Unit key(this Host, view Int) mut {
+	this!_key(view);
+	return Unit();
+}
+Bool visible(this Host, view Int) mut => Bool(this!_visible(view));
+Int width(this Host, view Int) mut => Int(I32(this!_width(view)));
+
+/// The drawing the tests show, which fills `size`.
+gui$Drawn scene(size gui$Size) {
+	d gui$Drawn();
+	d!gui$rect(gui$Rect(0, 0, size), gui$Color.rgb(245, 242, 235));
+	d!gui$circle(gui$Point(40, 40), gui$Px(Float(25)), gui$Color.rgb(40, 110, 220));
+	d!gui$text("Gain", gui$standardFont, gui$Px(Float(14)), gui$Point(50, 55), gui$Color.rgb(30, 30, 40));
+	return d;
+}
+
+/// A window of the host and the view embedded in it.
+type Editor = #struct {
+	view desktop$Embedded;
+	parent Int;
+	_host &Host;
+}
+
+Editor(view ^desktop$Embedded, host &Host) => init{ view = view; parent = Int(0); _host = host; }
+
+/// Gives the editor a new window of the host, `width` by `height` pixels.
+Unit place(this Editor, width Int, height Int) mut {
+	this.parent = this._host!open(width, height);
+	return Unit();
+}
+
+Int child(this Editor) mut => this._host!child(this.parent);
+
+Bool open(this Editor, size gui$Size) mut {
+	this.view!desktop$open(this.parent, size) ? reason {
+		return Bool(false);
+	}
+	return Bool(true);
+}
+
+Bool draw(this Editor, d gui$Drawn) mut {
+	this.view!desktop$draw(d) ? reason {
+		return Bool(false);
+	}
+	return Bool(true);
+}
+
+/// Draws the scene until the host's window shows it as the CPU renderer draws
+/// it, `width` by `height` pixels large, or for three seconds. The GPU may
+/// differ by 3 in each channel (test/desktop).
+Bool shows(this Editor, size gui$Size, scale Float, width Int, height Int) mut {
+	cpu gui$CpuRenderer();
+	wanted List[U8] = cpu:gui$render(scene(size), size, scale).rgba;
+	loop(300) {
+		(i);
+		this.view!desktop$input(Float(1));
+		now gui$Size = this.view:desktop$size();
+		if(now.width == size.width and now.height == size.height) {
+			if(~this!draw(scene(size))) {
+				return Bool(false);
+			}
+			shown List[U8] = String(this._host!_pixels(this.parent, _short(width), _short(height))):bytes();
+			if(near(shown, wanted)) {
+				return Bool(true);
+			}
+		}
+		this._host!_wait();
+	}
+	return Bool(false);
+}
+
+Bool near(a List[U8], b List[U8]) {
+	if(~(a:size() == b:size())) {
+		return Bool(false);
+	}
+	loop(a:size()) {
+		(i);
+		by Int = Int(a[i]) - Int(b[i]);
+		if(3 < by or by < ~3) {
+			return Bool(false);
+		}
+	}
+	return Bool(true);
+}
+
+String told(e gui$Event) => match (e) {
+	p motion => "motion " + _at(p);
+	c press => "press " + _at(c.at);
+	c release => "release " + _at(c.at);
+	p wheel => "wheel " + _at(p);
+	k key => "key " + String(k.code);
+	t text => "text " + t;
+}
+
+String _at(p gui$Point) => String(Int.truncate(p.x.value)) + "," + String(Int.truncate(p.y.value));

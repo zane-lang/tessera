@@ -45,6 +45,7 @@ struct tessera_gpu {
   WGPUDevice device;
   WGPUQueue queue;
   WGPUTextureFormat format;
+  WGPUPresentMode present_mode;
   uint32_t width, height;
   WGPUBindGroupLayout frame_layout, image_layout;
   WGPURenderPipeline pipeline;
@@ -249,25 +250,41 @@ static WGPURenderPipeline new_pipeline(tessera_gpu *gpu) {
   return pipeline;
 }
 
+/* How frames reach the display. Fifo waits for the display, which paces the
+   desktop runner's loop. A host's timer paces an embedded view, and a wait
+   would hold up the host's own window, so a mode that never waits comes
+   first there. Mailbox shows whole frames only, and Immediate may tear. */
+static WGPUPresentMode choose_present_mode(const WGPUSurfaceCapabilities *can, bool paced) {
+  WGPUPresentMode chosen = WGPUPresentMode_Fifo;
+  for (size_t i = 0; !paced && i < can->presentModeCount; i++) {
+    if (can->presentModes[i] == WGPUPresentMode_Mailbox) return WGPUPresentMode_Mailbox;
+    if (can->presentModes[i] == WGPUPresentMode_Immediate) chosen = WGPUPresentMode_Immediate;
+  }
+  return chosen;
+}
+
 /* The surface's format whose bytes the display shows as they are, since the
    shader's colours are sRGB values already. */
-static bool choose_format(tessera_gpu *gpu, char *error) {
+static bool choose_format(tessera_gpu *gpu, bool paced, char *error) {
   gpu->format = WGPUTextureFormat_RGBA8Unorm;
   if (gpu->surface == NULL) return true;
   WGPUSurfaceCapabilities can = WGPU_SURFACE_CAPABILITIES_INIT;
   bool found = false;
-  if (wgpuSurfaceGetCapabilities(gpu->surface, gpu->adapter, &can) == WGPUStatus_Success)
+  gpu->present_mode = WGPUPresentMode_Fifo;
+  if (wgpuSurfaceGetCapabilities(gpu->surface, gpu->adapter, &can) == WGPUStatus_Success) {
+    gpu->present_mode = choose_present_mode(&can, paced);
     for (size_t i = 0; i < can.formatCount && !found; i++)
       if (can.formats[i] == WGPUTextureFormat_BGRA8Unorm || can.formats[i] == WGPUTextureFormat_RGBA8Unorm) {
         gpu->format = can.formats[i];
         found = true;
       }
+  }
   wgpuSurfaceCapabilitiesFreeMembers(can);
   if (!found) describe(error, "the window has no 8-bit colour format", text(""));
   return found;
 }
 
-static bool open_device(tessera_gpu *gpu, WGPUChainedStruct *surface_source, char *error) {
+static bool open_device(tessera_gpu *gpu, WGPUChainedStruct *surface_source, bool paced, char *error) {
   gpu->instance = wgpuCreateInstance(NULL);
   if (surface_source != NULL) {
     WGPUSurfaceDescriptor d = WGPU_SURFACE_DESCRIPTOR_INIT;
@@ -301,15 +318,15 @@ static bool open_device(tessera_gpu *gpu, WGPUChainedStruct *surface_source, cha
   gpu->device = awaited(gpu, &device);
   if (gpu->device == NULL) return false;
   gpu->queue = wgpuDeviceGetQueue(gpu->device);
-  return choose_format(gpu, error);
+  return choose_format(gpu, paced, error);
 }
 
-tessera_gpu *tessera_gpu_new(tessera_windows *windows, WGPUChainedStruct *surface_source, char *error) {
+tessera_gpu *tessera_gpu_new(tessera_windows *windows, WGPUChainedStruct *surface_source, bool paced, char *error) {
   tessera_gpu *gpu = calloc(1, sizeof *gpu);
   if (gpu == NULL) abort();
   gpu->windows = windows;
   error[0] = 0;
-  if (!open_device(gpu, surface_source, error)) {
+  if (!open_device(gpu, surface_source, paced, error)) {
     if (error[0] == 0) describe(error, "no GPU can draw here", text(""));
     tessera_gpu_free(gpu);
     return NULL;
@@ -572,20 +589,30 @@ static void draw(tessera_gpu *gpu, WGPUTextureView view, WGPUColor background, z
   free(ready.quads);
 }
 
+/* Whether the window of the surface still exists. A host may destroy its
+   window at any time, and configuring a surface without one ends the
+   process. */
+static bool has_window(tessera_gpu *gpu) {
+  WGPUSurfaceCapabilities can = WGPU_SURFACE_CAPABILITIES_INIT;
+  bool found = wgpuSurfaceGetCapabilities(gpu->surface, gpu->adapter, &can) == WGPUStatus_Success && can.formatCount > 0;
+  wgpuSurfaceCapabilitiesFreeMembers(can);
+  return found;
+}
+
 void tessera_gpu_resize(tessera_gpu *gpu, uint32_t width, uint32_t height) {
   if (width > LARGEST_SIDE) width = LARGEST_SIDE;
   if (height > LARGEST_SIDE) height = LARGEST_SIDE;
   if (width == 0 || height == 0) return;
   gpu->width = width;
   gpu->height = height;
+  if (!has_window(gpu)) return;
   WGPUSurfaceConfiguration c = WGPU_SURFACE_CONFIGURATION_INIT;
   c.device = gpu->device;
   c.format = gpu->format;
   c.usage = WGPUTextureUsage_RenderAttachment;
   c.width = width;
   c.height = height;
-  /* Fifo waits for the display, which paces the runner's loop. */
-  c.presentMode = WGPUPresentMode_Fifo;
+  c.presentMode = gpu->present_mode;
   wgpuSurfaceConfigure(gpu->surface, &c);
 }
 
@@ -654,7 +681,7 @@ zane_bytes tessera_failure(const tessera_windows *windows) {
 bool tessera_offscreen(tessera_windows *windows) {
   if (windows->offscreen == NULL) {
     char error[TESSERA_ERROR];
-    windows->offscreen = tessera_gpu_new(windows, NULL, error);
+    windows->offscreen = tessera_gpu_new(windows, NULL, false, error);
     if (windows->offscreen == NULL) failed(windows, error);
   }
   return windows->offscreen != NULL;
