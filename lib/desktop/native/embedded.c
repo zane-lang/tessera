@@ -34,6 +34,9 @@ struct tessera_embedded {
   bool unreported;
   /* Whether the window system shows no frame of the view's current size. */
   bool stale;
+  /* The time on pugl's clock until which the GPU has no surface to draw into
+     (`tessera_gpu_retry`). */
+  double retry_at;
   /* `windows->window` before this frame. */
   tessera_gpu *outer;
 };
@@ -70,8 +73,10 @@ static void unguard(void) {
 static PuglStatus on_event(PuglView *view, const PuglEvent *event) {
   tessera_embedded *e = puglGetHandle(view);
   if (event->type == PUGL_CONFIGURE) e->unreported = false;
-  if (event->type == PUGL_EXPOSE) e->stale = true;
-  if (tessera_view_event(&e->view, event)) e->stale = true;
+  if (tessera_view_event(&e->view, event) || event->type == PUGL_EXPOSE) {
+    e->stale = true;
+    e->retry_at = 0.0;
+  }
   return PUGL_SUCCESS;
 }
 
@@ -173,6 +178,7 @@ zane_bytes tessera_embedded_open(tessera_embedded *e, int64_t parent, double wid
   } else if (tessera_view_open(&e->view, e->windows, width, height, false, error)) {
     set_size(e);
     e->stale = true;
+    e->retry_at = 0.0;
     e->hidden = false;
     show(e);
   } else {
@@ -233,7 +239,9 @@ static void collect(tessera_embedded *e) {
 
 bool tessera_embedded_is_due(tessera_embedded *e, bool asked) {
   collect(e);
-  return is_open(e) && !e->hidden && (asked || e->stale || e->view.event_count > e->next_event);
+  if (!is_open(e) || e->hidden) return false;
+  if (e->view.event_count > e->next_event) return true;
+  return (asked || e->stale) && puglGetTime(e->view.world) >= e->retry_at;
 }
 
 tessera_collected tessera_embedded_update(tessera_embedded *e) {
@@ -286,7 +294,9 @@ bool tessera_embedded_begin(tessera_embedded *e) {
 zane_bytes tessera_embedded_end(tessera_embedded *e) {
   e->windows->window = e->outer;
   e->outer = NULL;
-  e->stale = !isinf(tessera_gpu_retry(e->view.gpu));
+  double retry = tessera_gpu_retry(e->view.gpu);
+  e->stale = !isinf(retry);
+  e->retry_at = e->stale ? puglGetTime(e->view.world) + retry : 0.0;
   const char *error = tessera_gpu_error(e->view.gpu);
   return tessera_reason(error != NULL ? error : "");
 }

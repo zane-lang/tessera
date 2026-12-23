@@ -14,6 +14,8 @@ Unit texts(this Checks) mut {
 	empty gui$Size = gui$textSize("", font, 16);
 	this!check(empty.width == gui$Px(Float(0)) and empty.height == one.height, "an empty text is one line high");
 
+	nan gui$Px = gui$Px(Float(0) / Float(0));
+	this!check(gui$TextRun("some words", gui$standardFont, gui$Px(Float(14)), nan):gui$lineCount() == 1, "a width that is not a number breaks no line");
 	// "aé€" takes 1, 2 and 3 bytes.
 	mixed String("aé€");
 	this!check(gui$nextCursor(mixed, Int(0)) == 1 and gui$nextCursor(mixed, Int(1)) == 3 and gui$nextCursor(mixed, Int(3)) == 6, "the cursor steps over whole characters");

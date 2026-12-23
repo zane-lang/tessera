@@ -80,9 +80,9 @@ TextRun(text String, font Font, fontSize Px, width Px) {
 		glyph _FontGlyph = font:_glyph(c.code);
 		advance Px = fontSize * glyph.advance;
 		// The word moves to a new line, and breaks there when the line is still too
-		// short for it.
+		// short for it. A width that is not a number breaks no line.
 		loop(2) {
-			guard(c.code == 32 or pen.x + advance <= width or pen.x <= Px(Float(0)));
+			guard(c.code == 32 or ~(width < pen.x + advance) or ~(Px(Float(0)) < pen.x));
 			breaks Bool = line.breaks;
 			if(breaks) {
 				// The part of the line after its last space moves down.
