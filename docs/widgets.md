@@ -143,9 +143,9 @@ A `Plot` holds a list of series. The elements of a list have one type, so `plot$
 | `Series.points(xs, ys)` | Points of a dataset, at any distances |
 | `Series.samples(values, from, to)` | Values at even distances |
 | `Series.function(f)` | A function, which the plot calls for the range in view |
-| `Series.bars`, `band`, `errors`, `heatmap`, `histogram`, `boxes` | The values of the shape with that name |
+| `Series.bars`, `Series.band`, `Series.errors`, `Series.heatmap`, `Series.histogram`, `Series.boxes` | The values of the shape with that name |
 
-A plot calls a function for about four values in each pixel column, and again when the range or the size changes. The graph therefore stays sharp at every zoom, while a dataset shows straight lines between its points. A result that is not finite leaves a gap, and a jump of the function leaves one too. The y-axis leaves out the far ends of a pole, such as those of the tangent. A lambda cannot read the variables around it, so `Series.function(f, parameters)` passes a list of numbers to a function of two parameters.
+A plot calls a function for about four values in each pixel column, and again when the range or the size changes. The graph therefore stays sharp at every zoom, while a dataset shows straight lines between its points. A result that is not finite leaves a gap, and so does a jump higher than a hundredth of the graph; the plot draws a smaller jump as a steep line. The y-axis leaves out the far ends of a pole, such as those of the tangent. A lambda cannot read the variables around it, so `Series.function(f, parameters)` passes a list of numbers to a function of two parameters.
 
 | Series | Purpose | Stage |
 | --- | --- | --- |

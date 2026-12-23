@@ -224,6 +224,21 @@ Unit oddData(this Checks) mut {
 	whole Pie[ChartStyle] = Pie(List([Slice("a", Float(3))]));
 	whole!draw(frame(), hover(gui$Point(100, 100)));
 	this!check(pie.hovered == 0 and whole.hovered == 1, "a pie without a share has no wedge");
+	whole!draw(frame(), pressAt(gui$Point(100, 100), Int(1)));
+	pressed Bool = whole.pressed;
+	whole.slices = List(Slice);
+	whole!draw(frame(), still());
+	this!check(pressed and ~whole.pressed, "a pie without a wedge is not pressed");
+	xs List[Float] = table(Int(9), Float(i Float) => i);
+	back List[Float] = table(Int(9), Float(i Float) => 10.0 - i);
+	rising Plot[ChartStyle] = Plot(List([Series.points(xs, xs):filledTo(Float(0))]));
+	falling Plot[ChartStyle] = Plot(List([Series.points(back, back):filledTo(Float(0))]));
+	this!check(partsOf(rising) == partsOf(falling), "an area over falling x coordinates has every strip");
+	shaded Plot[ChartStyle] = Plot(List([Series.points(xs, xs)]));
+	shaded.x = Axis.logarithmic("");
+	shaded.y = Axis.logarithmic("");
+	shaded.annotations = List([Annotation.columns(Range(~Float(1), Float(3)), "low"), Annotation.rows(Range(~Float(1), Float(3)), "low")]);
+	this!check(shaded!draws(), "a coloured range from a negative value draws on a logarithmic axis");
 	return Unit();
 }
 

@@ -111,7 +111,7 @@ delete Button[Danger] = Button("Delete", Danger());
 
 ## Drawing plots
 
-`plot$Plot` is a widget that draws a list of series. The constructor of a series names where its data comes from: `Series.points` and `Series.samples` draw the values of a dataset, and `Series.function` draws the graph of a function.
+`plot$Plot` is a widget that draws a list of series. The constructor of a series names where its data comes from: `Series.points` and `Series.samples` draw the values of a dataset, and `Series.function` draws the graph of a function. The example needs the import `tessera.plot$` beside those of the app above.
 
 ```zane
 measured Series = Series.points(times, heights):named("measured"):scattered();

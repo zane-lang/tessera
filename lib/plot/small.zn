@@ -213,6 +213,7 @@ Color _shade(this Pie[S PlotStyle], number Int) {
 Drawn draw(this Pie[S PlotStyle], size Size, input Input) mut {
 	d Drawn();
 	this.hovered = Int(0);
+	this.pressed = Bool(false);
 	box Box = this.style:chart();
 	d!box(Rect(0, 0, size), box);
 	inner Rect = box:inner(size);

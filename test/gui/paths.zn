@@ -47,6 +47,9 @@ Unit paths(this Checks) mut {
 	this!golden("paths", render(d, size));
 	empty gui$Path();
 	empty!gui$close();
+	bare gui$Path(List(gui$Point));
+	bare!gui$close();
+	this!check(bare.figures:isEmpty(), "a path through no points has no figure");
 	empty!gui$lineTo(gui$Point(gui$unbounded, 3));
 	empty!gui$lineTo(gui$Point(3, 3));
 	e gui$Drawn();

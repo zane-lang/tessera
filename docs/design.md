@@ -1,6 +1,6 @@
 # tessera design
 
-tessera gives Zane a widget-based, immediate-mode GUI library. Users define every widget, layouts included, and the same app code runs as a desktop program and as a plugin loaded by a host. This document records the design of the `gui`, `desktop` and `layout` packages and the decisions behind it. The language rules the design relies on live in the [Zane specification](https://github.com/zane-lang/spec); this document cites them by file and section and does not restate them.
+tessera gives Zane a widget-based, immediate-mode GUI library. Users define every widget, layouts included, and the same app code runs as a desktop program and as a plugin loaded by a host. This document records the design of the `gui`, `desktop`, `layout` and `plot` packages and the decisions behind it. The language rules the design relies on live in the [Zane specification](https://github.com/zane-lang/spec); this document cites them by file and section and does not restate them.
 
 ## 1. Goals and scope
 

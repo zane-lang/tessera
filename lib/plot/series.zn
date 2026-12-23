@@ -354,7 +354,7 @@ Series._between(drawn _Kind, xs List[Float], lows List[Float], highs List[Float]
 /// at the numbers of its column and its row, counted from 1.
 Series.heatmap(values List[Float], columns Int) {
 	across Int = math$max(columns, Int(1));
-	rows Int = values:size() / across;
+	rows Int = (values:size() + across - 1) / across;
 	return Series.heatmap(values, columns, Range(Float(0.5), Float(across) + 0.5), Range(Float(0.5), Float(math$max(rows, Int(1))) + 0.5));
 }
 
@@ -364,7 +364,7 @@ Series.heatmap(values List[Float], columns Int, x Range, y Range) {
 	series._columns = math$max(columns, Int(1));
 	series._from = x.from;
 	series._wide = x:span() / Float(series._columns);
-	series._tall = y:span() / Float(math$max(values:size() / series._columns, Int(1)));
+	series._tall = y:span() / Float(math$max((values:size() + series._columns - 1) / series._columns, Int(1)));
 	// The lower edge of the first row.
 	series._step = y.from;
 	return series;
@@ -445,6 +445,9 @@ Series centered(this Series, value Float) {
 	in(this._ys) {
 		(v);
 		all = all:with(v);
+	}
+	if(all:isEmpty()) {
+		return changed;
 	}
 	reach Float = math$max(math$abs(all.from - value), math$abs(all.to - value));
 	changed.levels = Range(value - reach, value + reach);
@@ -943,21 +946,26 @@ List[Point] _reduced(this Series, x Axis, y Axis, size Size) {
 		kept!_column(this, next, range[2]);
 		in(kept.numbers) {
 			(i);
-			out!push(_place(x, y, size, this:x(i), this:y(i)));
+			out!_join(_place(x, y, size, this:x(i), this:y(i)), this.steps);
 		}
 		return out;
 	}
 	loop(range[1], range[2]) {
 		(i);
-		p Point = _place(x, y, size, this:x(i), this:y(i));
-		if(this.steps and 0 < out:size()) {
-			if(_finite(p) and _finite(out[out:size()])) {
-				out!push(Point(p.x, out[out:size()].y));
-			}
-		}
-		out!push(p);
+		out!_join(_place(x, y, size, this:x(i), this:y(i)), this.steps);
 	}
 	return out;
+}
+
+// Adds `p`. A line in steps first keeps the height of the last point up to `p`.
+Unit _join(this List[Point], p Point, steps Bool) mut {
+	if(steps and 0 < this:size()) {
+		if(_finite(p) and _finite(this[this:size()])) {
+			this!push(Point(p.x, this[this:size()].y));
+		}
+	}
+	this!push(p);
+	return Unit();
 }
 
 // The numbers of the points that a reduction keeps.

@@ -91,9 +91,12 @@ static stbtt_int16 tessera_unit(double v) { return (stbtt_int16)floor((v < -3276
 static void tessera_turn(stbtt_vertex *v, int count, float turn) {
   double c = cos(turn), s = sin(turn);
   for (int i = 0; i < count; i++) {
-    double x = v[i].x, y = v[i].y, cx = v[i].cx, cy = v[i].cy, cx1 = v[i].cx1, cy1 = v[i].cy1;
+    double x = v[i].x, y = v[i].y, cx = v[i].cx, cy = v[i].cy;
     v[i].x = tessera_unit(x * c + y * s), v[i].y = tessera_unit(y * c - x * s);
     v[i].cx = tessera_unit(cx * c + cy * s), v[i].cy = tessera_unit(cy * c - cx * s);
+    /* stb_truetype sets the second control point of a cubic curve only. */
+    if (v[i].type != STBTT_vcubic) continue;
+    double cx1 = v[i].cx1, cy1 = v[i].cy1;
     v[i].cx1 = tessera_unit(cx1 * c + cy1 * s), v[i].cy1 = tessera_unit(cy1 * c - cx1 * s);
   }
 }
@@ -102,8 +105,9 @@ static void tessera_turn(stbtt_vertex *v, int count, float turn) {
 static void tessera_bounds(const stbtt_vertex *v, int count, int box[4]) {
   box[0] = box[1] = 32767, box[2] = box[3] = -32768;
   for (int i = 0; i < count; i++) {
-    int xs[3] = {v[i].x, v[i].cx, v[i].cx1}, ys[3] = {v[i].y, v[i].cy, v[i].cy1};
     int points = v[i].type == STBTT_vcubic ? 3 : v[i].type == STBTT_vcurve ? 2 : 1;
+    int xs[3] = {v[i].x, v[i].cx, 0}, ys[3] = {v[i].y, v[i].cy, 0};
+    if (points == 3) xs[2] = v[i].cx1, ys[2] = v[i].cy1;
     for (int k = 0; k < points; k++) {
       if (xs[k] < box[0]) box[0] = xs[k];
       if (ys[k] < box[1]) box[1] = ys[k];

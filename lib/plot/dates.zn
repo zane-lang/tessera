@@ -48,6 +48,19 @@ Float _monthStart(count Int) {
 	return Float(era * 146097 + inEra - 719468) * 86400.0;
 }
 
+// The moment rounded to the digits that `_clock` shows for `step`, so a rounded
+// fraction carries into the seconds, the minutes and the date.
+_Moment._shown(seconds Float, step Float) {
+	if(step < 1.0) {
+		scale Float = _power(_digits(step));
+		return _Moment(math$floor(seconds * scale + 0.5) / scale);
+	}
+	return _Moment(seconds);
+}
+
+// The digits after the point in a time of day with steps of `step` seconds.
+Int _digits(step Float) => math$max(Int(1), ~_magnitude(step));
+
 // `a / b` rounded down.
 Int _quotient(a Int, b Int) {
 	q Int = a / b;
@@ -74,7 +87,7 @@ String _clock(this _Moment, step Float) {
 		text = text + ":" + _two(math$mod(whole, 60));
 	}
 	if(step < 1.0) {
-		fraction String = _decimal(this.second - Float(whole), math$max(Int(1), ~_magnitude(step)));
+		fraction String = _decimal(this.second - Float(whole), _digits(step));
 		text = text + fraction:slice(2, fraction:byteCount() - 1);
 	}
 	return text;

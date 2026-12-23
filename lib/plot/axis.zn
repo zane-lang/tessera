@@ -185,7 +185,7 @@ String text(this Axis, value Float) {
 		moment _Moment(value + this.zone);
 		span Float = this.range:span();
 		if(span < 60.0) {
-			return moment:_clock(Float(0.001));
+			return _Moment._shown(value + this.zone, Float(0.001)):_clock(Float(0.001));
 		}
 		if(span < 17280000.0) {
 			return moment:_date() + " " + moment:_clock(Float(1));
@@ -260,12 +260,9 @@ List[Tick] _decades(this Axis, count Int) {
 	low Int = _magnitude(this.range.from);
 	high Int = _magnitude(this.range.to);
 	decades Float = _log10(this.range.to / this.range.from);
-	if(decades < 1.5) {
-		return this:_even(count);
-	}
 	stride Int = Int.truncate(math$ceil(decades / Float(count)));
 	parts List[Float] = List([Float(1)]);
-	if(decades * 3.0 < Float(count)) {
+	if(decades < 1.5 or decades * 3.0 < Float(count)) {
 		parts = List([Float(1), Float(2), Float(5)]);
 	}
 	ticks List[Tick] = List(Tick);
@@ -279,6 +276,10 @@ List[Tick] _decades(this Axis, count Int) {
 				ticks!push(Tick(at, _plain(at, k)));
 			}
 		}
+	}
+	// A range such as 3 to 9 holds too few of these values.
+	if(decades < 1.5 and ticks:size() < 3) {
+		return this:_even(count);
 	}
 	return ticks;
 }
@@ -327,7 +328,7 @@ List[Tick] _moments(this Axis, count Int) {
 		(at);
 		// Half a millionth of a step keeps a rounding error from falling into the
 		// second before.
-		moment _Moment(at + step * 0.0000005);
+		moment _Moment._shown(at + step * 0.0000005, step);
 		text String = moment:_clock(step);
 		if(~(step < 86400.0) or 60.0 <= step and moment.second < 1.0) {
 			text = String(moment.day) + " " + _months[moment.month];

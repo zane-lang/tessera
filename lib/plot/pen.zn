@@ -14,6 +14,8 @@ type _Pen = struct {
 	_high Point;
 	_last Point;
 	_down Bool;
+	// Whether the last part reaches `_last`.
+	_joined Bool;
 }
 
 // A pen for a plot area of `size`, with `margin` around it.
@@ -23,6 +25,7 @@ _Pen(size Size, margin Px) => init{
 	_high = Point(size.width + margin, size.height + margin);
 	_last = Point(0, 0);
 	_down = Bool(false);
+	_joined = Bool(false);
 }
 
 // Ends the line, so the next point starts a new one.
@@ -38,8 +41,8 @@ Unit to(this _Pen, p Point) mut {
 	}
 	if(~this._down) {
 		this._down = Bool(true);
+		this._joined = Bool(false);
 		this._last = p;
-		this.parts!push(List([p]));
 		return Unit();
 	}
 	from Point = this._last;
@@ -67,16 +70,16 @@ Unit to(this _Pen, p Point) mut {
 	}
 	this._last = p;
 	if(leave < enter) {
-		this.parts!push(List([p]));
+		this._joined = Bool(false);
 		return Unit();
 	}
-	if(Float(0) < enter) {
+	if(~this._joined) {
 		this.parts!push(List([from + by * enter]));
 	}
+	this._joined = ~(leave < Float(1));
 	number Int = this.parts:size();
 	if(leave < Float(1)) {
 		this.parts[number]!push(from + by * leave);
-		this.parts!push(List([p]));
 		return Unit();
 	}
 	this.parts[number]!push(p);
@@ -184,42 +187,49 @@ Unit to(this _Fill, x Float, a Float, b Float) mut {
 	if(~_finite(x) or ~_finite(a) or ~_finite(b)) {
 		return this!lift();
 	}
-	if(~this._down) {
-		this._down = Bool(true);
-		this.parts!push(_Area());
-		this!_put(x, a, b);
-	}
 	fromX Float = this._x;
 	fromA Float = this._a;
 	fromB Float = this._b;
-	if(fromX < x) {
-		// The places where a line crosses an edge, as parts of the way.
-		cuts List[Float] = List([Float(1)]);
-		in(List([(this._left - fromX) / (x - fromX), (this._right - fromX) / (x - fromX), (this._low - fromA) / (a - fromA), (this._high - fromA) / (a - fromA), (this._low - fromB) / (b - fromB), (this._high - fromB) / (b - fromB)])) {
-			(t);
-			if(Float(0) < t and t < Float(1)) {
-				cuts!push(t);
-			}
-		}
-		cuts!sort();
-		in(cuts) {
-			(t);
-			this!_put(fromX + (x - fromX) * t, fromA + (a - fromA) * t, fromB + (b - fromB) * t);
-		}
-	}
-	if(~(fromX < x)) {
+	// An area runs from left to right, so a step to the left is a part of its own.
+	back Bool = this._down and x < fromX;
+	if(~this._down or back) {
+		this.parts!push(_Area());
 		this!_put(x, a, b);
 	}
+	if(this._down and ~back) {
+		this!_run(fromX, fromA, fromB, x, a, b);
+	}
+	if(back) {
+		this!_run(x, a, b, fromX, fromA, fromB);
+		this.parts!push(_Area());
+		this!_put(x, a, b);
+	}
+	this._down = Bool(true);
 	this._x = x;
 	this._a = a;
 	this._b = b;
 	return Unit();
 }
 
+// Adds the area from `fromX`, which the last part already holds, to `x`.
+Unit _run(this _Fill, fromX Float, fromA Float, fromB Float, x Float, a Float, b Float) mut {
+	// The places where a line crosses an edge, as parts of the way.
+	cuts List[Float] = List([Float(1)]);
+	in(List([(this._left - fromX) / (x - fromX), (this._right - fromX) / (x - fromX), (this._low - fromA) / (a - fromA), (this._high - fromA) / (a - fromA), (this._low - fromB) / (b - fromB), (this._high - fromB) / (b - fromB)])) {
+		(t);
+		if(Float(0) < t and t < Float(1)) {
+			cuts!push(t);
+		}
+	}
+	cuts!sort();
+	in(cuts) {
+		(t);
+		this!_put(fromX + (x - fromX) * t, fromA + (a - fromA) * t, fromB + (b - fromB) * t);
+	}
+	return Unit();
+}
+
 Unit _put(this _Fill, x Float, a Float, b Float) mut {
-	this._x = x;
-	this._a = a;
-	this._b = b;
 	number Int = this.parts:size();
 	if(x < this._left - 0.001 or this._right + 0.001 < x) {
 		return Unit();

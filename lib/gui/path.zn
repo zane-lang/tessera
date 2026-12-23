@@ -14,8 +14,14 @@ type Path = struct {
 
 Path() => init{ figures = List(List[Point]); }
 
-/// The closed outline through `points`.
-Path(points List[Point]) => init{ figures = List([points]); }
+/// The closed outline through `points`. Without points the path has no figure.
+Path(points List[Point]) {
+	figures List[List[Point]] = List(List[Point]);
+	if(~points:isEmpty()) {
+		figures!push(points);
+	}
+	return init{ figures; }
+}
 
 /// Starts a figure at `p`.
 Unit moveTo(this Path, p Point) mut {

@@ -667,16 +667,30 @@ ColorMap _mapOf(this Plot[S PlotStyle], number Int) {
 	return this.style:heat();
 }
 
+// `v`, or `other` when `v` is not a number.
+Float _orElse(v Float, other Float) {
+	if(v == v) {
+		return v;
+	}
+	return other;
+}
+
 // The coloured range of an annotation.
 Unit _ground(this Drawn, a Annotation, x Axis, y Axis, size Size, color Color) mut {
+	if(~(a.at == a.at) or ~(a.to == a.to)) {
+		return Unit();
+	}
+	// A logarithmic axis has no place for a negative end, so that end lies outside
+	// the plot area on the side of the small values.
 	if(a._mark == _Mark.columns) {
-		from Float = _edge((size.width * x:position(a.at)).value, size.width.value);
-		to Float = _edge((size.width * x:position(a.to)).value, size.width.value);
+		from Float = _edge(_orElse(size.width.value * x:position(a.at), ~Float(2)), size.width.value);
+		to Float = _edge(_orElse(size.width.value * x:position(a.to), ~Float(2)), size.width.value);
 		this!rect(Rect(Px(from), 0, Px(to - from), size.height), color:fade(Float(0.14)));
 	}
 	if(a._mark == _Mark.rows) {
-		from Float = _edge(_heightOf(y, size, a.to), size.height.value);
-		to Float = _edge(_heightOf(y, size, a.at), size.height.value);
+		below Float = size.height.value + 2.0;
+		from Float = _edge(_orElse(_heightOf(y, size, a.to), below), size.height.value);
+		to Float = _edge(_orElse(_heightOf(y, size, a.at), below), size.height.value);
 		this!rect(Rect(0, Px(from), size.width, Px(to - from)), color:fade(Float(0.14)));
 	}
 	return Unit();

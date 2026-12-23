@@ -38,6 +38,9 @@ Unit linearTicks(this Checks) mut {
 Unit otherTicks(this Checks) mut {
 	this!same(joined(Axis.logarithmic("", Range(Float(1), Float(1000))):ticks(Int(4))), "|1|10|100|1000");
 	this!same(joined(Axis.time("", Range(Float(0), Float(86400))):ticks(Int(4))), "|1 Jan|06:00|12:00|18:00|2 Jan");
+	this!same(joined(Axis.logarithmic("", Range(Float(1), Float(10))):ticks(Int(4))), "|1|2|5|10");
+	this!same(joined(Axis.logarithmic("", Range(Float(3), Float(9))):ticks(Int(3))), "|4|6|8");
+	this!same(Axis.time("", Range(Float(0), Float(10))):text(Float(59.9996)), "00:01:00.000");
 	names Axis = Axis.categories("", List([String("a"), String("b"), String("c")]));
 	this!same(joined(names:ticks(Int(1))), "|a|b|c");
 	return Unit();
@@ -101,6 +104,19 @@ Unit statistics(this Checks) mut {
 	return Unit();
 }
 
+// Whether a line of the plot runs neither along a row nor along a column.
+Bool slanted(p Plot[ChartStyle]) {
+	copy Plot[ChartStyle] = p;
+	found Bool = Bool(false);
+	in(copy!draw(frame(), still()):gui$primitives(Float(1))) {
+		(part);
+		if(part.shape == gui$Primitive.line and 1.0 < math$abs(part.x1 - part.x0) and 1.0 < math$abs(part.y1 - part.y0)) {
+			found = Bool(true);
+		}
+	}
+	return found;
+}
+
 Unit reduction(this Checks) mut {
 	values List[Float] = List(Float);
 	loop(100000) {
@@ -110,5 +126,16 @@ Unit reduction(this Checks) mut {
 	values[50000] = Float(5);
 	big Plot[ChartStyle] = Plot(List([Series.samples(values)]));
 	this!check(partsOf(big) < 2500, "a line of 100000 points draws few primitives");
+	// Many points close together, and then a wide gap.
+	xs List[Float] = table(Int(5000), Float(i Float) => i / 5000.0);
+	ys List[Float] = table(Int(5000), Float(i Float) => i * 0.0);
+	xs!push(Float(10));
+	ys!push(Float(5));
+	this!check(~slanted(Plot(List([Series.points(xs, ys):stepped()]))), "a reduced line in steps has no slanted segment");
+	rows Series = Series.heatmap(List([Float(1), Float(2), Float(3)]), Int(2), Range(Float(0), Float(2)), Range(Float(0), Float(4)));
+	grid Plot[ChartStyle] = Plot(List([rows]));
+	grid!draw(frame(), still());
+	this!check(grid.y.range.to < 5.0, "an incomplete last row stays in the range of a heatmap");
+	this!check(Series.heatmap(List([missing]), Int(1)):centered(Float(0)).levels:isEmpty(), "a heatmap without values has no levels");
 	return Unit();
 }
