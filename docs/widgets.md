@@ -135,6 +135,7 @@ A password field is a `TextField` that draws a dot for each character, and a sea
 | `FilterCurve` | A frequency response with one draggable point per band, as in an equalizer | 2 |
 | `ParamList` | Every parameter in `ParamsKind.list` with a matching control, as a finished GUI for a new plugin | 2 |
 | `PresetBar` | The preset's name with buttons for the previous and the next preset | 2 |
+| `StripKnob` | A knob drawn from an image that holds one frame for each position; the widget moves the whole image so that `d!add` clips it to one frame. The GPU takes at most 8192 pixels a side, which limits the number of frames in one column | 3 |
 | `ModMatrix` | A table of modulation sources, targets and amounts | 3 |
 | `PianoRoll` | Notes on a grid of time and pitch | 3 |
 
@@ -214,4 +215,4 @@ One part still needs a design decision before the displays of `clap` start:
 | [iPlug2's example of all controls](https://github.com/iPlug2/iPlug2/blob/master/Examples/IPlugControls/IPlugControls.cpp) | Compared; it added `Marks`, `Led` and `Plot` |
 | [ARIA Authoring Practices patterns](https://www.w3.org/WAI/ARIA/apg/patterns/) | Compared; it added `Breadcrumb` |
 
-Some widgets of these sources are left out of the plan. An avatar, a rating, a chip and a card are each a `Box` with content, so a program writes them in a few lines. Web views, video and a code editor each need a large engine of their own. Knobs drawn from image strips need a command that draws a part of an image, which `gui$Drawn` lacks.
+Some widgets of these sources are left out of the plan. An avatar, a rating, a chip and a card are each a `Box` with content, so a program writes them in a few lines. Web views, video and a code editor each need a large engine of their own.
