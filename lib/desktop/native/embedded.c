@@ -142,6 +142,8 @@ tessera_embedded *tessera_embedded_new(tessera_windows *windows) {
   return e;
 }
 
+bool tessera_embedded_is_open(tessera_embedded *e) { return is_open(e); }
+
 void tessera_embedded_close(tessera_embedded *e) {
   guard(e);
   tessera_view_close(&e->view);
