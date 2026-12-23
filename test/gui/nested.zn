@@ -4,7 +4,7 @@ import std.core$;
 import gui;
 import tasklist;
 
-// A form that holds a whole main widget, the task list of `bin/tasks`, between
+// A form that holds a whole main widget, `tasklist$TaskList`, between
 // two controls of its own. It moves the keyboard focus through all of them.
 type Notebook = struct {
 	name gui$TextField[gui$DefaultStyle];

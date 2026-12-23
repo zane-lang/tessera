@@ -20,18 +20,31 @@ type Session = struct {
 	_asking Bool;
 	// The window's size in the last frame.
 	_window Size;
-	// Whether the last input held an event or a new window size, which one more
-	// frame follows.
+	// Whether the last frame had an event, a new window size or a change of the
+	// popups.
 	_stirred Bool;
-	// Whether the last frame needed another frame within `_restAfter()`.
-	_moving Bool;
+	// The number of frames in a row that had none of these and the same picture as
+	// the frame before.
+	_quiet Int;
 }
 
-// A time without frames is a rest when it is longer than this many seconds and
-// the frame before it needed no other frame within them.
-Float _restAfter() => Float(0.1);
+// The number of unchanged frames in a row after which the picture rests.
+Int _restAfter() => Int(2);
 
-Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _releases = _Releases(); _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); _window = Size(0, 0); _stirred = Bool(true); _moving = Bool(true); }
+// The seconds from one check of a resting picture to the next.
+Float _checkAfter() => Float(0.1);
+
+// The most time that a check passes to the widgets. A check may come later than
+// `_checkAfter()`, for example at the next tick of a plugin host's timer, and the
+// widgets then still receive the whole time. A longer pause, as after the
+// window with a resting picture was hidden, passes this much.
+Float _longestCheck() => Float(0.2);
+
+// The most time that the first step of an animation covers: one frame of a
+// display that shows 60 a second.
+Float _firstStep() => Float(1) / Float(60);
+
+Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _releases = _Releases(); _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); _window = Size(0, 0); _stirred = Bool(true); _quiet = Int(0); }
 
 /// A new session for the same widgets, as for a window that closed and opens
 /// again. A press that a widget still holds from the old window ends.
@@ -47,14 +60,14 @@ Session restarted(this Session) {
 Bool isAsking(this Session) => this._asking;
 
 /// The input of the next frame in a window of the size `window`. `time` is the
-/// frame's time in seconds, of any clock that never runs backwards. The first
-/// frame has a delta of 0, and so has a frame that ends a rest: more than a
-/// tenth of a second in which the runner drew nothing, because the frame before
-/// needed no other within that time.
+/// frame's time in seconds, of any clock that never runs backwards. The input's
+/// delta is the time since the previous frame, and 0 in the first frame. While the
+/// picture rests (`paced`), the delta is at most 0.2 seconds. `Glide` keeps an
+/// animation that starts then from jumping.
 Input input(this Session, events List[Event], window Size, time Float) mut {
 	delta Float = Float(0);
-	if(this._timed and (this._moving or time - this._time <= _restAfter())) {
-		delta = time - this._time;
+	if(this._timed) {
+		delta = this:_passed(time - this._time);
 	}
 	admitted List[Event] = this!_admitted(events);
 	input Input = Input._shown(this._pointer, admitted, time, delta, this._modifiers, window, this._popups);
@@ -71,6 +84,14 @@ Input input(this Session, events List[Event], window Size, time Float) mut {
 	this._window = window;
 	this._timed = Bool(true);
 	return input;
+}
+
+// The delta of a frame that begins `gap` seconds after the previous frame.
+Float _passed(this Session, gap Float) {
+	if(this._quiet < _restAfter()) {
+		return gap;
+	}
+	return math$min(gap, _longestCheck());
 }
 
 // The events of `events` that reach the widgets while a file dialog may be open.
@@ -95,9 +116,8 @@ Bool _isAnswer(e Event) => match (e) {
 }
 
 /// Records the popups of the drawing `d`, which the user sees now, and returns
-/// the requests of its widgets. One more frame follows a frame with an event, a
-/// new window size or a change of the popups, because a widget that drew before
-/// the change shows it only then.
+/// the requests of its widgets. The runner passes the `wake` of the requests to
+/// `paced`, which returns the seconds until the next frame.
 Requests shown(this Session, d Drawn) mut {
 	found _Survey(this._pointer);
 	found!_walk(d, _Place.window(Float(1)));
@@ -108,10 +128,7 @@ Requests shown(this Session, d Drawn) mut {
 		popups!push(_Popup(popup.rect, popup.modal, popup.opened));
 	}
 	asked Requests = found.asked;
-	if(this._stirred or ~_samePopups(popups, this._popups)) {
-		asked.wake = Float(0);
-	}
-	this._moving = asked.wake <= _restAfter();
+	this._stirred = this._stirred or ~_samePopups(popups, this._popups);
 	this._popups = popups;
 	asking Bool = this._asking;
 	if(asking) {
@@ -119,6 +136,24 @@ Requests shown(this Session, d Drawn) mut {
 	}
 	this._asking = asking or 0 < asked.files:size();
 	return asked;
+}
+
+/// The most seconds until the next frame, or until an event. A runner calls this
+/// after `shown`. `same` is whether the window showed the frame's
+/// picture before, and `wake` is the widgets' request. The next frame
+/// follows at once after a new picture, an event, a new window size or a change of
+/// the popups, because a widget that drew before the change shows it only then.
+/// After two frames in a row without any of these, the picture rests: the next
+/// frame follows after `wake`, and after a tenth of a second at the latest.
+Float paced(this Session, same Bool, wake Float) mut {
+	this._quiet = this._quiet + 1;
+	if(~same or this._stirred) {
+		this._quiet = Int(0);
+	}
+	if(this._quiet < _restAfter()) {
+		return Float(0);
+	}
+	return math$min(wake, _checkAfter());
 }
 
 Bool _samePopups(a List[_Popup], b List[_Popup]) {
@@ -148,8 +183,8 @@ type Requests = struct {
 	paste Bool;
 	// The question for a file dialog, or an empty list.
 	files List[FileQuery];
-	// The most seconds until the next frame: 0 for a frame as soon as the display
-	// can show one, and infinity when only an event needs one.
+	// The earliest request for a frame (`d!wake`), in seconds from this frame, or
+	// infinity without one.
 	wake Float;
 }
 

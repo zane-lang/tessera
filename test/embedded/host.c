@@ -105,6 +105,20 @@ void test_offer(test_host *host, zane_bytes uris) {
   XSync(host->display, False);
 }
 
+void test_paint(test_host *host, int64_t view) {
+  Display *d = host->display;
+  XGCValues values = {.foreground = 0x00ff00};
+  GC gc = XCreateGC(d, (Window)view, GCForeground, &values);
+  XFillRectangle(d, (Window)view, gc, 0, 0, 10000, 10000);
+  XFreeGC(d, gc);
+  XSync(d, False);
+}
+
+void test_expose(test_host *host, int64_t view) {
+  XClearArea(host->display, (Window)view, 0, 0, 0, 0, True);
+  XSync(host->display, False);
+}
+
 bool test_visible(test_host *host, int64_t view) {
   XWindowAttributes a;
   return XGetWindowAttributes(host->display, (Window)view, &a) && a.map_state == IsViewable;

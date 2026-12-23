@@ -46,7 +46,7 @@ typedef struct {
 } window;
 
 /* When the next frame may be drawn: at once after an event, or at the time that
-   the app requested, but not too soon after the last frame. */
+   the last frame set, but not too soon after the last frame. */
 static double next_frame(const window *w) {
   return fmax(w->view.event_count > 0 ? 0.0 : w->due, w->began + SHORTEST_FRAME);
 }
@@ -67,6 +67,7 @@ static void frame(window *w) {
      on the GPU and not on the app: a hidden window would otherwise run its
      animations without a pause. */
   double retry = tessera_gpu_retry(v->gpu);
+  v->stale = !isinf(retry);
   w->due = w->began + (isinf(retry) ? v->wake : retry);
   if (tessera_gpu_error(v->gpu) != NULL) w->closed = true;
 }
@@ -75,9 +76,13 @@ static PuglStatus on_event(PuglView *view, const PuglEvent *event) {
   window *w = puglGetHandle(view);
   switch (event->type) {
     case PUGL_UPDATE:
-      if (is_due(w)) puglObscureView(view);
+      /* The frame may leave the window as it is, so it runs without
+         `puglObscureView`: a `PUGL_EXPOSE` then always comes from the window system,
+         and the frame that handles it draws. */
+      if (is_due(w) && puglGetVisible(view)) frame(w);
       break;
     case PUGL_EXPOSE:
+      tessera_view_event(&w->view, event);
       frame(w);
       break;
     case PUGL_LOOP_ENTER:
@@ -131,8 +136,7 @@ static void run(window *w, tessera_windows *windows, const char *title, double w
   windows->window = v->gpu;
   windows->view = v;
   puglShow(v->view, PUGL_SHOW_RAISE);
-  /* Whether a frame was due and pugl sent no `PUGL_EXPOSE`, as while the window is
-     hidden. An event ends that. */
+  /* Whether a frame was due and did not run, as while the window is hidden. */
   bool stalled = false;
   while (!w->closed) {
     tessera_view_poll(v);
@@ -173,6 +177,10 @@ zane_bytes tessera_picked(tessera_windows *windows) { return windows->view != NU
 
 void tessera_ask(tessera_windows *windows, int32_t action, zane_bytes title, zane_bytes name, zane_bytes folder, zane_bytes filters) {
   if (windows->view != NULL) tessera_view_ask(windows->view, action, title, name, folder, filters);
+}
+
+bool tessera_is_shown(tessera_windows *windows, zane_span quads) {
+  return windows->view != NULL && tessera_view_shows(windows->view, quads);
 }
 
 void tessera_respond(tessera_windows *windows, int32_t cursor, bool copied, zane_bytes text, bool paste, double wake) {
