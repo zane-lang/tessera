@@ -1,0 +1,85 @@
+package test;
+
+import std.core$;
+import gui;
+
+// Checks of widgets that a container leaves undrawn while the user lets go of
+// the mouse button, so that no release reaches them.
+
+// Ten rows with a button each, which count the clicks on them.
+type Buttons = struct {
+	buttons List[gui$Button[gui$DefaultStyle]];
+	clicks Int;
+}
+
+Buttons() {
+	buttons List[gui$Button[gui$DefaultStyle]] = List(gui$Button[gui$DefaultStyle]);
+	loop(10) {
+		(i);
+		buttons!push(gui$Button(String(i)));
+	}
+	return init{ buttons; clicks = Int(0); }
+}
+
+Int rowCount(this Buttons) => this.buttons:size();
+
+gui$Drawn drawRow(this Buttons, row Int, size gui$Size, input gui$Input) mut {
+	button gui$Button[gui$DefaultStyle] = this.buttons[row];
+	d gui$Drawn = button!gui$draw(size, input);
+	this.buttons[row] = button;
+	if(button.clicked) {
+		this.clicks = this.clicks + 1;
+	}
+	return d;
+}
+
+Unit missedReleases(this Checks) mut {
+	// A row scrolls away while the user holds its button.
+	size gui$Size(100, 60);
+	session gui$Session();
+	list gui$VirtualList[Buttons, gui$DefaultStyle] = gui$VirtualList(Buttons(), 20);
+	list!gui$draw(size, session!gui$input(List([dragTo(10, 10), press(10, 10)]), size, Float(0)));
+	list!gui$draw(size, session!gui$input(List([wheelBy(100)]), size, Float(1)));
+	list!gui$draw(size, session!gui$input(List([letGo(10, 10)]), size, Float(2)));
+	list!gui$draw(size, session!gui$input(List([dragTo(10, 50), press(10, 50), wheelBy(~100)]), size, Float(3)));
+	list!gui$draw(size, session!gui$input(List([dragTo(10, 10), letGo(10, 10)]), size, Float(4)));
+	this!check(list.rows.clicks == 0, "a button that missed the release of its press takes no later release");
+
+	// The user still holds the button when the row returns.
+	list!gui$draw(size, session!gui$input(List([press(10, 10)]), size, Float(5)));
+	list!gui$draw(size, session!gui$input(List([wheelBy(100)]), size, Float(6)));
+	list!gui$draw(size, session!gui$input(List([wheelBy(~100)]), size, Float(7)));
+	list!gui$draw(size, session!gui$input(List([letGo(10, 10)]), size, Float(8)));
+	this!check(list.rows.clicks == 1, "a button that missed no release takes the release of its press");
+
+	// Each widget below draws in the frame of the press, not in the frame of the
+	// release, and then in a frame in which the pointer moves.
+	wide gui$Size(160, 24);
+	slider gui$Slider[gui$DefaultStyle] = gui$Slider(Float(0.5));
+	field gui$TextField[gui$DefaultStyle] = gui$TextField("abcdef");
+	area gui$TextArea[gui$DefaultStyle] = gui$TextArea("abcdef");
+	zoom gui$Zoom[gui$Divider[gui$DefaultStyle]] = gui$Zoom(gui$Divider());
+	trail gui$Breadcrumb[gui$DefaultStyle] = gui$Breadcrumb(List([String("Home"), String("Sounds")]));
+	moves gui$Session();
+	first gui$Input = moves!gui$input(List([dragTo(9, 10), press(9, 10)]), wide, Float(0));
+	slider!gui$draw(wide, first);
+	field!gui$draw(wide, first);
+	area!gui$draw(wide, first);
+	zoom!gui$draw(wide, first);
+	trail!gui$draw(wide, first);
+	value Float = slider.value;
+	moves!gui$input(List([letGo(9, 10)]), wide, Float(1));
+	later gui$Input = moves!gui$input(List([dragTo(90, 10), dragTo(10, 10), letGo(10, 10)]), wide, Float(2));
+	moved gui$Input = moves!gui$input(List([dragTo(90, 10)]), wide, Float(3));
+	slider!gui$draw(wide, moved);
+	field!gui$draw(wide, moved);
+	area!gui$draw(wide, moved);
+	zoom!gui$draw(wide, moved);
+	trail!gui$draw(wide, later);
+	this!check(slider.value == value and ~slider:gui$dragging(), "a slider ends a drag whose release it missed");
+	this!check(field:gui$selection() == "", "a text field ends a selection whose release it missed");
+	this!check(area:gui$selection() == "", "a text area ends a selection whose release it missed");
+	this!check(samePoint(zoom.offset, gui$Point(0, 0)), "a zoom ends a pan whose release it missed");
+	this!check(trail.clicked == 0, "a link that missed the release of its press takes no later release");
+	return Unit();
+}

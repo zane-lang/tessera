@@ -127,6 +127,10 @@ type Input = struct {
 	_modifiers Modifiers;
 	// The modifier keys before the first event of the frame.
 	_before Modifiers;
+	// How many releases of a mouse button the session had seen before the first
+	// event of the frame and after the last event (`_missed`).
+	_releases Int;
+	_releasesAfter Int;
 	// The widget's origin and scale in the window, and the window's size.
 	_origin Point;
 	_scale Float;
@@ -172,7 +176,7 @@ Input._shown(pointer Point, events List[Event], time Float, delta Float, modifie
 }
 
 Input._made(events List[Event], from Point, to Point, covered Bool, time Float, delta Float, modifiers Modifiers, origin Point, window Size, all List[Event], popups List[_Popup]) =>
-	init{ events; _from = from; _to = to; _covered = covered; _time = time; _delta = delta; _modifiers = modifiers; _before = modifiers; _origin = origin; _scale = Float(1); _window = window; _all = all; _popups = popups; }
+	init{ events; _from = from; _to = to; _covered = covered; _time = time; _delta = delta; _modifiers = modifiers; _before = modifiers; _releases = Int(0); _releasesAfter = Int(0); _origin = origin; _scale = Float(1); _window = window; _all = all; _popups = popups; }
 
 // The input that the popups after number `last` leave to the widgets beneath
 // them. `this` is in the window's coordinates.
@@ -213,6 +217,18 @@ Point _after(e Event, at Point) => match (e) {
 Modifiers _heldAfter(e Event, held Modifiers) => match (e) {
 	m modifiers => m;
 	[motion, press, release, wheel, key, text, paste, drop, picked] => held;
+}
+
+// Whether the user let go of a mouse button while the widget received no input,
+// as in a container that leaves the widget undrawn. `seen` is the
+// `_releasesAfter` of the last input that the widget received. A widget
+// that holds a press then drops it, because the user may have ended that press.
+// An input that no session made counts no releases, and so never misses one.
+Bool _missed(this Input, seen Int) => ~(this._releases == seen);
+
+Bool _isRelease(e Event) => match (e) {
+	release => Bool(true);
+	[motion, press, wheel, key, text, paste, modifiers, drop, picked] => Bool(false);
 }
 
 /// The input for a child at `r`: every position shifted by the top-left

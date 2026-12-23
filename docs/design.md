@@ -292,7 +292,7 @@ A parent that draws a popup itself, without `overlay`, passes the widgets beneat
 
 ### 5.3 The runner keeps no widget state
 
-The runner keeps the pointer's position, the modifier keys and the last frame's popups in a `gui$Session`, and nothing that belongs to a widget. Each frame, the runner reads the clock, collects the window's events into a `gui$Input`, calls `app!frame(input, size)` with the window's size, and renders the returned `gui$Drawn`. `session!input(events, size, time)` makes the input, and `session!shown(d)` records the popups of the drawing.
+The runner keeps the pointer's position, the modifier keys, the number of releases of a mouse button and the last frame's popups in a `gui$Session`, and nothing that belongs to a widget. Each frame, the runner reads the clock, collects the window's events into a `gui$Input`, calls `app!frame(input, size)` with the window's size, and renders the returned `gui$Drawn`. `session!input(events, size, time)` makes the input, and `session!shown(d)` records the popups of the drawing.
 
 A widget sends the runner a request through its drawing, the only output of `draw`, and `shown` returns the requests:
 
@@ -375,6 +375,8 @@ this.save.focused = next == 2;
 ```
 
 `gui$Clickable` and `gui$Draggable` hold the state of a click and of a drag. They draw nothing: a widget holds one, calls `update(r, input)` once per frame, and reads its fields, such as `clicked`, `held` and `moved`. `gui$Click` counts the clicks in a row, so a widget finds a double-click in `count`.
+
+A container may leave a widget undrawn while the user holds the button, as `VirtualList` does with a row that scrolls away, and the widget then receives no release. The input therefore counts the releases that the window reported. `Clickable` and `Draggable` compare that count with the count of the last input they received, and forget a press or a drag when it has grown in between. A widget that uses them needs no help from its container.
 
 `gui` ships the widgets that programs of every kind use. Controls for audio, such as knobs, live in the `widgets` package of [`clap`](https://github.com/zane-lang/clap). The knobs in this document's examples are widgets that the example's own program defines.
 
