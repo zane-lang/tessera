@@ -47,6 +47,16 @@ Unit rests(this Checks) mut {
 	session!gui$input(none, gui$Size(200, 220), Float(10.03));
 	this!check(session!gui$shown(still).wake == 0.0, "one more frame follows a popup that closes");
 
+	// A plugin host's timer draws at each tick, also when no widget needs a frame.
+	session = gui$Session();
+	session!gui$input(none, window, Float(0));
+	session!gui$shown(still);
+	session!gui$input(none, window, Float(0.0625));
+	this!check(endless(session!gui$shown(still).wake), "a drawing at a tick rests too");
+	this!check(session!gui$input(none, window, Float(0.125)):gui$delta() == 0.0625, "ticks without a rest between them pass time");
+	session!gui$shown(still);
+	this!check(session!gui$input(none, window, Float(0.5)):gui$delta() == 0.0, "a timer that pauses makes a rest");
+
 	// The primitives.
 	row gui$Drawn();
 	row!gui$rect(gui$Rect(0, 0, 10, 10), ink());
