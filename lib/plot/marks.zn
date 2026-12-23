@@ -202,17 +202,27 @@ Unit _cells(this Drawn, s Series, x Axis, y Axis, size Size, map ColorMap) mut {
 		(n);
 		row Int = low + (n - 1) * up;
 		lastRow Int = math$min(row + up - 1, high);
-		bottom Px = Px(_cut(_floorOf(y, size, s._step + s._tall * Float(row - 1)), size));
-		top Px = Px(_cut(_heightOf(y, size, s._step + s._tall * Float(lastRow)), size));
+		bottom Px = _whole(Px(_cut(_floorOf(y, size, s._step + s._tall * Float(row - 1)), size)));
+		top Px = _whole(Px(_cut(_heightOf(y, size, s._step + s._tall * Float(lastRow)), size)));
 		loop((right - left) / across + 1) {
 			(m);
 			column Int = left + (m - 1) * across;
 			lastColumn Int = math$min(column + across - 1, right);
-			from Px = Px(_across(_sideOf(x, size, s._from + s._wide * Float(column - 1)), size));
-			to Px = Px(_across(size.width.value * x:position(s._from + s._wide * Float(lastColumn)), size));
+			from Px = _whole(Px(_across(_sideOf(x, size, s._from + s._wide * Float(column - 1)), size)));
+			to Px = _whole(Px(_across(size.width.value * x:position(s._from + s._wide * Float(lastColumn)), size)));
 			mean Float = s:_mean(row, lastRow, column, lastColumn);
 			guard(~_finite(mean) or ~_finite(to.value) or ~_finite(top.value) or ~_finite(bottom.value));
-			this!rect(Rect(from, top, to - from, bottom - top), map:at(_part(mean, levels)));
+			// A cell reaches a pixel under its neighbours, so no background shows between
+			// them at a fractional scale.
+			extraX Px = _none();
+			extraY Px = _none();
+			if(lastColumn < right) {
+				extraX = Px(Float(1));
+			}
+			if(lastRow < high) {
+				extraY = Px(Float(1));
+			}
+			this!rect(Rect(from, top - extraY, to - from + extraX, bottom - top + extraY), map:at(_part(mean, levels)));
 		}
 	}
 	return Unit();

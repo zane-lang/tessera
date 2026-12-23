@@ -293,7 +293,7 @@ Unit pixelEdges(this Checks) mut {
 	d = gui$Drawn();
 	d!gui$add(gui$Rect(0, 0.381, 24, 35), moved);
 	p = renderer:gui$render(d, gui$Size(24, 40), Float(1.25));
-	alone Bool = Bool(true);
+	alone Bool = p:gui$at(Int(12), Int(20)) == gui$Color.rgb(10, 10, 10);
 	loop(p.height) {
 		(row);
 		c gui$Color = p:gui$at(Int(12), row);
@@ -304,12 +304,19 @@ Unit pixelEdges(this Checks) mut {
 	thin gui$Drawn();
 	thin!gui$rect(gui$Rect(4.3, 4.3, 0.4, 8), ink());
 	thin!gui$circle(gui$Point(8.3, 8.3), 4, ink());
+	kept Bool = Bool(false);
+	round Bool = Bool(false);
 	in(thin:gui$primitives(Float(1))) {
 		(q);
-		kept Bool = q.shape == gui$Primitive.rect and q.x0 == 4.3 and q.y0 == Float(4);
-		round Bool = q.shape == gui$Primitive.ellipse and math$abs(q.x1 - q.x0 - 8.0) < 0.001 and math$abs(q.x0 - 4.3) < 0.001;
-		this!check(kept or round, "a box thinner than a pixel and a circle keep their positions");
+		if(q.shape == gui$Primitive.rect) {
+			kept = q.x0 == 4.3 and math$abs(q.x1 - 4.7) < 0.001 and q.y0 == Float(4) and q.y1 == Float(12);
+		}
+		if(q.shape == gui$Primitive.ellipse) {
+			round = math$abs(q.x0 - 4.3) < 0.001 and math$abs(q.x1 - 12.3) < 0.001;
+		}
 	}
+	this!check(kept, "a box thinner than a pixel keeps its left and right edges");
+	this!check(round, "a circle keeps its position");
 	return Unit();
 }
 
