@@ -52,6 +52,14 @@ Unit missedReleases(this Checks) mut {
 	list!gui$draw(size, session!gui$input(List([letGo(10, 10)]), size, Float(8)));
 	this!check(list.rows.clicks == 1, "a button that missed no release takes the release of its press");
 
+	// The window closes during the first press, and opens again.
+	button gui$Button[gui$DefaultStyle] = gui$Button("OK");
+	closed gui$Session();
+	button!gui$draw(size, closed!gui$input(List([dragTo(10, 10), press(10, 10)]), size, Float(0)));
+	opened gui$Session = closed:gui$restarted();
+	button!gui$draw(size, opened!gui$input(List([dragTo(10, 10), letGo(10, 10)]), size, Float(0)));
+	this!check(~button.clicked, "a press ends with its window");
+
 	// Each widget below draws in the frame of the press, not in the frame of the
 	// release, and then in a frame in which the pointer moves.
 	wide gui$Size(160, 24);

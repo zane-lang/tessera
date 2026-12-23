@@ -21,6 +21,14 @@ type Session = struct {
 
 Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _releases = Int(0); _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); }
 
+/// A new session for the same widgets, as for a window that closed and opens
+/// again. A press that a widget still holds from the old window ends.
+Session restarted(this Session) {
+	fresh Session();
+	fresh._releases = this._releases + 1;
+	return fresh;
+}
+
 /// Whether the runner still has to pass on the answer of a file dialog.
 Bool isAsking(this Session) => this._asking;
 
