@@ -182,15 +182,18 @@ A password field is a `TextField` that draws a dot for each character, and a sea
 | The OS's dialog for opening and saving a file | `PresetBar`, samplers |
 | Values from the audio thread to the GUI; `ParamsKind` carries parameters alone | Every display in §8 |
 
-Two of these need a design decision before stage 1 starts:
+**Popups use an overlay list.** This part is decided. `gui$Drawn` gains a list of overlays, and a widget adds one with a command such as `d!overlay(r, child)`, where `r` is in the widget's own coordinates and may lie outside the widget. `d!add` moves a child's overlays with the child and does not clip them. The renderer paints the overlays after everything else, in the order in which the widgets added them, so a submenu covers its menu. A popup ends at the window's edge, so a popup widget needs the window's rectangle to choose a side with enough space.
 
-- **Popups.** `d!add` clips a child to its rectangle, so a `Select` cannot draw its list below itself. One answer is a second method, such as `drawPopup`, that the app calls after it has drawn everything else. The other is an overlay list inside `gui$Drawn` that the renderer paints last. With either answer, the widgets beneath need the masked input of `input:outside` (design §5.2). A popup inside the window cannot reach past the window's edge, which matters for small plugin windows.
+**Clicks on a popup.** This part is a proposal. A widget drawn before the popup's owner has already read the frame's input, so the owner cannot mask the input for that widget. The runner can: it keeps the rectangles of the overlays it painted last, and puts them into the next frame's `gui$Input`. The user clicked on what the last frame showed, so those rectangles are the correct ones. `input:within` shifts them like every other position, and the queries ignore a press, a wheel event or the pointer inside them. The owner reads the popup's events through a separate query. A prototype has to settle how that query recognizes the owner's overlay when two popups overlap.
+
+One part still needs a design decision before the displays of `clap` start:
+
 - **Audio data for displays.** The audio thread must hand levels and samples to the GUI without waiting. `clap` needs a new requirement for it beside `params` and `show`.
 
 ## 11. Order of work
 
 1. Move `Knob` to `clap`, and add `Box`, `Clickable`, `Draggable` and `Text`.
-2. Add modifier keys, click counts, wheel handling and the pointer's shape to the input, and decide how popups draw.
+2. Add modifier keys, click counts, wheel handling and the pointer's shape to the input, and add the overlay list to `gui$Drawn`.
 3. Add the other stage 1 widgets of tessera.
 4. Add gestures and audio data to `clap`, then its stage 1 widgets.
 5. Add stage 2 by demand, and stage 3 when a program needs it.
