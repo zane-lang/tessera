@@ -8,9 +8,9 @@ This file lists the widgets and layouts planned for tessera and for [`clap`](htt
 | --- | --- |
 | `tessera.gui` | Controls and containers that any program can use |
 | `tessera.layout` | Layouts without state, which turn measured sizes into rectangles |
-| `clap`, in a new package `lib/widgets` | Controls and displays for audio plugins |
+| `clap.widgets`, in `lib/widgets` | Controls and displays for audio plugins |
 
-The package `lib/widgets` would import `tessera.gui` and not `lib/clap`, so a desktop program can show a knob without building the CLAP code.
+The package `clap.widgets` imports `tessera.gui` and not `lib/clap`, so a desktop program can show a knob without building the CLAP code.
 
 Each row has a stage:
 
@@ -120,7 +120,7 @@ A password field is a `TextField` that draws a dot for each character, and a sea
 
 | Widget | Purpose | Stage |
 | --- | --- | --- |
-| `Knob` | A value on an arc; it moves here from tessera | 1 |
+| `Knob` | A value on an arc | exists |
 | `Fader` | A value on a line with a decibel scale, as in a mixer | 1 |
 | `XYPad` | Two values from one point on a surface | 1 |
 | `ParamToggle`, `ParamSelect` | A switch and a choice tied to a stepped parameter | 1 |
@@ -192,7 +192,7 @@ One part still needs a design decision before the displays of `clap` start:
 
 ## 11. Order of work
 
-1. Move `Knob` to `clap`, and add `Box`, `Clickable`, `Draggable` and `Text`.
+1. Add `Box`, `Clickable`, `Draggable` and `Text`.
 2. Add modifier keys, click counts, wheel handling and the pointer's shape to the input, and add the overlay list to `gui$Drawn`.
 3. Add the other stage 1 widgets of tessera.
 4. Add gestures and audio data to `clap`, then its stage 1 widgets.

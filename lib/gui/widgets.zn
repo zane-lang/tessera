@@ -1,7 +1,6 @@
 package gui;
 
 import std.core$;
-import std.math;
 
 // The widgets the package ships. Each draws with the commands of `Drawn` and
 // reads the public fields and queries of `Input`, so a program can write its own
@@ -12,69 +11,6 @@ Color _face() => Color.rgb(38, 42, 52);
 Color _lit() => Color.rgb(86, 156, 255);
 Color _mark() => Color.rgb(236, 239, 244);
 Px _fontSize() => Px(Float(13));
-
-/// A rotary knob for a value from 0 to 1. Dragging up raises the value, and
-/// a drag of 200 logical pixels covers the whole range.
-type Knob = struct {
-	value Float;
-	_dragging Bool;
-}
-
-Knob(value Float) => init{ value = _clamp(value); _dragging = Bool(false); }
-
-/// 48 by 48 logical pixels, where the constraints allow it.
-Size size(this Knob, c Constraints) => c:fit(Size(48, 48));
-
-/// True while the user drags the knob.
-Bool dragging(this Knob) => this._dragging;
-
-Drawn draw(this Knob, size Size, input Input) mut {
-	// The events in order, so only the motion between the press and the
-	// release turns the knob.
-	r Rect = Rect(0, 0, size);
-	at Point = input:pointer() + ~input:mouseDelta();
-	in(input.events) {
-		(e);
-		at = this!_follow(e, at, r);
-	}
-	// The scale runs clockwise over three quarters of a turn, from the lower
-	// left to the lower right.
-	start Float = _pi() * 0.75;
-	sweep Float = _pi() * 1.5;
-	center Point = Point(size.width / Float(2), size.height / Float(2));
-	radius Px = _larger(Px(Float(0)), _smaller(size.width, size.height) / Float(2) - Px(Float(3)));
-	d Drawn();
-	d!circle(center, radius * Float(0.72), _face());
-	d!arc(center, radius, start, sweep, 4, _track());
-	d!arc(center, radius, start, sweep * this.value, 4, _lit());
-	angle Float = start + sweep * this.value;
-	tip Point = Point(math$cos(angle) * radius, math$sin(angle) * radius);
-	d!line(center + _scaledPoint(tip, Float(0.3)), center + _scaledPoint(tip, Float(0.6)), 3, _mark());
-	return d;
-}
-
-// Applies one event to the knob, and returns the pointer's position after it.
-Point _follow(this Knob, e Event, at Point, r Rect) mut => match (e) {
-	p motion {
-		if(this._dragging) {
-			this.value = _clamp(this.value - (p.y - at.y).value / 200.0);
-		}
-		return p;
-	}
-	c press {
-		if(c.button == MouseButton.left and r:contains(c.at)) {
-			this._dragging = Bool(true);
-		}
-		return c.at;
-	}
-	c release {
-		if(c.button == MouseButton.left) {
-			this._dragging = Bool(false);
-		}
-		return c.at;
-	}
-	[wheel, key, text] => at;
-}
 
 /// A push button. `draw` sets `clicked`: true when the user released the left
 /// button over the widget in that frame, after a press over it.
@@ -300,5 +236,3 @@ Unit _replace(this TextField, from Int, to Int, with String) mut {
 	this._cursor = from + with:byteCount();
 	return Unit();
 }
-
-Point _scaledPoint(p Point, by Float) => Point(p.x * by, p.y * by);

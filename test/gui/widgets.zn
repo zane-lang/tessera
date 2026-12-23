@@ -75,45 +75,13 @@ Unit inputs(this Checks) mut {
 }
 
 Unit widgets(this Checks) mut {
-	size gui$Size(48, 48);
-	knob gui$Knob = gui$Knob(Float(0.25));
-	this!check(sameSize(knob:gui$size(gui$Constraints.loose(gui$Size(200, 200))), size), "a knob has a natural size");
-	this!golden("knob", shown(knob!gui$draw(size, idle()), size));
-
-	// A press, a drag that leaves the knob, and a release.
-	knob!gui$draw(size, clickFrame(gui$Point(24, 24), Bool(true)));
-	this!check(knob:gui$dragging() and knob.value == Float(0.25), "a press starts a drag and moves nothing");
-	knob!gui$draw(size, dragFrame(gui$Point(24, 24), gui$Point(24, ~76)));
-	this!check(knob.value == Float(0.75), "dragging up raises the value");
-	this!golden("knob-turned", shown(knob!gui$draw(size, idle()), size));
-	knob!gui$draw(size, dragFrame(gui$Point(24, ~76), gui$Point(24, ~400)));
-	this!check(knob.value == Float(1), "the value stops at 1");
-	knob!gui$draw(size, clickFrame(gui$Point(24, ~400), Bool(false)));
-	knob!gui$draw(size, dragFrame(gui$Point(24, 0), gui$Point(24, 100)));
-	this!check(~knob:gui$dragging() and knob.value == Float(1), "a release outside the knob ends the drag");
-	// A whole gesture in one frame: only the motion between the press and
-	// the release counts.
-	quick gui$Knob = gui$Knob(Float(0));
-	left gui$MouseButton = gui$MouseButton.left;
-	quick!gui$draw(size, gui$Input(gui$Point(24, 200), List([
-		gui$Event.motion(gui$Point(24, 24)),
-		gui$Event.press(gui$Click(gui$Point(24, 24), left)),
-		gui$Event.motion(gui$Point(24, ~26)),
-		gui$Event.release(gui$Click(gui$Point(24, ~26), left)),
-		gui$Event.motion(gui$Point(24, ~200))
-	]), Float(0), Float(0)));
-	this!check(quick.value == Float(0.25) and ~quick:gui$dragging(), "a knob turns only between press and release");
 	// A toggle too low for its thumb draws none.
 	low gui$Size(8, 4);
 	flat gui$Toggle = gui$Toggle(Bool(false));
 	flatPixels gui$Pixels = render(flat!gui$draw(low, idle()), low);
 	this!check(flatPixels:gui$at(Int(2), Int(2)) == flatPixels:gui$at(Int(5), Int(2)), "a tiny toggle draws no thumb");
-	outside gui$Knob = gui$Knob(Float(0.5));
-	outside!gui$draw(size, clickFrame(gui$Point(60, 24), Bool(true)));
-	this!check(~outside:gui$dragging(), "a press outside the knob starts nothing");
 
-	this!check(gui$Knob(Float(3)).value == Float(1) and gui$Knob(Float(~1)).value == Float(0), "a knob starts within its range");
-
+	left gui$MouseButton = gui$MouseButton.left;
 	wide gui$Size(72, 28);
 	room gui$Constraints = gui$Constraints.loose(gui$Size(200, 200));
 	button gui$Button("Play");
