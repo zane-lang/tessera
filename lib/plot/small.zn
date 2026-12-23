@@ -1,0 +1,355 @@
+package plot;
+
+import std.core$;
+import std.math;
+import gui$;
+
+/// The colours of a colour map, beside the values that they stand for.
+type ColorBar[S PlotStyle] = struct {
+	map ColorMap;
+	// The values at the lower and the upper end, and how the bar writes them.
+	axis Axis;
+	style S;
+}
+
+ColorBar[S](map ColorMap, range Range, style S PlotStyle) => init{ map; axis = Axis.linear("", range); style; }
+ColorBar[ChartStyle](map ColorMap, range Range) => ColorBar(map, range, ChartStyle());
+
+/// Takes the colours and the values of the heatmap that is the series `number` of
+/// `plot`. A program calls it in each frame after it draws the plot.
+Unit follow(this ColorBar[S PlotStyle], plot Plot[T PlotStyle], number Int) mut {
+	this.map = plot:_mapOf(number);
+	this.axis.range = plot.series[number]:_levels();
+	return Unit();
+}
+
+/// 64 logical pixels wide, and 200 high where the constraints allow it.
+Size size(this ColorBar[S PlotStyle], c Constraints) => c:fit(Size(64, 200));
+
+Drawn draw(this ColorBar[S PlotStyle], size Size, input Input) mut {
+	d Drawn();
+	line Px = this.style:text("", unbounded).lineHeight;
+	top Px = _whole(line / Float(2));
+	height Px = _whole(size.height - line);
+	rows Int = Int.truncate(height.value);
+	if(rows < 1) {
+		return d;
+	}
+	loop(rows) {
+		(i);
+		color Color = this.map:at(Float(1) - (Float(i) - 0.5) / Float(rows));
+		tall Px = Px(Float(2));
+		if(i == rows) {
+			tall = Px(Float(1));
+		}
+		d!rect(Rect(0, top + Px(Float(i - 1)), 14, tall), color);
+	}
+	ink Color = this.style:ink(State{}):fade(Float(0.7));
+	in(this.axis:ticks(Int.truncate(height.value / 32.0))) {
+		(t);
+		at Px = _whole(top + height * (Float(1) - this.axis:position(t.at)));
+		run TextRun = this.style:text(t.text, unbounded);
+		d!rect(Rect(14, at, 4, 1), ink:fade(Float(0.5)));
+		d!text(run, Point(Px(Float(22)), at - run.size.height / Float(2)), ink);
+	}
+	return d;
+}
+
+/// A small line or row of bars without axes, as in a table cell.
+type Sparkline[S PlotStyle] = struct {
+	values List[Float];
+	// Bars from 0 instead of a line.
+	bars Bool;
+	// The values at the lower and the upper edge. An empty range stands for the
+	// lowest and the highest value.
+	range Range;
+	style S;
+}
+
+Sparkline[S](values List[Float], style S PlotStyle) => init{ values; bars = Bool(false); range = Range.empty; style; }
+Sparkline[ChartStyle](values List[Float]) => Sparkline(values, ChartStyle());
+
+/// 96 by 24 logical pixels, where the constraints allow it.
+Size size(this Sparkline[S PlotStyle], c Constraints) => c:fit(Size(96, 24));
+
+Drawn draw(this Sparkline[S PlotStyle], size Size, input Input) mut {
+	d Drawn();
+	color Color = this.style:curve(Int(1));
+	shown Range = this.range;
+	if(shown:isEmpty()) {
+		in(this.values) {
+			(v);
+			shown = shown:with(v);
+		}
+		if(this.bars) {
+			shown = shown:with(Float(0));
+		}
+	}
+	count Int = this.values:size();
+	columns Int = Int.truncate(size.width.value);
+	if(shown:isEmpty() or count == 0 or columns < 4) {
+		return d;
+	}
+	// A value for each two pixels at most: beyond that, each pixel column draws its
+	// lowest and highest value.
+	parts Int = count;
+	if(columns < count * 2) {
+		parts = columns / 2;
+	}
+	ranges List[Range] = List(Range);
+	if(parts == count) {
+		in(this.values) {
+			(v);
+			ranges!push(Range.empty:with(v));
+		}
+	}
+	if(~(parts == count)) {
+		ranges = extremes(this.values, Float(0), Float(1), parts);
+	}
+	usable Float = size.height.value - 4.0;
+	if(this.bars) {
+		each Float = size.width.value / Float(parts);
+		gap Float = math$min(each * 0.25, Float(2));
+		foot Float = 2.0 + usable * (Float(1) - _clamp(_part(Float(0), shown)));
+		loop(parts) {
+			(i);
+			part Range = ranges[i]:with(Float(0));
+			guard(ranges[i]:isEmpty());
+			top Float = math$min(2.0 + usable * (Float(1) - _clamp(_part(part.to, shown))), foot);
+			bottom Float = math$max(2.0 + usable * (Float(1) - _clamp(_part(part.from, shown))), foot);
+			d!rect(Rect(Px(each * Float(i - 1)), Px(top), Px(each - gap), Px(bottom - top)), color);
+		}
+		return d;
+	}
+	pen _Pen(size, 2);
+	across Float = (size.width.value - 4.0) / Float(math$max(parts - 1, Int(1)));
+	before Float = Float(0);
+	loop(parts) {
+		(i);
+		part Range = ranges[i];
+		if(part:isEmpty()) {
+			pen!lift();
+		}
+		guard(part:isEmpty());
+		x Px = Px(2.0 + across * Float(i - 1));
+		low Point = Point(x, Px(2.0 + usable * (Float(1) - _part(part.from, shown))));
+		high Point = Point(x, Px(2.0 + usable * (Float(1) - _part(part.to, shown))));
+		// The line enters a column at the end that is nearer to the last point.
+		upwards Bool = math$abs(low.y.value - before) < math$abs(high.y.value - before);
+		if(upwards) {
+			pen!to(low);
+		}
+		pen!to(high);
+		before = high.y.value;
+		if(~upwards and ~(part.from == part.to)) {
+			pen!to(low);
+			before = low.y.value;
+		}
+	}
+	in(pen.parts) {
+		(line);
+		d!polyline(line, 1.5, color);
+	}
+	return d;
+}
+
+/// One share of a `Pie`.
+type Slice = struct {
+	name String;
+	value Float;
+	_color Color;
+	_colored Bool;
+}
+
+Slice(name String, value Float) => init{ name; value; _color = Color.clear; _colored = Bool(false); }
+
+/// The slice in a colour of its own instead of the style's.
+Slice colored(this Slice, color Color) {
+	changed Slice = this;
+	changed._color = color;
+	changed._colored = Bool(true);
+	return changed;
+}
+
+/// Shares of a whole as wedges, from the top clockwise, beside a list of their names
+/// and percentages. The wedge or the name under the pointer stands out, and a small
+/// box shows its value. A slice whose value is not above 0 has no wedge.
+type Pie[S PlotStyle] = struct {
+	slices List[Slice];
+	// The radius of the hole as a part of the pie's: 0 draws wedges, and 0.6 a ring.
+	hole Float;
+	legend Bool;
+	// The number of the slice under the pointer, or 0.
+	hovered Int;
+	// Whether the user clicked the slice `hovered` in this frame.
+	pressed Bool;
+	style S;
+}
+
+Pie[S](slices List[Slice], style S PlotStyle) => init{ slices; hole = Float(0); legend = Bool(true); hovered = Int(0); pressed = Bool(false); style; }
+Pie[ChartStyle](slices List[Slice]) => Pie(slices, ChartStyle());
+
+/// 320 by 200 logical pixels, where the constraints allow it.
+Size size(this Pie[S PlotStyle], c Constraints) => c:fit(Size(320, 200));
+
+Float _share(this Slice) {
+	if(~_finite(this.value) or this.value < Float(0)) {
+		return Float(0);
+	}
+	return this.value;
+}
+
+Color _shade(this Pie[S PlotStyle], number Int) {
+	color Color = this.style:curve(number);
+	if(this.slices[number]._colored) {
+		color = this.slices[number]._color;
+	}
+	if(0 < this.hovered and ~(this.hovered == number)) {
+		return color:fade(Float(0.45));
+	}
+	return color;
+}
+
+Drawn draw(this Pie[S PlotStyle], size Size, input Input) mut {
+	d Drawn();
+	this.hovered = Int(0);
+	this.pressed = Bool(false);
+	box Box = this.style:chart();
+	d!box(Rect(0, 0, size), box);
+	inner Rect = box:inner(size);
+	total Float = Float(0);
+	names Px = _none();
+	in(this.slices) {
+		(slice);
+		total = total + slice:_share();
+		names = _larger(names, this.style:text(slice.name, unbounded).size.width);
+	}
+	shares Px = this.style:text("100.0 %", unbounded).size.width;
+	list Px = names + shares + Px(Float(34));
+	if(~this.legend) {
+		list = _none();
+	}
+	line Px = this.style:text("", unbounded).lineHeight + Px(Float(4));
+	radius Px = _smaller(inner.width - list - Px(Float(16)), inner.height) / Float(2);
+	if(~this.legend) {
+		radius = _smaller(inner.width, inner.height) / Float(2);
+	}
+	if(~(Px(Float(2)) < radius) or ~(Float(0) < total)) {
+		return d;
+	}
+	center Point = Point(inner.x + radius, inner.y + inner.height / Float(2));
+	if(~this.legend) {
+		center = Point(inner.x + inner.width / Float(2), center.y);
+	}
+	left Px = center.x + radius + Px(Float(16));
+	top Px = center.y - line * Float(this.slices:size()) / Float(2);
+	inside Float = radius.value * math$min(math$max(this.hole, Float(0)), Float(0.95));
+	pointer Point = input:pointer();
+	by Point = pointer + ~center;
+	distance Float = math$hypot(by.x.value, by.y.value);
+	// The angle from the top, clockwise, as a part of the turn.
+	turn Float = math$atan2(by.x.value, ~by.y.value) / (_pi() * 2.0);
+	if(turn < Float(0)) {
+		turn = turn + 1.0;
+	}
+	start Float = Float(0);
+	loop(this.slices:size()) {
+		(i);
+		end Float = start + this.slices[i]:_share() / total;
+		onWedge Bool = inside < distance and distance < radius.value and ~(turn < start) and turn < end;
+		row Rect = Rect(left, top + line * Float(i - 1), list, line);
+		if(input:over(inner) and (onWedge or (this.legend and row:contains(pointer)))) {
+			this.hovered = i;
+		}
+		start = end;
+	}
+	this.pressed = 0 < this.hovered and input:pressedIn(inner);
+	start = Float(0);
+	loop(this.slices:size()) {
+		(i);
+		share Float = this.slices[i]:_share() / total;
+		if(Float(0) < share) {
+			d!fill(_wedge(center, inside, radius.value, start, share), this:_shade(i));
+		}
+		start = start + share;
+	}
+	if(this.legend) {
+		d!add(Rect(0, 0, size), this:_list(left, top, line, list, total));
+	}
+	if(0 < this.hovered) {
+		d!add(Rect(0, 0, size), this:_note(size, pointer, total));
+	}
+	return d;
+}
+
+// The wedge that starts at `start` and has the share `share` of the turn. Its sides
+// lie a pixel inside, so two wedges have a gap of two pixels between them.
+Path _wedge(center Point, inside Float, radius Float, start Float, share Float) {
+	path Path();
+	from Float = (start - 0.25) * _pi() * 2.0;
+	sweep Float = share * _pi() * 2.0;
+	if(0.9999 < share) {
+		path!arcTo(center, Px(radius), from, sweep);
+		path!close();
+		if(Float(0) < inside) {
+			path!moveTo(center + Point(Px(math$cos(from) * inside), Px(math$sin(from) * inside)));
+			path!arcTo(center, Px(inside), from, sweep);
+			path!close();
+		}
+		return path;
+	}
+	gap Float = math$min(1.0 / radius, sweep * 0.25);
+	path!arcTo(center, Px(radius), from + gap, sweep - gap * 2.0);
+	// The two sides meet where both are a pixel away from the edge of the wedge.
+	half Float = math$min(sweep / 2.0, _pi() / 2.0);
+	tip Float = math$min(1.0 / math$sin(half), radius * 0.5);
+	if(inside < tip) {
+		middle Float = from + sweep / 2.0;
+		path!lineTo(center + Point(Px(math$cos(middle) * tip), Px(math$sin(middle) * tip)));
+	}
+	if(~(inside < tip)) {
+		inner Float = math$min(1.0 / inside, sweep * 0.45);
+		path!arcTo(center, Px(inside), from + sweep - inner, ~(sweep - inner * 2.0));
+	}
+	path!close();
+	return path;
+}
+
+String _percent(part Float) => _decimal(part * 100.0, Int(1)) + " %";
+
+// The names and the percentages of the slices.
+Drawn _list(this Pie[S PlotStyle], left Px, top Px, line Px, width Px, total Float) {
+	d Drawn();
+	loop(this.slices:size()) {
+		(i);
+		y Px = top + line * Float(i - 1);
+		ink Color = this.style:ink(State{});
+		if(0 < this.hovered and ~(this.hovered == i)) {
+			ink = ink:fade(Float(0.55));
+		}
+		d!rect(Rect(left, y + line / Float(2) - Px(Float(7)), 10, 10), Radii(2), this:_shade(i));
+		d!text(this.style:text(this.slices[i].name, unbounded), Point(left + Px(Float(18)), y), ink);
+		share TextRun = this.style:text(_percent(this.slices[i]:_share() / total), unbounded);
+		d!text(share, Point(left + width - share.size.width, y), ink:fade(Float(0.75)));
+	}
+	return d;
+}
+
+// The box beside the pointer with the value of the slice under it.
+Drawn _note(this Pie[S PlotStyle], size Size, pointer Point, total Float) {
+	d Drawn();
+	slice Slice = this.slices[this.hovered];
+	run TextRun = this.style:text(slice.name + ": " + _valueText(slice.value, Range(Float(0), total)) + " (" + _percent(slice:_share() / total) + ")", unbounded);
+	box Box = this.style:note();
+	extent Size = box:size(run.size);
+	x Px = _larger(_none(), _smaller(pointer.x + Px(Float(14)), size.width - extent.width));
+	y Px = pointer.y + Px(Float(14));
+	if(size.height < y + extent.height) {
+		y = _larger(_none(), pointer.y - Px(Float(8)) - extent.height);
+	}
+	place Rect = Rect(Point(x, y), extent);
+	d!box(place, box);
+	inner Rect = box:inner(extent);
+	d!text(run, Point(x + inner.x, y + inner.y), this.style:ink(State{}));
+	return d;
+}

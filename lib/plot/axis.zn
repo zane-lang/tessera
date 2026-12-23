@@ -1,0 +1,369 @@
+package plot;
+
+import std.core$;
+import std.math;
+import gui$;
+
+type _Scale = enum [ linear, logarithmic, time, categories ];
+
+_Scale.number Int {
+	linear = 1;
+	logarithmic = 2;
+	time = 3;
+	categories = 4;
+}
+
+Bool ==(left _Scale, right _Scale) => left.number == right.number;
+
+/// A mark on an axis: a value, and the text beside it.
+type Tick = struct {
+	at Float;
+	text String;
+}
+
+Tick(at Float, text String) => init{ at; text; }
+
+/// How a plot places values along one of its sides. A program may read and set the
+/// range at any time.
+type Axis = struct {
+	title String;
+	// The values at the two ends. While `fits` is true, the plot sets them.
+	range Range;
+	// The range follows the data. A pan or a zoom by the user sets `fits` to false,
+	// and a double-click sets it to true.
+	fits Bool;
+	// While `fits` is true and this length is above 0, the range is the last
+	// `recent` of the data instead of all of it.
+	recent Float;
+	// The user cannot move the axis.
+	locked Bool;
+	// Whether lines cross the plot at the ticks.
+	grid Bool;
+	// The text after a number in the readout, such as " kg".
+	unit String;
+	// The seconds that a time axis adds to UTC, such as 3600 for UTC+1.
+	zone Float;
+	// The names at 1, 2, 3 and so on, on an axis of categories.
+	names List[String];
+	_scale _Scale;
+}
+
+Axis._made(scale _Scale, title String, range Range, fits Bool) => init{
+	title;
+	range;
+	fits;
+	recent = Float(0);
+	locked = Bool(false);
+	grid = Bool(true);
+	unit = String("");
+	zone = Float(0);
+	names = List(String);
+	_scale = scale;
+}
+
+/// Numbers at even distances.
+Axis.linear(title String) => Axis._made(_Scale.linear, title, Range(Float(0), Float(1)), Bool(true));
+Axis.linear(title String, range Range) => Axis._made(_Scale.linear, title, range, Bool(false));
+
+/// Numbers above 0, at which each factor of ten takes the same space. The plot
+/// leaves out values of 0 and below.
+Axis.logarithmic(title String) => Axis._made(_Scale.logarithmic, title, Range(Float(1), Float(10)), Bool(true));
+Axis.logarithmic(title String, range Range) => Axis._made(_Scale.logarithmic, title, range, Bool(false));
+
+/// Moments, as the seconds since the start of 1970 in UTC.
+Axis.time(title String) => Axis._made(_Scale.time, title, Range(Float(0), Float(86400)), Bool(true));
+Axis.time(title String, range Range) => Axis._made(_Scale.time, title, range, Bool(false));
+
+/// Names in a row. Each name stands at its number in the list, counted from 1.
+Axis.categories(title String, names List[String]) {
+	axis Axis = Axis._made(_Scale.categories, title, Range(Float(0.5), Float(names:size()) + 0.5), Bool(true));
+	axis.names = names;
+	axis.grid = Bool(false);
+	return axis;
+}
+
+/// Sets the range, which then no longer follows the data.
+Unit show(this Axis, range Range) mut {
+	this.range = range;
+	this.fits = Bool(false);
+	return Unit();
+}
+
+/// Where `value` lies on the axis: 0 at the start of the range, 1 at its end, and
+/// below 0 or above 1 outside. The result is NaN for a value that the axis cannot
+/// show.
+Float position(this Axis, value Float) {
+	if(this._scale == _Scale.logarithmic) {
+		if(~(Float(0) < value)) {
+			return missing;
+		}
+		return math$log(value / this.range.from) / math$log(this.range.to / this.range.from);
+	}
+	return (value - this.range.from) / (this.range.to - this.range.from);
+}
+
+/// The value at `position`.
+Float value(this Axis, position Float) {
+	if(this._scale == _Scale.logarithmic) {
+		return this.range.from * math$pow(this.range.to / this.range.from, position);
+	}
+	return this.range.from + (this.range.to - this.range.from) * position;
+}
+
+Bool _positive(this Axis) => this._scale == _Scale.logarithmic;
+
+// Moves the range by `by`, a part of its length.
+Unit _pan(this Axis, by Float) mut => this!_take(this:value(~by), this:value(Float(1) - by));
+
+// Makes the range `factor` times as long and keeps the value at the position `at`.
+Unit _zoom(this Axis, at Float, factor Float) mut => this!_take(this:value(at - at * factor), this:value(at + (Float(1) - at) * factor));
+
+// Takes a range that the user chose, unless the axis is locked or the two
+// ends are too close for a `Float` to separate the values between them.
+Unit _take(this Axis, from Float, to Float) mut {
+	largest Float = math$max(math$abs(from), math$abs(to));
+	apart Bool = largest * 0.000000000001 < to - from and to - from < _power(Int(300));
+	above Bool = ~this:_positive() or Float(0) < from;
+	if(~this.locked and apart and above and _finite(from) and _finite(to)) {
+		this!show(Range(from, to));
+	}
+	return Unit();
+}
+
+// Sets the range to that of the data `data`, with the part `room` of its length
+// left free on each side.
+Unit _fit(this Axis, data Range, room Float) mut {
+	if(~this.fits) {
+		return Unit();
+	}
+	if(this._scale == _Scale.categories) {
+		this.range = Range(Float(0.5), Float(math$max(this.names:size(), Int(1))) + 0.5);
+		return Unit();
+	}
+	if(data:isEmpty()) {
+		return Unit();
+	}
+	shown Range = data;
+	if(Float(0) < this.recent) {
+		start Float = data.to - this.recent;
+		if(this:_positive()) {
+			start = math$max(start, data.from);
+			if(~(start < data.to)) {
+				start = data.to / 2.0;
+			}
+		}
+		this.range = Range(start, data.to);
+		return Unit();
+	}
+	if(this:_positive()) {
+		if(shown.from == shown.to) {
+			shown = Range(shown.from / 2.0, shown.to * 2.0);
+		}
+		extra Float = math$pow(shown.to / shown.from, room);
+		this.range = Range(shown.from / extra, shown.to * extra);
+		return Unit();
+	}
+	if(shown.from == shown.to) {
+		half Float = math$max(math$abs(shown.from) * 0.05, Float(0.5));
+		shown = Range(shown.from - half, shown.to + half);
+	}
+	extra Float = shown:span() * room;
+	this.range = Range(shown.from - extra, shown.to + extra);
+	return Unit();
+}
+
+/// The text of `value` with the unit, as in the readout.
+String text(this Axis, value Float) {
+	if(this._scale == _Scale.categories) {
+		i Int = Int.truncate(math$floor(value + 0.5));
+		if(i < 1 or this.names:size() < i) {
+			return String("");
+		}
+		return this.names[i];
+	}
+	if(this._scale == _Scale.time) {
+		moment _Moment(value + this.zone);
+		span Float = this.range:span();
+		if(span < 60.0) {
+			return _Moment._shown(value + this.zone, Float(0.001)):_clock(Float(0.001));
+		}
+		if(span < 17280000.0) {
+			return moment:_date() + " " + moment:_clock(Float(1));
+		}
+		return moment:_date();
+	}
+	step Float = _power(_magnitude(this:_resolution(value)));
+	return _trimmed(_number(value, step, math$abs(value))) + this.unit;
+}
+
+// The difference that the readout shows at `value`: about a five-hundredth of the
+// axis.
+Float _resolution(this Axis, value Float) {
+	if(this:_positive()) {
+		return math$max(math$abs(value) / 500.0, _power(~Int(300)));
+	}
+	return math$max(this.range:span() / 500.0, _power(~Int(300)));
+}
+
+/// At most about `count` ticks inside the range.
+List[Tick] ticks(this Axis, count Int) {
+	if(~(this.range.from < this.range.to) or ~_finite(this.range:span())) {
+		return List(Tick);
+	}
+	most Int = math$max(count, Int(2));
+	return match (this._scale) {
+		linear => this:_even(most);
+		logarithmic => this:_decades(most);
+		time => this:_moments(most);
+		categories => this:_named();
+	}
+}
+
+// The multiple of a power of ten by 1, 2 or 5 that divides `span` into at most
+// `count` steps.
+Float _step(span Float, count Int) {
+	raw Float = span / Float(count);
+	power Float = _power(_magnitude(raw));
+	found Float = power * 10.0;
+	in(List([Float(5), Float(2), Float(1)])) {
+		(by);
+		if(~(power * by < raw * 0.999999)) {
+			found = power * by;
+		}
+	}
+	return found;
+}
+
+List[Tick] _even(this Axis, count Int) {
+	step Float = _step(this.range:span(), count);
+	largest Float = math$max(math$abs(this.range.from), math$abs(this.range.to));
+	ticks List[Tick] = List(Tick);
+	in(_multiples(this.range, step)) {
+		(at);
+		ticks!push(Tick(at, _number(at, step, largest)));
+	}
+	return ticks;
+}
+
+// The multiples of `step` in `range`.
+List[Float] _multiples(range Range, step Float) {
+	out List[Float] = List(Float);
+	first Float = math$ceil(range.from / step - 0.000001);
+	loop(_within(Int.truncate(math$floor(range.to / step + 0.000001) - first) + 1, Int(0), Int(1000))) {
+		(i);
+		out!push((first + Float(i - 1)) * step);
+	}
+	return out;
+}
+
+List[Tick] _decades(this Axis, count Int) {
+	low Int = _magnitude(this.range.from);
+	high Int = _magnitude(this.range.to);
+	decades Float = _log10(this.range.to / this.range.from);
+	stride Int = Int.truncate(math$ceil(decades / Float(count)));
+	parts List[Float] = List([Float(1)]);
+	if(decades < 1.5 or decades * 3.0 < Float(count)) {
+		parts = List([Float(1), Float(2), Float(5)]);
+	}
+	ticks List[Tick] = List(Tick);
+	loop(low, high) {
+		(k);
+		guard(~(math$mod(k, stride) == 0));
+		in(parts) {
+			(by);
+			at Float = _power(k) * by;
+			if(this.range:contains(at)) {
+				ticks!push(Tick(at, _plain(at, k)));
+			}
+		}
+	}
+	// A range such as 3 to 9 holds too few of these values.
+	if(decades < 1.5 and ticks:size() < 3) {
+		return this:_even(count);
+	}
+	return ticks;
+}
+
+// A tick of a logarithmic axis, which is a digit times ten to the power of `k`.
+String _plain(at Float, k Int) {
+	if(k < ~Int(3) or 5 < k) {
+		return _decimal(at / _power(k), Int(0)) + "e" + String(k);
+	}
+	return _decimal(at, math$max(Int(0), ~k));
+}
+
+List[Tick] _named(this Axis) {
+	ticks List[Tick] = List(Tick);
+	loop(this.names:size()) {
+		(i);
+		if(this.range:contains(Float(i))) {
+			ticks!push(Tick(Float(i), this.names[i]));
+		}
+	}
+	return ticks;
+}
+
+// The steps between the ticks of a time axis, from one second to two weeks.
+_clockSteps List([Float(1), Float(2), Float(5), Float(10), Float(15), Float(30), Float(60), Float(120), Float(300), Float(600), Float(900), Float(1800), Float(3600), Float(7200), Float(10800), Float(21600), Float(43200), Float(86400), Float(172800), Float(604800), Float(1209600)]);
+
+List[Tick] _moments(this Axis, count Int) {
+	raw Float = this.range:span() / Float(count);
+	local Range = Range(this.range.from + this.zone, this.range.to + this.zone);
+	ticks List[Tick] = List(Tick);
+	if(1209600.0 < raw) {
+		return this:_monthTicks(raw / 2629746.0, local);
+	}
+	step Float = _step(this.range:span(), count);
+	if(1.0 < raw) {
+		step = Float(1209600);
+		loop(_clockSteps:size()) {
+			(i);
+			candidate Float = _clockSteps[_clockSteps:size() + 1 - i];
+			if(~(candidate < raw)) {
+				step = candidate;
+			}
+		}
+	}
+	in(_multiples(local, step)) {
+		(at);
+		// Half a millionth of a step keeps a rounding error from falling into the
+		// second before.
+		moment _Moment._shown(at + step * 0.0000005, step);
+		text String = moment:_clock(step);
+		if(~(step < 86400.0) or 60.0 <= step and moment.second < 1.0) {
+			text = String(moment.day) + " " + _months[moment.month];
+		}
+		ticks!push(Tick(at - this.zone, text));
+	}
+	return ticks;
+}
+
+// Ticks at the starts of months, at least `months` apart.
+List[Tick] _monthTicks(this Axis, months Float, local Range) {
+	step Int = Int(12);
+	in(List([Int(6), Int(3), Int(2), Int(1)])) {
+		(candidate);
+		if(~(Float(candidate) < months)) {
+			step = candidate;
+		}
+	}
+	if(12.0 < months) {
+		step = math$max(Int(1), Int.truncate(_step(months / 12.0, Int(1)) + 0.5)) * 12;
+	}
+	start _Moment(local.from);
+	first Int = _quotient(start.year * 12 + start.month - 1, step) * step;
+	ticks List[Tick] = List(Tick);
+	loop(200) {
+		(i);
+		month Int = first + (i - 1) * step;
+		at Float = _monthStart(month);
+		guard(~local:contains(at));
+		moment _Moment(at + 1.0);
+		text String = _months[moment.month];
+		if(moment.month == 1) {
+			text = String(moment.year);
+		}
+		ticks!push(Tick(at - this.zone, text));
+	}
+	return ticks;
+}

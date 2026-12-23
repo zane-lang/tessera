@@ -4,6 +4,7 @@ import std.core$;
 import std.math;
 import desktop;
 import gui;
+import plot;
 
 /// Draws scenes on the GPU and on the CPU and compares the pixels. The `gui`
 /// tests compare the CPU renderer with golden images. The tests need a Vulkan
@@ -119,6 +120,24 @@ Unit shapes(this Scenes) mut {
 	wave List[gui$Point] = List([gui$Point(4, 46), gui$Point(20, 34), gui$Point(36, 46), gui$Point(48, 58), gui$Point(60, 46)]);
 	d!gui$area(wave, List([gui$Px(Float(46)), gui$Px(Float(60)), gui$Px(Float(46)), gui$Px(Float(40)), gui$Px(Float(46))]), accent():gui$fade(Float(0.6)));
 	this!same("areas", d, size);
+
+	d = backdrop(size);
+	ring gui$Path();
+	ring!gui$arcTo(gui$Point(30, 30), 24, Float(0), Float(5));
+	ring!gui$arcTo(gui$Point(30, 30), 9, Float(5), Float(~5));
+	d!gui$fill(ring, accent());
+	d!gui$dashed(List([gui$Point(4, 60), gui$Point(58, 58), gui$Point(60, 4)]), 2, 5, 4, warm());
+	this!same("paths and dashes", d, size);
+
+	wide gui$Size = gui$Size(240, 160);
+	chart plot$Plot[plot$ChartStyle] = plot$Plot(List([
+		plot$Series.samples(List([Float(1), Float(4), Float(2), Float(6)])):plot$filledTo(Float(0)),
+		plot$Series.bars(List([Float(2), Float(1), Float(3), Float(5)])),
+		plot$Series.function(Float(x Float) => x * x / 3.0):plot$dashedLine()
+	]));
+	chart.y.title = String("height");
+	d = chart!plot$draw(wide, gui$Input(gui$Point(120, 80), List(gui$Event), Float(0), Float(0)));
+	this!same("a plot", d, wide);
 	return Unit();
 }
 
@@ -190,6 +209,14 @@ Unit texts(this Scenes) mut {
 	d!gui$text("Clipped", gui$standardFont, 20, gui$Point(70, 40), warm());
 	d!gui$text("x", gui$standardFont, 100000, gui$Point(6, 4), ink());
 	this!same("text", d, size);
+
+	d = backdrop(size);
+	turned gui$TextRun = gui$TextRun("Tessera", gui$standardFont, 13);
+	d!gui$text(turned, gui$Point(4.3, 58.6), Float(~1.5707963267948966), ink());
+	d!gui$text(turned, gui$Point(22, 52), Float(~0.7), accent());
+	d!gui$text(turned, gui$Point(90, 4), Float(1.5707963267948966), warm());
+	d!gui$text(turned, gui$Point(40, 44), ink());
+	this!same("turned text", d, size);
 
 	file String = this.files:read("test/gui/fonts/digits.otf") ? e {
 		return this.checks!fail("the test font reads");
