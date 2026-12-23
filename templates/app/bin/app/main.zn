@@ -4,7 +4,7 @@ import std.core$;
 import tessera.desktop$;
 import tessera.gui$;
 
-/// The app, which counts clicks: the state of every widget in the window.
+/// The main widget, which counts clicks and holds the button in a field.
 type Counter = struct {
 	button Button[DefaultStyle];
 	clicks Int;
@@ -12,9 +12,12 @@ type Counter = struct {
 
 Counter() => init{ button = Button("Click me"); clicks = Int(0); }
 
-/// `desktop$Desktop` calls `frame` once for each frame, with the user's
-/// input since the previous frame, and shows the result in the window.
-Drawn frame(this Counter, input Input, size Size) mut {
+/// Takes the space that a parent offers when another widget holds the counter.
+Size size(this Counter, c Constraints) => c:fill();
+
+/// `desktop$Desktop` calls `draw` once for each frame, with the window's size
+/// and the user's input since the previous frame, and shows the result.
+Drawn draw(this Counter, size Size, input Input) mut {
 	free Constraints = Constraints.loose(size);
 	place Rect = Rect(Point(20, 20), this.button:size(free));
 	d Drawn();

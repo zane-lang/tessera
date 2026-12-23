@@ -1,4 +1,4 @@
-package tasks;
+package tasklist;
 
 import std.core$;
 import gui$;
@@ -43,7 +43,7 @@ Unit restyle(this Task, style DefaultStyle) mut {
 	return Unit();
 }
 
-/// A widget of the program's own: a cross that acts as a button. It has the
+/// A widget of the package's own: a cross that acts as a button. It has the
 /// `size` and `draw` methods that every widget has.
 type RemoveButton = struct {
 	ink Color;
