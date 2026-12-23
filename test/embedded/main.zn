@@ -54,13 +54,17 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	host!control(first, Bool(false), Bool(false), Bool(true));
 	host!control(first, Bool(true), Bool(false), Bool(true));
 	log String = String("");
+	// A frame of an animation, whose next input has the time since this one.
+	moving gui$Drawn = scene(small);
+	moving!gui$animate();
+	editor!draw(moving);
 	input gui$Input = editor.view!desktop$input(Float(2.5));
 	in(input.events) {
 		(e);
 		log = log + told(e) + " ";
 	}
 	checks!check(log == "motion 20,30 press 20,30 1 release 40,30 1 press 20,30 2 release 20,30 2 press 20,30 3 key 97 text a control key 1114144 key 1114145 key 1114144 none key 1114145 ", "the events arrive in order and in logical pixels, not " + log);
-	checks!check(input:gui$delta() == 0.5, "the delta is the time since the last input");
+	checks!check(input:gui$delta() == 0.5, "the delta is the time since the last frame of an animation");
 	checks!check(input:gui$pointer().x.value == 20.0, "the pointer follows the motions");
 	checks!check(editor.view!desktop$input(Float(3)).events:size() == 0, "each event arrives once");
 
@@ -121,14 +125,47 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	host!raise(editor.parent);
 	checks!check(editor!shows(small, Float(1.5), 150, 120), "the first view still draws");
 
+	// The frames that the view needs. `settles` ends the frames that follow the
+	// events before.
+	still gui$Drawn = scene(small);
+	checks!check(editor!settles(still, Float(10)), "a view without a change needs no frame");
+	checks!check(~editor.view!desktop$isDue(Float(1000)), "a drawing that asks for nothing never needs one");
+	editor.view!desktop$resize(large);
+	checks!check(editor!becomesDue(Float(20)), "a new size needs a frame");
+	editor.view!desktop$resize(small);
+	checks!check(editor!settles(still, Float(30)), "a view with its new size needs no frame");
+	host!drag(editor!child(), Int(30), Int(45), Bool(false));
+	checks!check(~editor.view!desktop$isDue(Float(40)), "files that the user still drags need no frame");
+	host!drag(editor!child(), Int(30), Int(45), Bool(true));
+	due Bool = Bool(false);
+	loop(100) {
+		(i);
+		if(~due) {
+			due = editor.view!desktop$isDue(Float(40));
+			host!offer("file:///a.wav\r\n");
+			host!_wait();
+		}
+	}
+	checks!check(due, "an event needs a frame");
+	checks!check(0 < editor.view!desktop$input(Float(41)).events:size(), "`isDue` leaves the events to `input`");
+	checks!check(editor.view!desktop$isDue(Float(41)), "an input needs its drawing");
+	checks!check(editor!settles(still, Float(50)), "a view needs no frame once it showed the event");
+	waiting gui$Drawn = scene(small);
+	waiting!gui$wake(Float(2));
+	editor.view!desktop$input(Float(60));
+	checks!check(editor!draw(waiting), "a drawing that asks for a frame draws");
+	checks!check(~editor.view!desktop$isDue(Float(61.9)) and editor.view!desktop$isDue(Float(62)), "a view needs a frame at the time its drawing asked for");
+
 	// Hidden, closed and opened again.
 	editor.view!desktop$setHidden(Bool(true));
 	host!_wait();
 	checks!check(~host!visible(first), "a view hides without another frame");
+	checks!check(~editor.view!desktop$isDue(Float(1000)), "a hidden view needs no frame");
 	checks!check(editor!draw(scene(small)), "a hidden view does not fail to draw");
 	editor.view!desktop$input(Float(4.5));
 	checks!check(editor.view!desktop$isOpen(), "a hidden view stays open");
 	editor.view!desktop$setHidden(Bool(false));
+	checks!check(editor.view!desktop$isDue(Float(5)), "a view that shows again needs a frame");
 	editor.view!desktop$input(Float(5));
 	checks!check(host!visible(first), "the host's window shows the view again");
 	editor.view!desktop$setHidden(Bool(true));

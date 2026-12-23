@@ -65,6 +65,7 @@ Dialog[W, DefaultStyle](title String, content W Widget) => Dialog(title, content
 Drawn draw(this Dialog[W Widget, S PanelStyle], input Input) mut {
 	d Drawn();
 	shown Float = _toward(this._shown, _openness(this.open), input:delta(), Float(0.12));
+	d!_follow(this._shown, shown, _openness(this.open));
 	this._shown = shown;
 	window Rect = input:window();
 	if(~this.open and shown == Float(0) or ~window:isFinite()) {
@@ -121,6 +122,7 @@ Drawer[W, DefaultStyle](content W Widget, edge Edge, extent Px) => Drawer(conten
 Drawn draw(this Drawer[W Widget, S PanelStyle], input Input) mut {
 	d Drawn();
 	shown Float = _toward(this._shown, _openness(this.open), input:delta(), Float(0.2));
+	d!_follow(this._shown, shown, _openness(this.open));
 	this._shown = shown;
 	window Rect = input:window();
 	if(~this.open and shown == Float(0) or ~window:isFinite()) {
@@ -158,10 +160,13 @@ type Tooltip[S PanelStyle] = struct {
 	// The seconds of rest before the text shows, and its largest width.
 	delay Float;
 	width Px;
-	_rest Float;
+	// Whether the pointer rests on the widget, and the time since when.
+	_rests Bool;
+	_since Float;
+	_shows Bool;
 }
 
-Tooltip[S](text String, style S PanelStyle) => init{ text; style; delay = Float(0.6); width = Px(Float(240)); _rest = Float(0); }
+Tooltip[S](text String, style S PanelStyle) => init{ text; style; delay = Float(0.6); width = Px(Float(240)); _rests = Bool(false); _since = Float(0); _shows = Bool(false); }
 Tooltip[DefaultStyle](text String) => Tooltip(text, DefaultStyle());
 
 /// Draws the text next to `anchor`, the rectangle of the widget it describes,
@@ -169,24 +174,23 @@ Tooltip[DefaultStyle](text String) => Tooltip(text, DefaultStyle());
 /// rectangle.
 Drawn draw(this Tooltip[S PanelStyle], anchor Rect, input Input) mut {
 	d Drawn();
-	still Bool = ~_moves(input);
-	shows Bool = this.delay <= this._rest;
 	if(~input:over(anchor) or input:pressed()) {
-		this._rest = Float(0);
+		this._rests = Bool(false);
+		this._shows = Bool(false);
 		return d;
 	}
 	// A pointer that moves over the widget starts the wait again, until the text
 	// shows.
-	if(still or shows) {
-		rest Float = this._rest + input:delta();
-		this._rest = rest;
+	if(~this._rests or _moves(input) and ~this._shows) {
+		this._rests = Bool(true);
+		this._since = input:time();
 	}
-	if(~still and ~shows) {
-		this._rest = Float(0);
-	}
-	if(this._rest < this.delay) {
+	left Float = this.delay - (input:time() - this._since);
+	if(~this._shows and Float(0) < left) {
+		d!wake(left);
 		return d;
 	}
+	this._shows = Bool(true);
 	box Box = this.style:note();
 	run TextRun = this.style:text(this.text, this.width);
 	near Rect = Rect(anchor.x, anchor.y - Px(Float(4)), anchor.width, anchor.height + Px(Float(8)));
@@ -209,11 +213,15 @@ type Toast[S PanelStyle] = struct {
 
 type _Message = struct {
 	text String;
-	// The seconds that the message has shown.
-	age Float;
+	// Whether a frame has drawn the message, and the time of the first such frame.
+	drawn Bool;
+	since Float;
 }
 
-_Message(text String) => init{ text; age = Float(0); }
+_Message(text String) => init{ text; drawn = Bool(false); since = Float(0); }
+
+// The seconds that the message has shown at the time `now`.
+Float age(this _Message, now Float) => now - this.since;
 
 Toast[S](style S PanelStyle) => init{ style; seconds = Float(4); _messages = List(_Message); _overlay = Overlay(); }
 Toast[DefaultStyle]() => Toast(DefaultStyle());
@@ -230,17 +238,22 @@ Int count(this Toast[S PanelStyle]) => this._messages:size();
 /// Draws the messages in the window of `input`. The parent adds the drawing at
 /// its own rectangle.
 Drawn draw(this Toast[S PanelStyle], input Input) mut {
+	d Drawn();
 	kept List[_Message] = List(_Message);
 	in(this._messages) {
 		(m);
-		aged _Message = m;
-		aged.age = m.age + input:delta();
-		if(aged.age < this.seconds) {
-			kept!push(aged);
+		shown _Message = m;
+		if(~m.drawn) {
+			shown.drawn = Bool(true);
+			shown.since = input:time();
+		}
+		left Float = this.seconds - shown:age(input:time());
+		if(Float(0) < left) {
+			kept!push(shown);
+			d!wake(left - _fading());
 		}
 	}
 	this._messages = kept;
-	d Drawn();
 	window Rect = input:window();
 	if(kept:size() == 0 or ~window:isFinite()) {
 		this._overlay!close();
@@ -267,8 +280,7 @@ Drawn draw(this Toast[S PanelStyle], input Input) mut {
 		if(own:pressedIn(at)) {
 			gone = i;
 		}
-		// A message fades in its last quarter of a second.
-		opacity Float = _part((this.seconds - kept[i].age) / Float(0.25));
+		opacity Float = _part((this.seconds - kept[i]:age(input:time())) / _fading());
 		message Drawn();
 		message!box(Rect(0, 0, s), box);
 		message!text(run, box:inner(s):origin(), this.style:ink(State{}));
@@ -281,6 +293,9 @@ Drawn draw(this Toast[S PanelStyle], input Input) mut {
 	d!overlay(this._overlay, popup);
 	return d;
 }
+
+// The seconds at its end in which a message fades.
+Float _fading() => Float(0.25);
 
 TextRun _run(this Toast[S PanelStyle], m _Message, window Rect) => this.style:text(m.text, _smaller(Px(Float(320)), window.width - Px(Float(48))));
 

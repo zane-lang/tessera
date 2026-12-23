@@ -51,6 +51,9 @@ typedef struct tessera_view {
   double drag_x, drag_y;
   /* The pointer's shape. */
   int32_t cursor;
+  /* The seconds until the next frame, as the app requested in the last frame of
+     the desktop runner's window (`tessera_respond`). */
+  double wake;
 } tessera_view;
 
 /* Connects to the window system and makes a view, not open yet, whose events
@@ -65,8 +68,8 @@ bool tessera_view_open(tessera_view *v, tessera_windows *windows, double width, 
 
 /* Handles the events that a window and an embedded view share: a new size,
    the pointer, wheel, key and text events, pasted text, dropped files and the
-   loss of the focus. */
-void tessera_view_event(tessera_view *v, const PuglEvent *event);
+   loss of the focus. Returns true when the size or the scale changed. */
+bool tessera_view_event(tessera_view *v, const PuglEvent *event);
 
 /* Takes the text of the oldest paste, and the URIs of the oldest drop, that Zane
    has not taken. Zane releases them. */
@@ -78,8 +81,13 @@ zane_bytes tessera_view_dropped(tessera_view *v);
 void tessera_view_ask(tessera_view *v, int32_t action, zane_bytes title, zane_bytes name, zane_bytes folder, zane_bytes filters);
 
 /* Adds an event when the file dialog has its answer, and offers a copied text to
-   the window system again. Each frame calls it. */
+   the window system again. The window's loop and each update of an embedded view
+   call it. */
 void tessera_view_poll(tessera_view *v);
+
+/* Whether `tessera_view_poll` still waits for a dialog's answer or for the
+   clipboard, neither of which sends an event. */
+bool tessera_view_is_waiting(const tessera_view *v);
 
 /* The answer of the last file dialog, which Zane releases. */
 zane_bytes tessera_view_picked(const tessera_view *v);

@@ -270,7 +270,11 @@ static int32_t key_code(uint32_t key) {
    the start, or 0 for a button Zane has no name for. */
 static int32_t button_number(uint32_t button) { return button <= 2 ? (int32_t)button + 1 : 0; }
 
-void tessera_view_event(tessera_view *v, const PuglEvent *event) {
+bool tessera_view_is_waiting(const tessera_view *v) { return v->dialog != NULL || v->copied != NULL; }
+
+bool tessera_view_event(tessera_view *v, const PuglEvent *event) {
+  uint32_t width = v->width, height = v->height;
+  double scale = v->scale;
   switch (event->type) {
     case PUGL_CONFIGURE:
       v->scale = v->host_scale > 0.0 ? v->host_scale : event->configure.scale > 0.0 ? event->configure.scale : 1.0;
@@ -321,6 +325,7 @@ void tessera_view_event(tessera_view *v, const PuglEvent *event) {
     default:
       break;
   }
+  return v->width != width || v->height != height || v->scale != scale;
 }
 
 bool tessera_view_connect(tessera_view *v, PuglWorldType type, void *handle, PuglEventFunc on_event, char *error) {

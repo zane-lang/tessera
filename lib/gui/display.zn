@@ -441,6 +441,7 @@ Drawn draw(this Progress[S TrackStyle], size Size, input Input) mut {
 	bar Drawn();
 	bar!rect(Rect(size.width * ((phase * 4.0 - 1.0) / 3.0), 0, size.width / Float(3), size.height), radii, this.style:fill(State{}));
 	d!add(r, bar);
+	d!animate();
 	return d;
 }
 
@@ -472,6 +473,7 @@ Drawn draw(this Spinner[S TrackStyle], size Size, input Input) mut {
 	turn Float = input:time() - math$floor(input:time());
 	d!arc(middle, radius, Float(0), Float(6.2831853), width, this.style:track(State{}));
 	d!arc(middle, radius, turn * 6.2831853, Float(1.6), width, this.style:fill(State{}));
+	d!animate();
 	return d;
 }
 
