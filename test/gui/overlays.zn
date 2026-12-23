@@ -46,7 +46,9 @@ Unit overlays(this Checks) mut {
 	this!golden("dialog", render(d, window));
 	session!gui$shown(dialog!gui$draw(session!gui$input(keyDown(gui$KeyPress.escape), window, Float(3))));
 	this!check(~dialog.open, "escape closes a dialog");
+	// The dialog fades from the frame that follows the event's.
 	session!gui$shown(dialog!gui$draw(session!gui$input(List(gui$Event), window, Float(4))));
+	session!gui$shown(dialog!gui$draw(session!gui$input(List(gui$Event), window, Float(4.5))));
 	this!check(session!gui$input(clickAt(gui$Point(30, 30)), window, Float(5)):gui$pressed(), "a closed dialog covers nothing");
 
 	drawer gui$Drawer[Rows, gui$DefaultStyle] = gui$Drawer(Rows(), gui$Edge.right, 120);
@@ -57,6 +59,7 @@ Unit overlays(this Checks) mut {
 	session!gui$shown(drawer!gui$draw(session!gui$input(clickAt(gui$Point(40, 40)), window, Float(8))));
 	this!check(~drawer.open, "a press outside closes a drawer");
 	session!gui$shown(drawer!gui$draw(session!gui$input(List(gui$Event), window, Float(9))));
+	session!gui$shown(drawer!gui$draw(session!gui$input(List(gui$Event), window, Float(9.5))));
 
 	tip gui$Tooltip[gui$DefaultStyle] = gui$Tooltip("Cuts the frequencies above this value");
 	tip.width = gui$Px(Float(120));

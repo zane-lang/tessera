@@ -32,6 +32,8 @@ struct tessera_embedded {
   bool hidden;
   /* Whether pugl still has to report the size after a change. */
   bool unreported;
+  /* Whether the window system shows no frame of the view's current size. */
+  bool stale;
   /* `windows->window` before this frame. */
   tessera_gpu *outer;
 };
@@ -68,7 +70,8 @@ static void unguard(void) {
 static PuglStatus on_event(PuglView *view, const PuglEvent *event) {
   tessera_embedded *e = puglGetHandle(view);
   if (event->type == PUGL_CONFIGURE) e->unreported = false;
-  tessera_view_event(&e->view, event);
+  if (event->type == PUGL_EXPOSE) e->stale = true;
+  if (tessera_view_event(&e->view, event)) e->stale = true;
   return PUGL_SUCCESS;
 }
 
@@ -169,6 +172,7 @@ zane_bytes tessera_embedded_open(tessera_embedded *e, int64_t parent, double wid
     tessera_view_close(&e->view);
   } else if (tessera_view_open(&e->view, e->windows, width, height, false, error)) {
     set_size(e);
+    e->stale = true;
     e->hidden = false;
     show(e);
   } else {
@@ -198,6 +202,7 @@ void tessera_embedded_resize(tessera_embedded *e, double width, double height) {
 
 void tessera_embedded_set_hidden(tessera_embedded *e, bool hidden) {
   e->hidden = hidden;
+  if (!hidden) e->stale = true;
   if (!is_open(e)) return;
   guard(e);
   show(e);
@@ -209,6 +214,28 @@ void tessera_embedded_set_hidden(tessera_embedded *e, bool hidden) {
   unguard();
 }
 
+/* Handles what the window system sent since the last call. */
+static void collect(tessera_embedded *e) {
+  tessera_view *v = &e->view;
+  if (!is_open(e)) return;
+#if defined(__APPLE__)
+  /* On macOS pugl reports a new size or scale when the view redraws. */
+  if (e->unreported || (v->host_scale == 0.0 && puglGetScaleFactor(v->view) != v->scale)) puglObscureView(v->view);
+#endif
+  guard(e);
+  puglUpdate(v->world, 0.0);
+  unguard();
+  if (is_orphan(e))
+    tessera_embedded_close(e);
+  else
+    tessera_view_poll(v);
+}
+
+bool tessera_embedded_is_due(tessera_embedded *e, bool asked) {
+  collect(e);
+  return is_open(e) && !e->hidden && (asked || e->stale || e->view.event_count > e->next_event);
+}
+
 tessera_collected tessera_embedded_update(tessera_embedded *e) {
   tessera_view *v = &e->view;
   /* Events also arrive between two updates, where the host's loop hands them
@@ -216,19 +243,7 @@ tessera_collected tessera_embedded_update(tessera_embedded *e) {
   v->event_count -= e->next_event;
   if (e->next_event > 0 && v->event_count > 0) memmove(v->events, v->events + e->next_event, v->event_count * sizeof *v->events);
   e->next_event = 0;
-  if (is_open(e)) {
-#if defined(__APPLE__)
-    /* On macOS pugl reports a new size or scale when the view redraws. */
-    if (e->unreported || (v->host_scale == 0.0 && puglGetScaleFactor(v->view) != v->scale)) puglObscureView(v->view);
-#endif
-    guard(e);
-    puglUpdate(v->world, 0.0);
-    unguard();
-    if (is_orphan(e))
-      tessera_embedded_close(e);
-    else
-      tessera_view_poll(v);
-  }
+  collect(e);
   if (!is_open(e)) return (tessera_collected){e->width, e->height, 0};
   /* Before the window system's first report. */
   if (v->width == 0 || v->height == 0) return (tessera_collected){e->width, e->height, (int32_t)v->event_count};
@@ -271,6 +286,7 @@ bool tessera_embedded_begin(tessera_embedded *e) {
 zane_bytes tessera_embedded_end(tessera_embedded *e) {
   e->windows->window = e->outer;
   e->outer = NULL;
+  e->stale = !isinf(tessera_gpu_retry(e->view.gpu));
   const char *error = tessera_gpu_error(e->view.gpu);
   return tessera_reason(error != NULL ? error : "");
 }

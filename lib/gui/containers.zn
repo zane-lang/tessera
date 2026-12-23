@@ -13,6 +13,16 @@ Float _toward(value Float, goal Float, delta Float, seconds Float) {
 	return math$max(goal, value - by);
 }
 
+// Asks for another frame after a value went from `before` to `now` on its way to
+// `goal`. The frame after the last step shows the parent's layout for the size
+// that the widget has then.
+Unit _follow(this Drawn, before Float, now Float, goal Float) mut {
+	if(~(now == goal) or ~(now == before)) {
+		this!animate();
+	}
+	return Unit();
+}
+
 // A smooth start and end for a value that runs from 0 to 1.
 Float _eased(value Float) => value * value * (3.0 - 2.0 * value);
 
@@ -116,6 +126,7 @@ Drawn draw(this Pages[P PageSet, S TrackStyle], size Size, input Input) mut {
 		}
 	}
 	this.changed = ~(this.page == old);
+	d Drawn();
 	if(~(this.page == this._shown)) {
 		this._before = this._shown;
 		this._shown = this.page;
@@ -123,12 +134,12 @@ Drawn draw(this Pages[P PageSet, S TrackStyle], size Size, input Input) mut {
 	}
 	if(Float(0) < this.seconds) {
 		slide Float = _toward(this._slide, Float(1), input:delta(), this.seconds);
+		d!_follow(this._slide, slide, Float(1));
 		this._slide = slide;
 	}
 	if(~(Float(0) < this.seconds)) {
 		this._slide = Float(1);
 	}
-	d Drawn();
 	// The new page comes from the right when its number is higher.
 	way Px = size.width;
 	if(this._shown < this._before) {
@@ -309,8 +320,9 @@ Drawn draw(this Collapse[W Widget, S RowStyle], size Size, input Input) mut {
 		this.open = ~this.open;
 	}
 	shown Float = _toward(this._shown, _openness(this.open), input:delta(), Float(0.15));
-	this._shown = shown;
 	d Drawn();
+	d!_follow(this._shown, shown, _openness(this.open));
+	this._shown = shown;
 	d!_heading(this.title, this.style, r, this.open, State{ hovered = this._click.hovered; focused; });
 	if(Float(0) < shown) {
 		inner Size = this.content:size(Constraints.loose(Size(size.width, unbounded)));
@@ -411,6 +423,7 @@ Drawn draw(this Accordion[P SectionSet, S RowStyle], size Size, input Input) mut
 			}
 		}
 		shown Float = _toward(this._shown[i], _openness(this.open == i), input:delta(), Float(0.15));
+		d!_follow(this._shown[i], shown, _openness(this.open == i));
 		this._shown[i] = shown;
 		d!_heading(title, this.style, r, this.open == i, State{ hovered = input:over(r); });
 		y = y + r.height;

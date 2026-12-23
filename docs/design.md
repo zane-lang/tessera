@@ -302,12 +302,23 @@ A widget sends the runner a request through its drawing, the only output of `dra
 | `d!copy(text)` | the clipboard holds `text` |
 | `d!paste()` | the clipboard's text arrives in a later frame, as the event `paste` |
 | `d!askForFiles(query)` | the system's file dialog opens, and its answer arrives in a later frame, as the event `picked` (§5.8) |
+| `d!animate()` | another frame follows as soon as the display can show one (§5.4) |
+| `d!wake(seconds)` | another frame follows after `seconds`, or sooner when something else causes one (§5.4) |
 
 `d!scrolls(r)` is a mark for a scrolling parent, not for the runner: the widget uses the wheel over `r`. A parent draws its child first, and leaves the wheel to the child when `child:scrollsAt(p)` is true at the pointer.
 
 ### 5.4 The frame's time arrives in the input
 
-The runner reads a monotonic clock once per frame and stores the reading in the frame's `gui$Input`. A widget reads it with `input:time()`, the frame's timestamp, and `input:delta()`, the time since the previous frame. Both are queries over the input, like `input:pressedIn(r)`, so `input:within(r)` passes them to a child unchanged. An animated knob advances by `input:delta()`, and a widget measures a hold or a double-click window by storing `input:time()` at the press and comparing a later frame's `input:time()` with it. A timestamp serves those cross-frame measurements without drift: a widget that summed deltas instead would accumulate their rounding.
+The runner draws a frame only when the picture may differ from the last one, so a window that nobody touches uses no processor time. Four things cause a frame:
+
+- **An event or a new window size.** One more frame follows each of them, and also each change of the popups, because a widget that drew before another widget handled the event shows the change only then.
+- **`d!animate()`.** A widget calls it in every frame of an animation, and the runner draws the next frame as soon as the display can show it. `Spinner`, for example, always calls it, and `Collapse` calls it until its content has its full height.
+- **`d!wake(seconds)`.** A widget that waits for a time to pass calls it in every frame of the wait. A `Tooltip` asks in this way for the frame that shows its text. When several widgets ask, the earliest request counts.
+- **The window system**, when it lost a part of the window's picture.
+
+The runner cannot see a change that comes from elsewhere, such as a level that the audio thread measures. A widget that shows one calls `d!animate()`, or `d!wake(seconds)` for fewer frames, in every frame.
+
+The runner reads a monotonic clock once per frame and stores the reading in the frame's `gui$Input`. A widget reads it with `input:time()`, the frame's timestamp, and `input:delta()`, the time since the previous frame of an animation. `delta` is 0 in the first frame and in a frame that ends a rest: a time without frames, which begins when a frame asks for no other within a tenth of a second. An animation that starts after a rest therefore starts at its beginning, however long the rest was. Both are queries over the input, like `input:pressedIn(r)`, so `input:within(r)` passes them to a child unchanged. An animated knob advances by `input:delta()` and calls `d!animate()`, and a widget measures a hold or a double-click window by storing `input:time()` at the press and comparing a later frame's `input:time()` with it. A timestamp serves those cross-frame measurements without drift: a widget that summed deltas instead would accumulate their rounding.
 
 The runner reads the clock where it already runs C. The desktop runner reads pugl's clock (`puglGetTime`) and a host-format library reads the platform's clock in its C glue, so a frame calls no clock of its own. Time therefore reaches widgets the way events and the window's size do:
 
@@ -429,7 +440,7 @@ if(this.dialog.picked) {
 
 `FileQuery.open`, `openMany`, `folder` and `save` make the four questions. The dialog returns paths, and the program reads and writes the files itself.
 
-The dialog stays open for many frames. A frame may not wait for it, because the host of a plugin runs other windows on the same thread. The dialog's answer is therefore an event, `picked`. It holds the paths, or no path after the user cancelled the dialog. When the system shows no dialog, it holds the reason, which `FileDialog` keeps in `failure`.
+The dialog stays open while the frames go on. A frame may not wait for it, because the host of a plugin runs other windows on the same thread. The dialog's answer is therefore an event, `picked`. It holds the paths, or no path after the user cancelled the dialog. When the system shows no dialog, it holds the reason, which `FileDialog` keeps in `failure`.
 
 Every widget receives `picked`, and a `FileDialog` takes it only after its own request. The answer therefore has to belong to one request, so the window has at most one dialog. `gui$Session` keeps presses, the wheel, keys, pasted text and dropped files from the widgets between the request and the answer. The user can then click no button that opens a second dialog. Motions and releases still arrive, so a drag ends.
 
@@ -497,7 +508,7 @@ Unit?@primitives$String main(desktop desktop$Desktop) {
 
 `desktop$Windows` holds the GPU renderer's tables: `desktop!load(pixels)` adds an image and `desktop!loadFont(file)` adds a font (§3.3, §7.1). `desktop!render(d, size, scale)` draws a `gui$Drawn` on the GPU into pixels, without a window.
 
-The runner draws one frame each time the display shows one, and at most 250 a second on a display that makes no frame wait. A wheel's line scrolls 48 logical pixels. The window is black where the app draws nothing.
+The runner waits until a frame is due (§5.4). Consecutive frames, as in an animation, follow the display's own rate, and at most 250 a second on a display that makes no frame wait. When the window does not show a frame, as while another window covers it on macOS, the runner tries again after a tenth of a second. A wheel's line scrolls 48 logical pixels. The window is black where the app draws nothing.
 
 The runner supports Linux with X11 and macOS, both on x86-64 and ARM64, and Windows on x86-64. wgpu-native enters every build as an `archive` row. pugl compiles from source on Linux and Windows. Its macOS code is Objective-C, which the toolchain does not compile, so pugl is an `archive` row there too. tessera's own releases hold these archives ([`native/`](../native/README.md)).
 
@@ -527,12 +538,13 @@ A host-format library draws the app in the host's window with an **embedded view
 | `view!isOpen()` | whether the view is open. After the host destroyed the parent window, the view closes at the next `input` |
 | `view!resize(size)`, `view!setHidden(hidden)` | resize, hide and show the view |
 | `view!scale()`, `view!setScale(scale)` | the physical pixels per logical pixel: the host's scale, or the window system's when the host sets none |
+| `view!isDue(time)` | whether the view needs a frame at `time`, for one of the reasons of §5.4; false while the view is closed or hidden |
 | `view!input(time)`, `view:size()` | the `gui$Input` with every event since the last call, and the size that belongs to it |
 | `view!draw(d)` | draws a `gui$Drawn` into the view. Aborts with the reason when the GPU fails |
 
-The host owns the event loop and calls the library on a timer. `open` waits until the GPU is ready. `draw` presents a frame without waiting for the display where the GPU offers such a mode, because several plugins share the host's main thread and each wait would hold up all of them. Where the GPU offers none, `draw` waits for the display. The desktop runner does wait, which paces its loop (§6.1).
+The host owns the event loop and calls the library on a timer. At each tick, the library calls `view!isDue(time)`, and calls `input`, the app's `frame` and `draw` only when the result is true. When the host changed the app's state, for example by automating a parameter, the library draws a frame without asking. `open` waits until the GPU is ready. `draw` presents a frame without waiting for the display where the GPU offers such a mode, because several plugins share the host's main thread and each wait would hold up all of them. Where the GPU offers none, `draw` waits for the display. The desktop runner does wait, which paces its consecutive frames (§6.1).
 
-The view's C code queues pugl's events in C, and `input` reads the queue. On X11 the events arrive when `input` asks pugl for them, and on Windows and macOS also between two calls, when the host's loop hands them to the view. No C code calls back into Zane, so the view needs no callback context, unlike the runner's loop.
+The view's C code queues pugl's events in C, and `input` reads the queue. On X11 the events arrive when `isDue` or `input` asks pugl for them, and on Windows and macOS also between two calls, when the host's loop hands them to the view. No C code calls back into Zane, so the view needs no callback context, unlike the runner's loop.
 
 A process may hold several plugins, each with its own copy of tessera and pugl. Windows finds a window class by its name, so each copy names its class after an address of its own. On X11, a host may destroy its window before it closes the view. The view's window is then gone too, and a request that names it is an X11 error, on which Xlib by default ends the process. The view therefore ignores X11 errors on its own connection while it runs pugl, and hands all others to the host's handler. Configuring a GPU surface whose window is gone would end the process too, so the view first finds out whether the window exists. Xlib has one handler for the whole process, so the view sets its own only for the length of each call.
 
@@ -617,7 +629,7 @@ The toolchain compiles only C17 from source ([`ffi.md`](https://github.com/zane-
 
 ### 8.1 The CPU renderer
 
-`gui$CpuRenderer` flattens a `gui$Drawn` into one list of primitives in window coordinates, each with its clip rectangle, and draws each primitive except a glyph and a strip from a signed distance: a rounded rectangle, an ellipse, a stroked arc and a line segment, with gradients and images as paints over them. For each of these shapes, a pixel's coverage is the part of a one-pixel ramp across the edge that lies inside the shape. A strip, one piece of a filled area (`d!area`), is covered as far as the pixel lies between its upper and its lower edge. A shadow is a rounded rectangle whose coverage falls off smoothly across its blur width instead, and a pixel is clipped by whether its centre lies inside the clip rectangle. The WebGPU renderer (§8.2) evaluates the same distances, so the two renderers draw the same edges.
+`gui$CpuRenderer` flattens a `gui$Drawn` into one list of primitives in physical pixels of the window, each with its clip rectangle, and draws each primitive except a glyph and a strip from a signed distance: a rounded rectangle, an ellipse, a stroked arc and a line segment, with gradients and images as paints over them. For each of these shapes, a pixel's coverage is the part of a one-pixel ramp across the edge that lies inside the shape. A strip, one piece of a filled area (`d!area`), is covered as far as the pixel lies between its upper and its lower edge. A shadow is a rounded rectangle whose coverage falls off smoothly across its blur width instead, and a pixel is clipped by whether its centre lies inside the clip rectangle. The WebGPU renderer (§8.2) evaluates the same distances, so the two renderers draw the same edges.
 
 A glyph's coverage comes from `stb_truetype` instead, for a size of at most 8192 physical pixels per em; a larger glyph does not draw. The renderer moves the baseline to the nearest pixel edge, which keeps horizontal stems sharp, and moves the glyph to the nearest quarter of a pixel along the line, so the WebGPU renderer keeps at most four images of a glyph at one size.
 
@@ -637,7 +649,7 @@ A renderer outside `gui` reads a drawing through these names. `desktop` uses the
 
 | Name | Gives |
 | --- | --- |
-| `d:primitives(scale)` | the drawing's `List[Primitive]` in paint order, in physical pixels, each with its clip rectangle |
+| `d:primitives(scale)` | the drawing's `List[Primitive]` in paint order, in physical pixels, each with its clip rectangle; a primitive whose clip rectangle is empty is left out |
 | `gui$Primitive` | one primitive: its shape, coordinates, paint, clip rectangle, and its image, font and glyph numbers |
 | `gui$readFont(id, file)` | the `gui$Font` of a font file, as number `id` of the renderer's table |
 | `gui$standardFontFile()` | the file of `gui$standardFont`, which is font 1 in every renderer |

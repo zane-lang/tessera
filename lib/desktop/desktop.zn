@@ -22,7 +22,7 @@ type Windows = #extern{ cType = "tessera_windows"; global = "tessera_desktop"; }
 @primitives$String _dropped(this Windows) mut foreign "tessera_dropped";
 @primitives$String _picked(this Windows) mut foreign "tessera_picked";
 @primitives$Unit _ask(this Windows, action @primitives$I32, title @primitives$String, name @primitives$String, folder @primitives$String, filters @primitives$String) mut foreign "tessera_ask";
-@primitives$Unit _respond(this Windows, cursor @primitives$I32, copied @primitives$Bool, text @primitives$String, paste @primitives$Bool) mut foreign "tessera_respond";
+@primitives$Unit _respond(this Windows, cursor @primitives$I32, copied @primitives$Bool, text @primitives$String, paste @primitives$Bool, wake @primitives$F64) mut foreign "tessera_respond";
 
 /// Runs apps in windows and draws on the GPU, with the images and fonts that
 /// the program loaded into the capability's tables. A desktop program's `main`
@@ -95,9 +95,12 @@ Unit?String run(this Desktop, app A App, title String) mut {
 }
 
 /// Opens a window of `size` with `title` and runs `app` in it until the user
-/// closes it. The app's `frame` runs once for each frame the display shows,
-/// also while the user resizes the window. Aborts with the reason when the
-/// window cannot open or the GPU fails. One window runs at a time.
+/// closes it. The app's `frame` runs after each event, while the user resizes the
+/// window, and when its last drawing asked for another frame with
+/// `gui$animate` or `gui$wake`. An app that shows something the runner cannot
+/// see change, such as a level that another thread measures, asks in each frame.
+/// Aborts with the reason when the window cannot open or the GPU fails. One
+/// window runs at a time.
 Unit?String run(this Desktop, app A App, title String, size Size) mut {
 	running Running[A] = Running(app, this._windows);
 	failure String = String(running!_loop(title, size.width.value, size.height.value, @primitives$Unit(
@@ -155,7 +158,7 @@ Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, sca
 	}
 	d Drawn = this._app!frame(this._session!input(events, size, time), size);
 	asked Requests = this._session!shown(d);
-	this._windows!_respond(_number(asked.cursor.number), @primitives$Bool(asked.copied), asked.text, @primitives$Bool(asked.paste));
+	this._windows!_respond(_number(asked.cursor.number), @primitives$Bool(asked.copied), asked.text, @primitives$Bool(asked.paste), asked.wake);
 	in(asked.files) {
 		(query);
 		this._windows!_ask(_number(query.action.number), _line(query.title), _line(query.name), query.folder, _linesOf(query.filters));
@@ -169,13 +172,19 @@ Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, sca
 /// A view inside a window that a host owns, such as a plugin's editor in the
 /// window of an audio program (design §6.2). The host runs the event loop, so
 /// the program calls `input` and `draw` from the host's timer, on the thread
-/// that runs the host's windows. Only `open` waits, until the GPU is ready.
+/// that runs the host's windows. The timer may leave out
+/// both calls while `isDue` returns false. Only `open` waits, until the GPU is
+/// ready.
 type Embedded = #struct {
 	_view View;
 	_windows &Windows;
 	// Starts anew each time the view opens.
 	_session Session;
 	_size Size;
+	// The time of the last input, and the time of the next frame when nothing
+	// causes one before.
+	_time Float;
+	_due Float;
 	// Whether the view closed while a file dialog was open, whose answer the
 	// next input brings.
 	_abandoned Bool;
@@ -189,6 +198,8 @@ Embedded(windows &Windows, view ^View) => init{
 	_windows = windows;
 	_session = Session();
 	_size = Size(0, 0);
+	_time = Float(0);
+	_due = Float(1) / Float(0);
 	_abandoned = Bool(false);
 }
 
@@ -203,6 +214,7 @@ type View = #handle{ cType = "tessera_embedded"; free = "tessera_embedded_free";
 @primitives$Unit _resize(this View, width @primitives$F64, height @primitives$F64) mut foreign "tessera_embedded_resize";
 @primitives$Unit _setHidden(this View, hidden @primitives$Bool) mut foreign "tessera_embedded_set_hidden";
 @primitives$Bool _isOpen(this View) mut foreign "tessera_embedded_is_open";
+@primitives$Bool _isDue(this View, asked @primitives$Bool) mut foreign "tessera_embedded_is_due";
 _Collected _update(this View) mut foreign "tessera_embedded_update";
 _RawEvent _event(this View) mut foreign "tessera_embedded_event";
 @primitives$String _pasted(this View) mut foreign "tessera_embedded_pasted";
@@ -273,6 +285,13 @@ Unit setHidden(this Embedded, hidden Bool) mut {
 /// The view's size in logical pixels, as of the last `input`.
 Size size(this Embedded) => this._size;
 
+/// Whether the view needs a frame at `time`, on the clock of `input`: it has an
+/// event, or does not show its last drawing at its size, or that drawing asked
+/// for a frame by then with `gui$animate` or `gui$wake`. A program whose own state
+/// changed, such as a value that the host automates, draws without asking.
+/// Returns false while the view is closed or hidden.
+Bool isDue(this Embedded, time Float) mut => Bool(this._view!_isDue(@primitives$Bool(this._due <= time)));
+
 /// Collects the events that the view received since the last call into the
 /// input of one frame. `time` is the frame's time in seconds, of any clock that
 /// never runs backwards. The first input after `open` has a delta of 0.
@@ -299,6 +318,8 @@ Input input(this Embedded, time Float) mut {
 		}
 		events!push(_event(raw, received));
 	}
+	this._time = time;
+	this._due = time;
 	return this._session!input(events, this._size, time);
 }
 
@@ -311,6 +332,7 @@ Unit?String draw(this Embedded, d Drawn) mut {
 		return Unit();
 	}
 	asked Requests = this._session!shown(d);
+	this._due = this._time + asked.wake;
 	this._view!_respond(_number(asked.cursor.number), @primitives$Bool(asked.copied), asked.text, @primitives$Bool(asked.paste));
 	in(asked.files) {
 		(query);

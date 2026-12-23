@@ -307,6 +307,7 @@ Drawn _drawBeside(this ScrollBar[S TrackStyle], size Size, input Input) mut {
 // `d` with the drawing of a bar on top.
 Drawn _barred(d Drawn, bar Drawn) {
 	out Drawn = d;
+	out._pops = d._pops or bar._pops;
 	in(bar._items) {
 		(item);
 		out._items!push(item);

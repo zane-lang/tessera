@@ -1,0 +1,156 @@
+package test;
+
+import std.core$;
+import std.math;
+import gui;
+
+// The seconds until the next frame that a session reports for `d`, after a frame
+// without an event.
+Float restOf(d gui$Drawn) {
+	session gui$Session();
+	window gui$Size = gui$Size(300, 220);
+	session!gui$input(List(gui$Event), window, Float(0));
+	session!gui$shown(d);
+	session!gui$input(List(gui$Event), window, Float(0.01));
+	return session!gui$shown(d).wake;
+}
+
+Bool endless(seconds Float) => seconds == Float(1) / Float(0);
+Bool nearly(a Float, b Float) => math$max(a - b, b - a) < 0.000001;
+
+/// When a runner has to draw again: after an event, and when a widget asks.
+Unit rests(this Checks) mut {
+	window gui$Size(300, 220);
+	place gui$Rect(0, 0, window);
+	none List[gui$Event] = List(gui$Event);
+	still gui$Drawn();
+	still!gui$rect(place, ink());
+
+	// The session.
+	session gui$Session();
+	session!gui$input(none, window, Float(0));
+	this!check(session!gui$shown(still).wake == 0.0, "one more frame follows the first");
+	session!gui$input(none, window, Float(0.01));
+	this!check(endless(session!gui$shown(still).wake), "a drawing that asks for nothing rests");
+	session!gui$input(moveTo(gui$Point(5, 5)), window, Float(9));
+	this!check(session!gui$shown(still).wake == 0.0, "one more frame follows an event");
+	this!check(session!gui$input(none, window, Float(9.01)):gui$delta() == 0.0, "a rest passes no time");
+	this!check(endless(session!gui$shown(still).wake), "a second frame without an event rests");
+	session!gui$input(none, gui$Size(200, 220), Float(10));
+	this!check(session!gui$shown(still).wake == 0.0, "one more frame follows a new size");
+	session!gui$input(none, gui$Size(200, 220), Float(10.01));
+	popped gui$Drawn = still;
+	popped!gui$overlay(gui$Rect(0, 0, 10, 10), gui$Drawn());
+	this!check(session!gui$shown(popped).wake == 0.0, "one more frame follows a popup that opens");
+	session!gui$input(none, gui$Size(200, 220), Float(10.02));
+	this!check(endless(session!gui$shown(popped).wake), "a popup that stays rests");
+	session!gui$input(none, gui$Size(200, 220), Float(10.03));
+	this!check(session!gui$shown(still).wake == 0.0, "one more frame follows a popup that closes");
+
+	// The primitives.
+	row gui$Drawn();
+	row!gui$rect(gui$Rect(0, 0, 10, 10), ink());
+	list gui$Drawn();
+	list!gui$add(gui$Rect(0, 0, 10, 10), row);
+	list!gui$add(gui$Rect(0, 50, 10, 10), row);
+	view gui$Drawn();
+	view!gui$add(gui$Rect(20, 20, 40, 40), list);
+	this!check(view:gui$primitives(Float(2)):size() == 1, "a renderer gets nothing of a row that is scrolled out of view");
+	inner gui$Drawn();
+	inner!gui$overlay(gui$Rect(0, 0, 10, 10), row);
+	view!gui$add(gui$Rect(0, 0, 5, 5), inner);
+	this!check(view:gui$primitives(Float(2)):size() == 2, "a popup inside a clipped child still draws");
+	first gui$Primitive = view:gui$primitives(Float(2))[1];
+	this!check(first.x0 == 40.0 and first.x1 == 60.0, "a primitive lies in physical pixels");
+
+	// The requests.
+	asking gui$Drawn();
+	asking!gui$wake(Float(2));
+	asking!gui$wake(Float(0.5));
+	asking!gui$wake(Float(3));
+	outer gui$Drawn();
+	outer!gui$add(gui$Rect(0, 0, 10, 10), asking);
+	this!check(restOf(outer) == 0.5, "the earliest request of a child counts");
+	late gui$Drawn();
+	late!gui$wake(~Float(1));
+	this!check(restOf(late) == 0.0, "a request for the past is one for now");
+	moving gui$Drawn();
+	moving!gui$animate();
+	session = gui$Session();
+	session!gui$input(none, window, Float(0));
+	session!gui$shown(moving);
+	this!check(session!gui$input(none, window, Float(0.25)):gui$delta() == 0.25, "an animation measures the time between its frames");
+	session!gui$shown(outer);
+	this!check(session!gui$input(none, window, Float(0.75)):gui$delta() == 0.0, "a long wait passes no time");
+
+	// The widgets.
+	at gui$Input = gui$Input(gui$Point(~10, ~10), none, Float(5), Float(0));
+	small gui$Size(60, 24);
+	bar gui$Progress[gui$DefaultStyle] = gui$Progress(Float(0.4));
+	this!check(endless(restOf(bar!gui$draw(small, at))), "a progress bar with a value rests");
+	bar.known = Bool(false);
+	this!check(restOf(bar!gui$draw(small, at)) == 0.0, "a progress bar without a value moves");
+	spinner gui$Spinner[gui$DefaultStyle] = gui$Spinner();
+	this!check(restOf(spinner!gui$draw(small, at)) == 0.0, "a spinner moves");
+	button gui$Button[gui$DefaultStyle] = gui$Button("Play");
+	this!check(endless(restOf(button!gui$draw(small, at))), "a button rests");
+
+	collapse gui$Collapse[Rows, gui$DefaultStyle] = gui$Collapse("Envelope", Rows(), Bool(false));
+	this!check(endless(restOf(collapse!gui$draw(window, at))), "a closed heading rests");
+	collapse.open = Bool(true);
+	this!check(restOf(collapse!gui$draw(window, after(Float(0)))) == 0.0, "an opening heading moves from its first frame");
+	this!check(restOf(collapse!gui$draw(window, after(Float(1)))) == 0.0, "the parent lays out the last step");
+	this!check(endless(restOf(collapse!gui$draw(window, after(Float(1))))), "an open heading rests");
+	accordion gui$Accordion[Rows, gui$DefaultStyle] = gui$Accordion(Rows(), Int(1));
+	accordion!gui$draw(window, after(Float(1)));
+	this!check(endless(restOf(accordion!gui$draw(window, after(Float(1))))), "an accordion rests");
+	accordion.open = Int(2);
+	this!check(restOf(accordion!gui$draw(window, after(Float(0.01)))) == 0.0, "an accordion that changes its section moves");
+	pages gui$Pages[Rows, gui$DefaultStyle] = gui$Pages(Rows(), Int(1));
+	pages!gui$draw(window, after(Float(1)));
+	this!check(endless(restOf(pages!gui$draw(window, after(Float(1))))), "a page rests");
+	pages.page = Int(2);
+	this!check(restOf(pages!gui$draw(window, after(Float(0.01)))) == 0.0, "a page slides");
+
+	// The popups need the window of a session. `rest` draws after a rest.
+	session = gui$Session();
+	dialog gui$Dialog[gui$Button[gui$DefaultStyle], gui$DefaultStyle] = gui$Dialog("Delete?", gui$Button("Delete"));
+	session!gui$shown(dialog!gui$draw(session!gui$input(none, window, Float(0))));
+	session!gui$shown(dialog!gui$draw(session!gui$input(none, window, Float(0.01))));
+	this!check(endless(session!gui$shown(dialog!gui$draw(session!gui$input(none, window, Float(0.02)))).wake), "a closed dialog rests");
+	dialog.open = Bool(true);
+	frames Int = Int(0);
+	time Float = Float(60);
+	resting Bool = Bool(false);
+	loop(100) {
+		if(~resting) {
+			resting = endless(session!gui$shown(dialog!gui$draw(session!gui$input(none, window, time))).wake);
+			frames = frames + 1;
+			time = time + 0.016;
+		}
+	}
+	this!check(resting and 6 < frames and frames < 14, "a dialog that opens after a rest fades in and rests, not after " + String(frames) + " frames");
+
+	anchor gui$Rect(20, 20, 60, 24);
+	session = gui$Session();
+	tip gui$Tooltip[gui$DefaultStyle] = gui$Tooltip("Cuts");
+	session!gui$shown(tip!gui$draw(anchor, session!gui$input(moveTo(gui$Point(40, 30)), window, Float(1))));
+	waits gui$Requests = session!gui$shown(tip!gui$draw(anchor, session!gui$input(none, window, Float(1.1))));
+	this!check(nearly(waits.wake, Float(0.5)), "a tooltip asks for the frame that shows it, not for one in " + String(waits.wake));
+	session!gui$shown(tip!gui$draw(anchor, session!gui$input(none, window, Float(1.61))));
+	this!check(endless(session!gui$shown(tip!gui$draw(anchor, session!gui$input(none, window, Float(1.62)))).wake), "a tooltip that shows rests");
+
+	session = gui$Session();
+	toast gui$Toast[gui$DefaultStyle] = gui$Toast();
+	session!gui$shown(toast!gui$draw(session!gui$input(none, window, Float(0))));
+	toast!gui$show("Saved");
+	session!gui$shown(toast!gui$draw(session!gui$input(moveTo(gui$Point(1, 1)), window, Float(50))));
+	this!check(toast:gui$count() == 1, "a message after a long rest stays");
+	waits = session!gui$shown(toast!gui$draw(session!gui$input(none, window, Float(50.5))));
+	this!check(nearly(waits.wake, Float(3.25)), "a message asks for the frame that starts its fade, not for one in " + String(waits.wake));
+	this!check(session!gui$shown(toast!gui$draw(session!gui$input(none, window, Float(53.8)))).wake == 0.0, "a message that fades moves");
+	session!gui$shown(toast!gui$draw(session!gui$input(none, window, Float(54.1))));
+	this!check(toast:gui$count() == 0, "the message goes");
+	this!check(endless(session!gui$shown(toast!gui$draw(session!gui$input(none, window, Float(54.2)))).wake), "no message rests");
+	return Unit();
+}

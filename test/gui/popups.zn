@@ -54,10 +54,11 @@ Unit popups(this Checks) mut {
 	dialog gui$Overlay();
 	this!check(under:gui$typed() == "" and under:gui$modifiers().shift, "a modal popup takes the text, and leaves the modifier keys");
 	dialog!gui$input(under, gui$Rect(50, 50, 10, 10));
+	modal!gui$animate();
 	session!gui$shown(modal);
 	under = session!gui$input(keys, window, Float(7));
 	this!check(dialog!gui$input(under, gui$Rect(50, 50, 10, 10)):gui$typed() == "a", "a modal popup receives the text");
-	this!check(under:gui$delta() == 1.0, "a session measures the time between frames");
+	this!check(under:gui$delta() == 1.0, "a session measures the time between the frames of an animation");
 
 	// Where a popup goes.
 	button gui$Rect(170, 170, 20, 20);
