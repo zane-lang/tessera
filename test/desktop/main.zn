@@ -180,6 +180,7 @@ Unit images(this Scenes) mut {
 	d!gui$rect(gui$Rect(20, 20, 20, 20), accent():gui$fade(Float(0.5)));
 	d!gui$image(two, gui$Rect(30, 30, 30, 30));
 	d!gui$image(one, gui$Rect(40, 4, 20, 20));
+	d!gui$image(two, gui$Rect(4.3, 40.4, 17.5, 18.3));
 	d!gui$image(gui$Image(Int(99), 4, 4), gui$Rect(0, 0, 8, 8));
 	this!same("images", d, size);
 	empty gui$Image = this.gpu!desktop$load(gui$Pixels(Int(0), Int(0), List(U8)));

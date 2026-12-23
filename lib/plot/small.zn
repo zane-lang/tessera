@@ -109,7 +109,9 @@ Drawn draw(this Sparkline[S PlotStyle], size Size, input Input) mut {
 	usable Float = size.height.value - 4.0;
 	if(this.bars) {
 		each Float = size.width.value / Float(parts);
-		gap Float = math$min(each * 0.25, Float(2));
+		// The renderer moves the edges of the bars to whole pixels, which closes a gap
+		// of less than one pixel.
+		gap Float = math$min(math$max(each * 0.25, 1.01), Float(2));
 		foot Float = 2.0 + usable * (Float(1) - _clamp(_part(Float(0), shown)));
 		loop(parts) {
 			(i);

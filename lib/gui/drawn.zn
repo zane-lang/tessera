@@ -100,7 +100,9 @@ Bool ==(left Cursor, right Cursor) => left.number == right.number;
 ///
 /// `style` is 0 for the colour `first`, 1 for a linear gradient from `first`
 /// at `(gx0, gy0)` to `last` at `(gx1, gy1)`, and 2 for a radial one from
-/// `first` at `(gx0, gy0)` to `last` at the distance `gr`. The clip rectangle
+/// `first` at `(gx0, gy0)` to `last` at the distance `gr`. The pixels of an
+/// image spread over the exact box from `(gx0, gy0)` to `(gx1, gy1)`, which
+/// may lie up to half a pixel from the corners that the image fills. The clip rectangle
 /// runs from `(cx0, cy0)` to `(cx1, cy1)`, and its sides may be infinite. A
 /// renderer draws a pixel only when the pixel's centre lies inside the clip
 /// rectangle.
@@ -520,9 +522,10 @@ Bool scrollsAt(this Drawn, p Point) {
 /// physical pixels of the window, at `scale` physical pixels per logical
 /// pixel. Each clip rectangle is already cut to those of the drawings around
 /// the primitive, a primitive whose clip rectangle is empty is left out, and the
-/// popups come last. A glyph's origin lies at a quarter of a pixel along the line
-/// and at a pixel's edge across it, or at a quarter of a pixel on both axes when
-/// the line is slanted.
+/// popups come last. The edges of a rectangle and of an image lie at pixel edges,
+/// unless they are less than a pixel apart. A glyph's origin lies at a quarter of
+/// a pixel along the line and at a pixel's edge across it, or at a quarter of a
+/// pixel on both axes when the line is slanted.
 List[Primitive] primitives(this Drawn, scale Float) {
 	// The walks append to these lists themselves, because a list that leaves the
 	// field of a struct is copied.

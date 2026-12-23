@@ -13,6 +13,7 @@ Unit?@primitives$String main(console @capabilities$Console, files @capabilities$
 	checks!damagedPng();
 	checks!emptyShapes();
 	checks!primitives();
+	checks!pixelEdges();
 	checks!composition();
 	checks!constraints();
 	checks!inputs();
@@ -232,6 +233,90 @@ Unit primitives(this Checks) mut {
 	d!gui$image(check, gui$Rect(8, 8, 48, 48));
 	d!gui$image(gui$Image(Int(99), 4, 4), gui$Rect(0, 0, 8, 8));
 	this!golden("image", renderer:gui$render(d, size, Float(1)));
+	return Unit();
+}
+
+// The edges of boxes at positions between two pixels.
+Unit pixelEdges(this Checks) mut {
+	size gui$Size(24, 24);
+	d gui$Drawn = backdrop(size);
+	d!gui$border(gui$Rect(4.3, 4.4, 12, 13), 1, ink());
+	p gui$Pixels = render(d, size);
+	this!check(p:gui$at(Int(5), Int(10)) == ink() and p:gui$at(Int(16), Int(10)) == ink(), "a border's left and right edges fill one column each");
+	this!check(p:gui$at(Int(10), Int(5)) == ink() and p:gui$at(Int(10), Int(17)) == ink(), "a border's top and bottom edges fill one row each");
+	this!check(p:gui$at(Int(10), Int(4)) == paper() and p:gui$at(Int(10), Int(18)) == paper(), "a border leaves the rows around it blank");
+
+	// Each box ends where the next box starts, at 8.5 and at 12.7.
+	d = backdrop(size);
+	d!gui$rect(gui$Rect(0, 4.2, 24, 4.3), ink());
+	d!gui$rect(gui$Rect(0, 8.5, 24, 4.2), ink());
+	d!gui$rect(gui$Rect(0, 12.7, 24, 4.2), ink());
+	p = render(d, size);
+	joined Bool = Bool(true);
+	loop(5, 17) {
+		(row);
+		joined = joined and p:gui$at(Int(12), row) == ink();
+	}
+	this!check(joined, "boxes that share an edge leave no gap");
+
+	// A child that fills its rectangle draws up to the edge of its clip.
+	fill gui$Drawn();
+	fill!gui$rect(gui$Rect(0, 0, 10, 8), ink());
+	d = backdrop(size);
+	d!gui$add(gui$Rect(4.5, 4.5, 10, 8), fill);
+	p = render(d, size);
+	this!check(p:gui$at(Int(5), Int(5)) == ink() and p:gui$at(Int(14), Int(12)) == ink(), "a child fills the pixels of its clip rectangle");
+
+	// At a scale of 1.5, a border 1 wide covers 1.5 pixels.
+	renderer gui$CpuRenderer();
+	d = backdrop(size);
+	d!gui$border(gui$Rect(2, 2, 12, 12), 1, ink());
+	p = renderer:gui$render(d, size, Float(1.5));
+	this!check(p:gui$at(Int(4), Int(12)) == ink() and p:gui$at(Int(5), Int(12)) == paper(), "a border's width is a whole number of pixels");
+
+	// A strip of 48 frames, 35 high each, moved so that the clip shows frame 2.
+	bytes List[U8] = List(U8);
+	loop(48) {
+		(f);
+		loop(4) {
+			(channel);
+			level Int = Int(255);
+			if(channel < 4) {
+				level = f * 5;
+			}
+			bytes!push(U8.wrap(level));
+		}
+	}
+	frames gui$Image = renderer!gui$load(gui$Pixels(Int(1), Int(48), bytes));
+	moved gui$Drawn();
+	moved!gui$image(frames, gui$Rect(0, ~35.0, 24, 1680));
+	d = gui$Drawn();
+	d!gui$add(gui$Rect(0, 0.381, 24, 35), moved);
+	p = renderer:gui$render(d, gui$Size(24, 40), Float(1.25));
+	alone Bool = p:gui$at(Int(12), Int(20)) == gui$Color.rgb(10, 10, 10);
+	loop(p.height) {
+		(row);
+		c gui$Color = p:gui$at(Int(12), row);
+		alone = alone and (c.alpha == Float(0) or c == gui$Color.rgb(10, 10, 10));
+	}
+	this!check(alone, "a clip shows one frame of an image strip");
+
+	thin gui$Drawn();
+	thin!gui$rect(gui$Rect(4.3, 4.3, 0.4, 8), ink());
+	thin!gui$circle(gui$Point(8.3, 8.3), 4, ink());
+	kept Bool = Bool(false);
+	round Bool = Bool(false);
+	in(thin:gui$primitives(Float(1))) {
+		(q);
+		if(q.shape == gui$Primitive.rect) {
+			kept = q.x0 == 4.3 and math$abs(q.x1 - 4.7) < 0.001 and q.y0 == Float(4) and q.y1 == Float(12);
+		}
+		if(q.shape == gui$Primitive.ellipse) {
+			round = math$abs(q.x0 - 4.3) < 0.001 and math$abs(q.x1 - 12.3) < 0.001;
+		}
+	}
+	this!check(kept, "a box thinner than a pixel keeps its left and right edges");
+	this!check(round, "a circle keeps its position");
 	return Unit();
 }
 
