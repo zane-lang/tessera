@@ -695,7 +695,7 @@ Four helpers place one child, so they take one size and return one rectangle:
 
 ## 10. Implementation order
 
-Compiler v0.67 implements every language feature the steps rely on. `gui$Px`, `gui$Size`, `gui$Point` and `gui$Rect` arrive with step 1, because the commands of `gui$Drawn` take them (§4.2); step 2 adds constraints, input and widgets.
+Compiler v0.68 implements every language feature the steps rely on. `gui$Px`, `gui$Size`, `gui$Point` and `gui$Rect` arrive with step 1, because the commands of `gui$Drawn` take them (§4.2); step 2 adds constraints, input and widgets.
 
 1. `gui$Drawn`, the draw list, the CPU rasterizer and golden-image tests. No window is needed.
 2. Constraints, input, basic widgets with `size` and `draw` methods, tested headless.
@@ -704,7 +704,7 @@ Compiler v0.67 implements every language feature the steps rely on. `gui$Px`, `g
 5. The `layout` package's helpers.
 6. The embedded view (§6.2), with which host-format libraries such as `clap` run an app inside a plugin host.
 
-The steps rely on these language features, each of which compiler v0.67 implements:
+The steps rely on these language features, each of which compiler v0.68 implements:
 
 | Feature | Needed for | Spec home |
 | --- | --- | --- |
@@ -716,4 +716,4 @@ The steps rely on these language features, each of which compiler v0.67 implemen
 | Several calls on C-held objects at once | A host's main thread and audio thread calling one plugin instance | [`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.7 |
 | Parameterized packages | Host-format libraries written once for every app | [`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §2.6 |
 
-One need falls to the compiler's runtime rather than to the language: a runtime that starts once per loaded dynamic library. Compiler v0.67 gives each loaded library a runtime of its own, and keeps the library loaded until the process ends, so no thread of its pool outlives its code. Animation needs no clock from the runtime, because the runner puts the frame's time into the input (§5.4).
+One need falls to the compiler's runtime rather than to the language: a runtime that starts once per loaded dynamic library. Compiler v0.68 gives each loaded library a runtime of its own, and keeps the library loaded until the process ends, so no thread of its pool outlives its code. Animation needs no clock from the runtime, because the runner puts the frame's time into the input (§5.4).
