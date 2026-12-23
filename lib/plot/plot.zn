@@ -1,0 +1,753 @@
+package plot;
+
+import std.core$;
+import std.math;
+import gui$;
+
+/// The shape of the selection that the user makes with a drag over the plot area.
+/// With `none`, a drag moves the view.
+type Selecting = enum [ none, range, box ];
+
+Selecting.number Int {
+	none = 0;
+	range = 1;
+	box = 2;
+}
+
+Bool ==(left Selecting, right Selecting) => left.number == right.number;
+
+/// The part of the data that the user chose with a drag.
+type Selection = struct {
+	// Whether there is one. A click without a drag removes it.
+	active Bool;
+	x Range;
+	// The range on the y-axis on the left. With `Selecting.range` it is the whole
+	// range in view.
+	y Range;
+}
+
+Selection() => init{ active = Bool(false); x = Range.empty; y = Range.empty; }
+
+// The effect of a drag until it ends.
+type _Mode = enum [ idle, moving, movingX, movingY, movingRight, annotation, point, choosing ];
+
+_Mode.number Int {
+	idle = 0;
+	moving = 1;
+	movingX = 2;
+	movingY = 3;
+	movingRight = 4;
+	annotation = 5;
+	point = 6;
+	choosing = 7;
+}
+
+Bool ==(left _Mode, right _Mode) => left.number == right.number;
+
+/// Series of data over a pair of axes, with a title, a legend and a readout of the
+/// values under the pointer.
+///
+/// A drag moves the view, the wheel zooms around the pointer, and a double-click
+/// shows all the data. Over the numbers of one axis, all three act on that axis
+/// alone. A program reads and sets the view as `x.range`, `y.range` and
+/// `right.range`.
+type Plot[S PlotStyle] = struct {
+	title String;
+	x Axis;
+	y Axis;
+	// The y-axis of the series whose `right` is true. It shows while there is one.
+	right Axis;
+	series List[Series];
+	annotations List[Annotation];
+	// Whether two or more named series show their names above the plot area.
+	legend Bool;
+	// Whether the values under the pointer show.
+	readout Bool;
+	// Whether the user may move and zoom the view.
+	movable Bool;
+	// Whether the bars at one x coordinate stand on each other instead of side by
+	// side. The bars with the same number belong together.
+	stacked Bool;
+	selecting Selecting;
+	selection Selection;
+	// The user finished a selection in this frame.
+	selected Bool;
+	// The x-range changed in this frame.
+	moved Bool;
+	// The pointer is over the plot area, and the x coordinate under it.
+	hovered Bool;
+	cursor Float;
+	// The number of the annotation or of the series that the user changed in this
+	// frame, or 0, and the number of the changed point.
+	dragged Int;
+	edited Int;
+	point Int;
+	style S;
+	// The places of the last frame, which this frame's events refer to.
+	_field Rect;
+	_names List[_Name];
+	_drag Draggable;
+	_mode _Mode;
+	_held Int;
+	_heldPoint Int;
+	_fromX Float;
+	_fromY Float;
+	// The extent of the plot's own data, and that of the plot it follows.
+	_own Range;
+	_beside Range;
+	// The cursor of the followed plot.
+	_shares Bool;
+	_shared Float;
+}
+
+// A name in the legend: the number of its series, and where it stands.
+type _Name = struct {
+	number Int;
+	rect Rect;
+}
+
+_Name(number Int, rect Rect) => init{ number; rect; }
+
+Plot[S](series List[Series], style S PlotStyle) => init{
+	title = String("");
+	x = Axis.linear("");
+	y = Axis.linear("");
+	right = Axis.linear("");
+	series;
+	annotations = List(Annotation);
+	legend = Bool(true);
+	readout = Bool(true);
+	movable = Bool(true);
+	stacked = Bool(false);
+	selecting = Selecting.none;
+	selection = Selection();
+	selected = Bool(false);
+	moved = Bool(false);
+	hovered = Bool(false);
+	cursor = Float(0);
+	dragged = Int(0);
+	edited = Int(0);
+	point = Int(0);
+	style;
+	_field = Rect(0, 0, 0, 0);
+	_names = List(_Name);
+	_drag = Draggable();
+	_mode = _Mode.idle;
+	_held = Int(0);
+	_heldPoint = Int(0);
+	_fromX = Float(0);
+	_fromY = Float(0);
+	_own = Range.empty;
+	_beside = Range.empty;
+	_shares = Bool(false);
+	_shared = Float(0);
+}
+
+Plot[ChartStyle](series List[Series]) => Plot(series, ChartStyle());
+
+/// The graph of one function over the x-range `x`.
+Plot[ChartStyle].function(f [Float|Float], x Range) {
+	plot Plot[ChartStyle] = Plot(List([Series.function(f)]));
+	plot.x!show(x);
+	return plot;
+}
+
+/// 480 by 300 logical pixels, where the constraints allow it.
+Size size(this Plot[S PlotStyle], c Constraints) => c:fit(Size(480, 300));
+
+/// Shows the same x-range as `other`, and a cursor at the same x coordinate. The
+/// range covers the data of both plots. A program with two linked plots calls
+/// `upper!follow(lower)` and `lower!follow(upper)` in each frame, after it draws
+/// both. The last plot that the user moved sets the range.
+Unit follow(this Plot[S PlotStyle], other Plot[T PlotStyle]) mut {
+	if(other.moved) {
+		this.x.range = other.x.range;
+		this.x.fits = other.x.fits;
+	}
+	this._beside = other._own;
+	this._shares = other.hovered;
+	this._shared = other.cursor;
+	return Unit();
+}
+
+/// The plot as a PNG file: `size` logical pixels, at `scale` pixels per logical
+/// pixel. The plot draws text in `gui$standardFont`; a program with another font
+/// passes the renderer that holds it.
+String png(this Plot[S PlotStyle], size Size, scale Float) => this:png(size, scale, CpuRenderer());
+
+String png(this Plot[S PlotStyle], size Size, scale Float, renderer CpuRenderer) {
+	copy Plot[S] = this;
+	copy._drag = Draggable();
+	copy._shares = Bool(false);
+	drawn Drawn = copy!draw(size, Input(Point(~1, ~1), List(Event), Float(0), Float(0)));
+	return renderer:render(drawn, size, scale):png();
+}
+
+Axis _axisOf(this Plot[S PlotStyle], onRight Bool) {
+	if(onRight) {
+		return this.right;
+	}
+	return this.y;
+}
+
+Color _colorOf(this Plot[S PlotStyle], number Int) {
+	if(this.series[number]._colored) {
+		return this.series[number]._color;
+	}
+	return this.style:curve(number);
+}
+
+Bool _usesRight(this Plot[S PlotStyle]) {
+	found Bool = Bool(false);
+	loop(this.series:size()) {
+		(i);
+		found = found or this.series[i].right;
+	}
+	return found;
+}
+
+Drawn draw(this Plot[S PlotStyle], size Size, input Input) mut {
+	before Range = this.x.range;
+	this!_react(size, input);
+	this!_fit(size);
+	this.moved = ~(before == this.x.range);
+	d Drawn();
+	box Box = this.style:chart();
+	d!box(Rect(0, 0, size), box);
+	inner Rect = box:inner(size);
+	top Px = this!_placeHeading(inner);
+	d!add(Rect(0, 0, size), this:_heading(inner));
+	sides _Sides = this:_arrange(Rect(inner.x, top, inner.width, _larger(_none(), inner.y + inner.height - top)));
+	this._field = sides.field;
+	field Rect = sides.field;
+	if(~(Px(Float(1)) < field.width) or ~(Px(Float(1)) < field.height)) {
+		return d;
+	}
+	loop(this.series:size()) {
+		(i);
+		axis Axis = this:_axisOf(this.series[i].right);
+		this.series[i]!_layOut(this.x, axis, field:size());
+	}
+	d!add(Rect(0, 0, size), this:_axes(sides, inner));
+	d!add(field, this:_content(field:size()));
+	if(this.movable) {
+		d!scrolls(field);
+	}
+	if(~(this.selecting == Selecting.none)) {
+		d!cursor(field, Cursor.cross);
+	}
+	if(this:_isGrabbable(input:pointer() + ~field:origin())) {
+		d!cursor(field, Cursor.hand);
+	}
+	if(this.readout and (this.hovered or this._shares) and ~this._drag.dragging) {
+		d!add(Rect(0, 0, size), this:_readout(size, input:pointer()));
+	}
+	return d;
+}
+
+// Sets the ranges that follow the data.
+Unit _fit(this Plot[S PlotStyle], size Size) mut {
+	own Range = Range.empty;
+	roomy Bool = Bool(false);
+	loop(this.series:size()) {
+		(i);
+		guard(this.series[i]._kind == _Kind.function);
+		this.series[i]!_learn();
+		guard(~this.series[i].shown);
+		own = own:with(this.series[i]:_extentX(this.x:_positive()));
+		roomy = roomy or ~(this.series[i].marker == Marker.none);
+	}
+	this._own = own;
+	room Float = Float(0);
+	if(roomy) {
+		room = Float(0.03);
+	}
+	this.x!_fit(own:with(this._beside), room);
+	loop(this.series:size()) {
+		(i);
+		guard(~(this.series[i]._kind == _Kind.function));
+		this.series[i]!_sample(this.x, Int.truncate(size.width.value));
+		this.series[i]!_learn();
+	}
+	left Range = this:_extentOf(Bool(false), this.y:_positive());
+	this.y!_fit(left, this:_roomOf(Bool(false)));
+	this.y!_ground(left, this:_stands(Bool(false)));
+	other Range = this:_extentOf(Bool(true), this.right:_positive());
+	this.right!_fit(other, this:_roomOf(Bool(true)));
+	this.right!_ground(other, this:_stands(Bool(true)));
+	return Unit();
+}
+
+// The free part above and below the data of a y-axis. A heatmap fills its axis.
+Float _roomOf(this Plot[S PlotStyle], onRight Bool) {
+	loop(this.series:size()) {
+		(i);
+		if(this.series[i].shown and this.series[i].right == onRight and ~(this.series[i]._kind == _Kind.cells)) {
+			return Float(0.06);
+		}
+	}
+	return Float(0);
+}
+
+// Whether the series of a y-axis stand on 0, as bars do.
+Bool _stands(this Plot[S PlotStyle], onRight Bool) {
+	loop(this.series:size()) {
+		(i);
+		if(this.series[i].shown and this.series[i].right == onRight and (this.series[i]._kind == _Kind.bars or this.series[i].filled)) {
+			return Bool(true);
+		}
+	}
+	return Bool(false);
+}
+
+// Puts the end of the range at 0 when the data ends there and stands on it.
+Unit _ground(this Axis, data Range, stands Bool) mut {
+	if(~this.fits or ~stands or this:_positive()) {
+		return Unit();
+	}
+	if(data.from == Float(0)) {
+		this.range = Range(Float(0), this.range.to);
+	}
+	if(data.to == Float(0)) {
+		this.range = Range(this.range.from, Float(0));
+	}
+	return Unit();
+}
+
+Range _extentOf(this Plot[S PlotStyle], onRight Bool, positive Bool) {
+	all Range = Range.empty;
+	loop(this.series:size()) {
+		(i);
+		guard(~this.series[i].shown or ~(this.series[i].right == onRight));
+		all = all:with(this.series[i]:_extentY(positive));
+		if(this.stacked and this.series[i]._kind == _Kind.bars) {
+			starts List[Float] = this:_starts(i);
+			loop(starts:size()) {
+				(k);
+				end Float = starts[k] + this.series[i]:y(k);
+				if(~positive or Float(0) < end) {
+					all = all:with(end);
+				}
+			}
+		}
+	}
+	return all;
+}
+
+// Where the bars of the series `number` start in a stack: at the sum of the bars
+// below them with the same sign.
+List[Float] _starts(this Plot[S PlotStyle], number Int) {
+	starts List[Float] = List(this.series[number]:count(), Float(0));
+	loop(number - 1) {
+		(i);
+		guard(~this.series[i].shown or ~(this.series[i]._kind == _Kind.bars) or ~(this.series[i].right == this.series[number].right));
+		loop(math$min(starts:size(), this.series[i]:count())) {
+			(k);
+			below Float = this.series[i]:y(k);
+			if(_finite(below) and (below < Float(0)) == (this.series[number]:y(k) < Float(0))) {
+				starts[k] = starts[k] + below;
+			}
+		}
+	}
+	return starts;
+}
+
+// The place of the bars of the series `number` among the bars side by side.
+_Slot _slotOf(this Plot[S PlotStyle], number Int) {
+	if(this.stacked or this.series[number]._touching) {
+		return _Slot(Int(1), Int(1));
+	}
+	at Int = Int(0);
+	all Int = Int(0);
+	loop(this.series:size()) {
+		(i);
+		guard(~this.series[i].shown or ~(this.series[i]._kind == _Kind.bars) or this.series[i]._touching);
+		all = all + 1;
+		if(i <= number) {
+			at = all;
+		}
+	}
+	return _Slot(at, math$max(all, Int(1)));
+}
+
+// The title and the legend. `_placeHeading` finds the places of the names and returns
+// the y coordinate below them, and `_heading` draws them.
+Px _placeHeading(this Plot[S PlotStyle], inner Rect) mut {
+	this._names = List(_Name);
+	y Px = inner.y;
+	if(~this.title:isEmpty()) {
+		y = y + this.style:text(this.title, inner.width).size.height + Px(Float(6));
+	}
+	named Int = Int(0);
+	loop(this.series:size()) {
+		(i);
+		if(~this.series[i].name:isEmpty()) {
+			named = named + 1;
+		}
+	}
+	if(~this.legend or named < 2) {
+		return y;
+	}
+	above Px = y;
+	x Px = inner.x;
+	height Px = _none();
+	loop(this.series:size()) {
+		(i);
+		guard(this.series[i].name:isEmpty());
+		run TextRun = this.style:text(this.series[i].name, unbounded);
+		width Px = run.size.width + Px(Float(20));
+		if(inner.x < x and inner.x + inner.width < x + width) {
+			x = inner.x;
+			y = y + run.lineHeight + Px(Float(4));
+		}
+		this._names!push(_Name(i, Rect(x, y, width, run.lineHeight)));
+		x = x + width + Px(Float(14));
+		height = run.lineHeight;
+	}
+	// A small plot keeps its height for the data.
+	if(inner.y + inner.height - y - height < Px(Float(90))) {
+		this._names = List(_Name);
+		return above;
+	}
+	return y + height + Px(Float(6));
+}
+
+Drawn _heading(this Plot[S PlotStyle], inner Rect) {
+	d Drawn();
+	if(~this.title:isEmpty()) {
+		d!text(this.style:text(this.title, inner.width), Point(inner.x, inner.y), this.style:ink(State{}));
+	}
+	in(this._names) {
+		(name);
+		r Rect = name.rect;
+		opacity Float = Float(0.85);
+		if(~this.series[name.number].shown) {
+			opacity = Float(0.35);
+		}
+		d!_swatch(this.series[name.number], Rect(r.x, r.y + r.height / Float(2) - Px(Float(5)), 14, 10), this:_colorOf(name.number):fade(opacity));
+		d!text(this.style:text(this.series[name.number].name, unbounded), Point(r.x + Px(Float(20)), r.y), this.style:ink(State{}):fade(opacity));
+		d!cursor(r, Cursor.hand);
+	}
+	return d;
+}
+
+// A sample of how a series looks, for the legend and the readout.
+Unit _swatch(this Drawn, s Series, r Rect, color Color) mut {
+	middle Point = Point(r.x + r.width / Float(2), r.y + r.height / Float(2));
+	lined Bool = s:_isCurve() and s.line;
+	if(lined and s.dashed) {
+		this!line(Point(r.x + Px(Float(1)), middle.y), Point(r.x + Px(Float(4)), middle.y), s.width, color);
+		this!line(Point(r.x + r.width - Px(Float(4)), middle.y), Point(r.x + r.width - Px(Float(1)), middle.y), s.width, color);
+	}
+	if(lined and ~s.dashed) {
+		this!line(Point(r.x + Px(Float(1)), middle.y), Point(r.x + r.width - Px(Float(1)), middle.y), s.width, color);
+	}
+	if(~(s.marker == Marker.none)) {
+		return this!_marker(s.marker, middle, 4, color);
+	}
+	if(~lined) {
+		this!rect(Rect(middle.x - Px(Float(5)), r.y, 10, r.height), Radii(2), color);
+	}
+	return Unit();
+}
+
+// The plot area, and what stands around it.
+type _Sides = struct {
+	field Rect;
+	x List[Tick];
+	y List[Tick];
+	right List[Tick];
+	// The texts under the x-axis are slanted, and only every `every`th shows.
+	slanted Bool;
+	every Int;
+	// Whether there is room for the titles under the plot area and beside it.
+	below Bool;
+	beside Bool;
+}
+
+_Sides(field Rect) => init{ field; x = List(Tick); y = List(Tick); right = List(Tick); slanted = Bool(false); every = Int(1); below = Bool(false); beside = Bool(false); }
+
+Px _widest(this Plot[S PlotStyle], ticks List[Tick]) {
+	widest Px = _none();
+	in(ticks) {
+		(t);
+		widest = _larger(widest, this.style:text(t.text, unbounded).size.width);
+	}
+	return widest;
+}
+
+// Divides `space` between the plot area, the texts of the axes and their titles.
+_Sides _arrange(this Plot[S PlotStyle], space Rect) {
+	line Px = this.style:text("", unbounded).lineHeight;
+	gap Px = Px(Float(6));
+	titled Px = line + Px(Float(4));
+	bottom Px = line + gap;
+	sides _Sides(space);
+	sides.below = ~(space.height < Px(Float(100)));
+	sides.beside = ~(space.width < Px(Float(180)));
+	if(sides.below and ~this.x.title:isEmpty()) {
+		bottom = bottom + titled;
+	}
+	yCount Int = Int.truncate((space.height - bottom).value / 40.0);
+	sides.y = this.y:ticks(yCount);
+	left Px = this:_widest(sides.y) + gap;
+	if(sides.beside and ~this.y.title:isEmpty()) {
+		left = left + titled;
+	}
+	// The last number under the x-axis reaches past the plot area.
+	other Px = Px(Float(12));
+	if(this:_usesRight()) {
+		sides.right = this.right:ticks(yCount);
+		other = this:_widest(sides.right) + gap;
+		if(sides.beside and ~this.right.title:isEmpty()) {
+			other = other + titled;
+		}
+	}
+	width Px = _larger(_none(), space.width - left - other);
+	room Float = Float(56);
+	loop(4) {
+		sides.x = this.x:ticks(Int.truncate(width.value / room));
+		needed Float = this:_widest(sides.x).value + 16.0;
+		room = math$max(room, needed);
+	}
+	if(this.x._scale == _Scale.categories and 0 < sides.x:size()) {
+		each Px = width / math$max(this.x.range:span(), Float(1));
+		text Px = this:_widest(sides.x);
+		if(each < text + Px(Float(8))) {
+			sides.slanted = Bool(true);
+			sides.every = math$max(Int(1), Int.truncate(math$ceil((line * Float(1.2)) / each)));
+			bottom = bottom + _smaller(space.height * Float(0.35), (text + line) * Float(0.7071)) - line;
+		}
+	}
+	top Px = line / Float(2);
+	sides.field = Rect(_whole(space.x + left), _whole(space.y + top), _whole(width), _whole(_larger(_none(), space.height - top - bottom)));
+	return sides;
+}
+
+// The lines at the ticks, the texts of the axes and their titles.
+Drawn _axes(this Plot[S PlotStyle], sides _Sides, inner Rect) {
+	d Drawn();
+	field Rect = sides.field;
+	ink Color = this.style:ink(State{}):fade(Float(0.7));
+	bottom Px = field.y + field.height;
+	in(sides.y) {
+		(t);
+		at Px = _whole(bottom - field.height * this.y:position(t.at));
+		guard(bottom + Px(Float(1)) < at or at < field.y - Px(Float(1)));
+		if(this.y.grid) {
+			d!rect(Rect(field.x, at, field.width, 1), this.style:grid());
+		}
+		run TextRun = this.style:text(t.text, unbounded);
+		d!text(run, Point(field.x - Px(Float(6)) - run.size.width, at - run.size.height / Float(2)), ink);
+	}
+	in(sides.right) {
+		(t);
+		at Px = _whole(bottom - field.height * this.right:position(t.at));
+		run TextRun = this.style:text(t.text, unbounded);
+		d!rect(Rect(field.x + field.width, at, 4, 1), ink:fade(Float(0.5)));
+		d!text(run, Point(field.x + field.width + Px(Float(6)), at - run.size.height / Float(2)), ink);
+	}
+	loop(sides.x:size()) {
+		(i);
+		t Tick = sides.x[i];
+		at Px = _whole(field.x + field.width * this.x:position(t.at));
+		if(this.x.grid) {
+			d!rect(Rect(at, field.y, 1, field.height), this.style:grid());
+		}
+		guard(~(math$mod(i - 1, sides.every) == 0));
+		run TextRun = this.style:text(t.text, unbounded);
+		if(sides.slanted) {
+			half Px = run.lineHeight * Float(0.3536);
+			reach Px = run.size.width * Float(0.7071);
+			d!text(run, Point(at - reach - half, bottom + Px(Float(4)) + reach), ~_pi() / 4.0, ink);
+		}
+		if(~sides.slanted) {
+			x Px = _smaller(_larger(inner.x, at - run.size.width / Float(2)), inner.x + inner.width - run.size.width);
+			d!text(run, Point(x, bottom + Px(Float(6))), ink);
+		}
+	}
+	d!rect(Rect(field.x, bottom, field.width, 1), ink:fade(Float(0.5)));
+	strong Color = this.style:ink(State{}):fade(Float(0.85));
+	if(sides.below and ~this.x.title:isEmpty()) {
+		run TextRun = this.style:text(this.x.title, unbounded);
+		d!text(run, Point(field.x + (field.width - run.size.width) / Float(2), inner.y + inner.height - run.size.height), strong);
+	}
+	if(sides.beside and ~this.y.title:isEmpty()) {
+		run TextRun = this.style:text(this.y.title, unbounded);
+		d!text(run, Point(inner.x, field.y + (field.height + run.size.width) / Float(2)), ~_pi() / 2.0, strong);
+	}
+	if(sides.beside and ~this.right.title:isEmpty() and this:_usesRight()) {
+		run TextRun = this.style:text(this.right.title, unbounded);
+		d!text(run, Point(inner.x + inner.width, field.y + (field.height - run.size.width) / Float(2)), _pi() / 2.0, strong);
+	}
+	return d;
+}
+
+Float _pi() => Float(3.141592653589793);
+
+// The series, the annotations and the selection, in the coordinates of the plot area.
+Drawn _content(this Plot[S PlotStyle], size Size) {
+	d Drawn();
+	ink Color = this.style:ink(State{});
+	loop(this.series:size()) {
+		(i);
+		guard(~this.series[i].shown or ~(this.series[i]._kind == _Kind.cells));
+		map ColorMap = this:_mapOf(i);
+		d!_cells(this.series[i], this.x, this:_axisOf(this.series[i].right), size, map);
+	}
+	in(this.annotations) {
+		(a);
+		d!_ground(a, this.x, this:_axisOf(a.right), size, a:_colorOr(ink:fade(Float(0.8))));
+	}
+	loop(this.series:size()) {
+		(i);
+		guard(~this.series[i].shown);
+		y Axis = this:_axisOf(this.series[i].right);
+		color Color = this:_colorOf(i);
+		dense Bool = this.series[i]:_isDense(this.x, size) and ~this.stacked;
+		if(~(this.series[i]._kind == _Kind.bars) or dense) {
+			d!_areas(this.series[i], color);
+		}
+		if(this.series[i]._kind == _Kind.bars and ~dense) {
+			starts List[Float] = List(Float);
+			if(this.stacked) {
+				starts = this:_starts(i);
+			}
+			d!_bars(this.series[i], this.x, y, size, this:_slotOf(i), starts, color);
+		}
+		if(this.series[i]._kind == _Kind.boxes) {
+			d!_boxes(this.series[i], this.x, y, size, color);
+		}
+	}
+	in(this.annotations) {
+		(a);
+		d!_line(a, this.x, this:_axisOf(a.right), size, a:_colorOr(ink:fade(Float(0.7))));
+	}
+	loop(this.series:size()) {
+		(i);
+		guard(~this.series[i].shown);
+		color Color = this:_colorOf(i);
+		if(this.series[i]._kind == _Kind.errors) {
+			d!_errorBars(this.series[i], this.x, this:_axisOf(this.series[i].right), size, color);
+		}
+		d!_lines(this.series[i], color);
+		d!_markers(this.series[i], color);
+	}
+	in(this.annotations) {
+		(a);
+		d!_label(a, this.style, this.x, this:_axisOf(a.right), size, a:_colorOr(ink));
+	}
+	if(this.selection.active) {
+		from Point = _place(this.x, this.y, size, this.selection.x.from, this.selection.y.to);
+		to Point = _place(this.x, this.y, size, this.selection.x.to, this.selection.y.from);
+		if(this.selecting == Selecting.range) {
+			from = Point(from.x, Px(~Float(2)));
+			to = Point(to.x, size.height + Px(Float(2)));
+		}
+		if(_finite(from) and _finite(to)) {
+			left Px = Px(_edge(from.x.value, size.width.value));
+			right Px = Px(_edge(to.x.value, size.width.value));
+			top Px = Px(_edge(from.y.value, size.height.value));
+			bottom Px = Px(_edge(to.y.value, size.height.value));
+			r Rect = Rect(left, top, right - left, bottom - top);
+			d!rect(r, this.style:selection());
+			d!border(r, 1, ink:fade(Float(0.5)));
+		}
+	}
+	return d;
+}
+
+// `v` at most two pixels outside the space from 0 to `size`.
+Float _edge(v Float, size Float) => math$min(math$max(v, ~Float(2)), size + 2.0);
+
+ColorMap _mapOf(this Plot[S PlotStyle], number Int) {
+	if(this.series[number]._mapped) {
+		return this.series[number]._map;
+	}
+	return this.style:heat();
+}
+
+// `v`, or `other` when `v` is not a number.
+Float _orElse(v Float, other Float) {
+	if(v == v) {
+		return v;
+	}
+	return other;
+}
+
+// The coloured range of an annotation.
+Unit _ground(this Drawn, a Annotation, x Axis, y Axis, size Size, color Color) mut {
+	if(~(a.at == a.at) or ~(a.to == a.to)) {
+		return Unit();
+	}
+	// A logarithmic axis has no place for a negative end, so that end lies outside
+	// the plot area on the side of the small values.
+	if(a._mark == _Mark.columns) {
+		from Float = _edge(_orElse(size.width.value * x:position(a.at), ~Float(2)), size.width.value);
+		to Float = _edge(_orElse(size.width.value * x:position(a.to), ~Float(2)), size.width.value);
+		this!rect(Rect(Px(from), 0, Px(to - from), size.height), color:fade(Float(0.14)));
+	}
+	if(a._mark == _Mark.rows) {
+		below Float = size.height.value + 2.0;
+		from Float = _edge(_orElse(_heightOf(y, size, a.to), below), size.height.value);
+		to Float = _edge(_orElse(_heightOf(y, size, a.at), below), size.height.value);
+		this!rect(Rect(0, Px(from), size.width, Px(to - from)), color:fade(Float(0.14)));
+	}
+	return Unit();
+}
+
+// The line or the dot of an annotation.
+Unit _line(this Drawn, a Annotation, x Axis, y Axis, size Size, color Color) mut {
+	at Point = _place(x, y, size, a.at, a.to);
+	from Point = Point(at.x, 0);
+	to Point = Point(at.x, size.height);
+	if(a._mark == _Mark.horizontal) {
+		from = Point(0, at.y);
+		to = Point(size.width, at.y);
+	}
+	// A dot beside its text.
+	if(a._mark == _Mark.note and _finite(at)) {
+		this!circle(at, 3.5, color);
+	}
+	lined Bool = a._mark == _Mark.vertical or a._mark == _Mark.horizontal;
+	if(~lined or ~_finite(from) or ~_finite(to)) {
+		return Unit();
+	}
+	if(a.dashed) {
+		return this!dashed(List([from, to]), 1.5, 6, 4, color);
+	}
+	return this!line(from, to, 1.5, color);
+}
+
+// The text of an annotation.
+Unit _label(this Drawn, a Annotation, style S PlotStyle, x Axis, y Axis, size Size, color Color) mut {
+	if(a.text:isEmpty()) {
+		return Unit();
+	}
+	run TextRun = style:text(a.text, unbounded);
+	at Point = _place(x, y, size, a.at, a.to);
+	gap Px = Px(Float(5));
+	place Point = Point(at.x + gap, Px(Float(3)));
+	if(a._mark == _Mark.vertical and size.width < place.x + run.size.width) {
+		place = Point(at.x - gap - run.size.width, Px(Float(3)));
+	}
+	if(a._mark == _Mark.horizontal) {
+		place = Point(size.width - run.size.width - gap, at.y - run.size.height - Px(Float(2)));
+		if(place.y < _none()) {
+			place = Point(place.x, at.y + Px(Float(2)));
+		}
+	}
+	if(a._mark == _Mark.rows) {
+		place = Point(gap, Px(_heightOf(y, size, a.to) + 3.0));
+	}
+	if(a._mark == _Mark.note) {
+		place = Point(at.x + Px(Float(7)), at.y - run.size.height - Px(Float(3)));
+		if(size.width < place.x + run.size.width) {
+			place = Point(at.x - Px(Float(7)) - run.size.width, place.y);
+		}
+	}
+	if(~_finite(place)) {
+		return Unit();
+	}
+	return this!text(run, place, color);
+}

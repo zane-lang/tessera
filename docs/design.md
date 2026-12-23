@@ -1,10 +1,10 @@
 # tessera design
 
-tessera gives Zane a widget-based, immediate-mode GUI library. Users define every widget, layouts included, and the same app code runs as a desktop program and as a plugin loaded by a host. This document records the design of the `gui`, `desktop` and `layout` packages and the decisions behind it. The language rules the design relies on live in the [Zane specification](https://github.com/zane-lang/spec); this document cites them by file and section and does not restate them.
+tessera gives Zane a widget-based, immediate-mode GUI library. Users define every widget, layouts included, and the same app code runs as a desktop program and as a plugin loaded by a host. This document records the design of the `gui`, `desktop`, `layout` and `plot` packages and the decisions behind it. The language rules the design relies on live in the [Zane specification](https://github.com/zane-lang/spec); this document cites them by file and section and does not restate them.
 
 ## 1. Goals and scope
 
-The library has three packages: `gui` holds the widget protocol, the drawing primitives, text and the CPU renderer; `desktop` runs an app in a window of its own (§6.1) or draws it in a host's window (§6.2), on the GPU; `layout` holds optional layout helpers (§9). `desktop` and `layout` import `gui`, and `gui` imports neither.
+The library has four packages: `gui` holds the widget protocol, the drawing primitives, text and the CPU renderer; `desktop` runs an app in a window of its own (§6.1) or draws it in a host's window (§6.2), on the GPU; `layout` holds optional layout helpers (§9); `plot` holds plots of data, which [widgets.md](widgets.md#7-tessera-plots) describes. `desktop`, `layout` and `plot` import `gui`, and `gui` imports none of them.
 
 The library has four goals:
 
@@ -33,7 +33,7 @@ Unicode text shaping is out of scope for the first version, but the text API is 
 | Runners are generic over the app type | A method's subject may be a type parameter, so runners need no dynamic dispatch (§6) |
 | App types are value types, which `gui$App` requires; widgets are value `struct`s by default, and the `gui` package does not forbid `#struct` widgets | Widgets need no identity, references or moves; `List[T]` needs a value element type, value siblings can draw in parallel, and snapshots are defined for values (§3.3) |
 | Images and fonts are value handles into the renderer's tables, loaded through the runner's capability | A value type cannot hold a `#handle`; a stale handle names no table entry and draws nothing, so it cannot corrupt memory (§3.3) |
-| First drawing primitives: UI shapes, arcs and polylines; filled Bézier paths later | These are the primitives most UI needs (§7) |
+| First drawing primitives: UI shapes, arcs, polylines and filled paths | These are the primitives most UI needs (§7) |
 | No Unicode shaping now, but a shaping-ready text API | Unicode can then be added without breaking widgets (§7.1) |
 | No real-time rule, neither audio-specific nor general | A rule for audio alone would special-case one kind of caller; a general real-time annotation in function signatures may come later (§6.2) |
 
@@ -550,13 +550,12 @@ The first version draws the primitives most UI needs:
 
 - rectangles with a radius per corner, borders and drop shadows;
 - circles, ellipses and arcs, for knobs and progress rings;
-- lines, polylines and the areas between them, for meters, waveforms and curves;
+- lines, polylines, dashed lines and the areas between them, for meters, waveforms and curves;
+- filled paths of lines and Bézier curves, for shapes of any outline;
 - linear and radial gradients;
 - images;
-- text runs;
+- text runs, also turned by an angle;
 - clipping, pushed and popped around each child.
-
-Filled Bézier paths, for shapes of any outline, come later.
 
 The GUI needs no graphics intrinsics: drawing is library code over the FFI, and intrinsics stay reserved for what the compiler must understand. The WebGPU renderer passes draw lists to C as lists of C-compatible structs, which cross as `zane_span` views ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4), so vertex and command data need neither flattening into `List[F32]` nor one foreign call per command.
 
@@ -596,9 +595,12 @@ Each command takes its geometry in the widget's own logical pixels, and a fill t
 | `ellipse(r, paint)`, `circle(center, radius, paint)` | a filled ellipse or circle |
 | `arc(center, radius, start, sweep, width, color)` | an arc with round ends; angles in radians, 0 pointing right, a positive sweep running clockwise on the screen |
 | `line(from, to, width, color)`, `polyline(points, width, color)` | lines with round ends |
+| `dashed(points, width, dash, gap, color)` | a line through `points` in dashes; it adds one line for each dash |
+| `fill(path, paint)`, `stroke(path, width, color)` | a `gui$Path`, filled or as a line; a figure inside another one is a hole |
 | `area(points, baseline, paint)`, `area(points, others, paint)` | the space between the line through `points`, whose x coordinates run from left to right, and a horizontal line at `baseline`, or a second line with the y coordinates `others` |
 | `image(image, r)` | a `gui$Image` stretched over `r` |
 | `text(run, at, color)`, `text(text, font, fontSize, at, color)` | a laid-out text, or a string it lays out, with its top-left corner at `at` |
+| `text(run, at, turn, color)` | a laid-out text turned clockwise around its top-left corner by `turn` radians |
 | `add(r, child)` | a child's drawing, moved to `r` and clipped to it |
 
 `gui$Paint.solid`, `gui$Paint.linear` and `gui$Paint.radial` make the three paints. Colours are sRGB values with straight alpha, and the renderers blend in sRGB space, as browsers do.
@@ -611,7 +613,7 @@ The stack has five layers, each reached through Zane's C interface. The build us
 | --- | --- | --- |
 | Window and input | pugl (C) | Built for plugins and apps: pugl embeds a child view in a host's parent window or opens a standalone window. SDL3 and GLFW assume they own the process and its loop, which breaks inside a host |
 | GPU | WebGPU through `wgpu-native` (prebuilt releases, C header `webgpu.h`) | Runs on Vulkan, Metal and D3D12, and creates its surface from a native window handle, so top-level windows and plugin child views work the same |
-| 2D renderer | Written for Zane, in Zane plus a little C | One shader drawing rounded rectangles with borders and shadows as instanced quads, plus textured quads for images and glyphs, covers most UI. ThorVG or a simple stroker adds arcs and paths. Skia is rejected: it is very large and has no stable C API |
+| 2D renderer | Written for Zane, in Zane plus a little C | One shader drawing rounded rectangles with borders and shadows as instanced quads, plus textured quads for images and glyphs, covers most UI. A path is cut into strips between two edges, so it needs no shape of its own (§7.2). Skia is rejected: it is very large and has no stable C API |
 | Text | FreeType plus HarfBuzz, with a glyph atlas | The robust route; the first version uses `stb_truetype` and lays out text in Zane (§7.1) |
 | CPU fallback | A rasterizer for the draw list, written for Zane | Golden-image tests in CI without a GPU or a window |
 
@@ -619,11 +621,11 @@ The toolchain compiles only C17 from source ([`ffi.md`](https://github.com/zane-
 
 ### 8.1 The CPU renderer
 
-`gui$CpuRenderer` flattens a `gui$Drawn` into one list of primitives in window coordinates, each with its clip rectangle, and draws each primitive except a glyph and a strip from a signed distance: a rounded rectangle, an ellipse, a stroked arc and a line segment, with gradients and images as paints over them. For each of these shapes, a pixel's coverage is the part of a one-pixel ramp across the edge that lies inside the shape. A strip, one piece of a filled area (`d!area`), is covered as far as the pixel lies between its upper and its lower edge. A shadow is a rounded rectangle whose coverage falls off smoothly across its blur width instead, and a pixel is clipped by whether its centre lies inside the clip rectangle. The WebGPU renderer (§8.2) evaluates the same distances, so the two renderers draw the same edges.
+`gui$CpuRenderer` flattens a `gui$Drawn` into one list of primitives in window coordinates, each with its clip rectangle, and draws each primitive except a glyph and a strip from a signed distance: a rounded rectangle, an ellipse, a stroked arc and a line segment, with gradients and images as paints over them. For each of these shapes, a pixel's coverage is the part of a one-pixel ramp across the edge that lies inside the shape. A strip is one piece of a filled area (`d!area`) or of a filled path (`d!fill`). It covers the pixel columns whose centres lie between its two ends, and each pixel as far as the pixel lies between its upper and its lower edge. A shadow is a rounded rectangle whose coverage falls off smoothly across its blur width instead, and a pixel is clipped by whether its centre lies inside the clip rectangle. The WebGPU renderer (§8.2) evaluates the same distances, so the two renderers draw the same edges.
 
 Text gives most widgets a fractional height, so edges often lie between two pixels, where the ramp would spread a thin border over both. `d:primitives(scale)` therefore moves each edge of a rectangle and of an image to the nearest pixel edge, and rounds the width of a border to whole pixels. The edges move after the layout, so sizes stay exact, and boxes that share an edge still share it. Two boxes of one size may differ by one pixel on the screen, and a box that moves slowly advances in whole pixels, as the baselines of its text do. The renderer does not round a length of less than one pixel. The renderer picks an image's pixels from the exact position, so a widget that shows one part of an image through a clip rectangle shows no line of the part beside it. Shadows, ellipses, arcs, lines and strips keep their exact positions, so circles stay round.
 
-A glyph's coverage comes from `stb_truetype` instead, for a size of at most 8192 physical pixels per em; a larger glyph does not draw. The renderer moves the baseline to the nearest pixel edge, which keeps horizontal stems sharp, and moves the glyph to the nearest quarter of a pixel along the line, so the WebGPU renderer keeps at most four images of a glyph at one size.
+A glyph's coverage comes from `stb_truetype` instead, for a size of at most 8192 physical pixels per em; a larger glyph does not draw. The renderer moves the baseline to the nearest pixel edge, which keeps horizontal stems sharp, and moves the glyph to the nearest quarter of a pixel along the line, so the WebGPU renderer keeps at most four images of an upright glyph at one size. A slanted glyph moves to the nearest quarter of a pixel on both axes, which gives at most sixteen images for each angle.
 
 The renderer is Zane code, so a test runs it anywhere. Golden images are PNG files, which the vendored `stb_image_write` and `stb_image` encode and decode through foreign verbs that write only the memory they allocate. A golden check allows a difference of 2 in each channel, because arcs use `sin` and `cos`, whose results may differ between platforms ([`math.md`](https://github.com/zane-lang/spec/blob/main/spec/math.md) §2.2).
 
@@ -645,7 +647,7 @@ A renderer outside `gui` reads a drawing through these names. `desktop` uses the
 | `gui$Primitive` | one primitive: its shape, coordinates, paint, clip rectangle, and its image, font and glyph numbers |
 | `gui$readFont(id, file)` | the `gui$Font` of a font file, as number `id` of the renderer's table |
 | `gui$standardFontFile()` | the file of `gui$standardFont`, which is font 1 in every renderer |
-| `gui$glyphCoverage(file, glyph, size, shift)` | a glyph's position, size and coverage, one byte per pixel |
+| `gui$glyphCoverage(file, glyph, size, x, y, turn)` | a glyph's position, size and coverage, one byte per pixel |
 
 C code of one package cannot call the C code of another ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §2.5), so the Zane code of a renderer with an atlas in C gets each missing glyph's coverage from `gui` and passes it to that C code.
 
@@ -683,7 +685,7 @@ Four helpers place one child, so they take one size and return one rectangle:
 
 ## 10. Implementation order
 
-Compiler v0.66 implements every language feature the steps rely on. `gui$Px`, `gui$Size`, `gui$Point` and `gui$Rect` arrive with step 1, because the commands of `gui$Drawn` take them (§4.2); step 2 adds constraints, input and widgets.
+Compiler v0.67 implements every language feature the steps rely on. `gui$Px`, `gui$Size`, `gui$Point` and `gui$Rect` arrive with step 1, because the commands of `gui$Drawn` take them (§4.2); step 2 adds constraints, input and widgets.
 
 1. `gui$Drawn`, the draw list, the CPU rasterizer and golden-image tests. No window is needed.
 2. Constraints, input, basic widgets with `size` and `draw` methods, tested headless.
@@ -692,7 +694,7 @@ Compiler v0.66 implements every language feature the steps rely on. `gui$Px`, `g
 5. The `layout` package's helpers.
 6. The embedded view (§6.2), with which host-format libraries such as `clap` run an app inside a plugin host.
 
-The steps rely on these language features, each of which compiler v0.66 implements:
+The steps rely on these language features, each of which compiler v0.67 implements:
 
 | Feature | Needed for | Spec home |
 | --- | --- | --- |
@@ -704,4 +706,4 @@ The steps rely on these language features, each of which compiler v0.66 implemen
 | Several calls on C-held objects at once | A host's main thread and audio thread calling one plugin instance | [`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.7 |
 | Parameterized packages | Host-format libraries written once for every app | [`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §2.6 |
 
-One need falls to the compiler's runtime rather than to the language: a runtime that starts once per loaded dynamic library. Compiler v0.66 gives each loaded library a runtime of its own, and keeps the library loaded until the process ends, so no thread of its pool outlives its code. Animation needs no clock from the runtime, because the runner puts the frame's time into the input (§5.4).
+One need falls to the compiler's runtime rather than to the language: a runtime that starts once per loaded dynamic library. Compiler v0.67 gives each loaded library a runtime of its own, and keeps the library loaded until the process ends, so no thread of its pool outlives its code. Animation needs no clock from the runtime, because the runner puts the frame's time into the input (§5.4).

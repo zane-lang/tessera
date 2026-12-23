@@ -88,9 +88,11 @@ Bool ==(left Cursor, right Cursor) => left.number == right.number;
 /// corners of a box, the two ends of a line, or, with `x0` and `y0` alone,
 /// an arc's centre or a glyph's origin on the baseline. `r0` to `r3` are the
 /// corner radii from the top left clockwise. For an arc, `r0`, `r1` and `r2`
-/// are the radius, the start and the sweep, and for a glyph, `r0` is the
-/// font size. `stroke` is the width of a border, a line or an arc, and 0 for
-/// a filled shape. `blur` is the width of a shadow's soft edge.
+/// are the radius, the start and the sweep. For a glyph, `r0` is the font size
+/// and `r1` the angle by which it is turned clockwise around its origin. For a
+/// strip, `(x0, y0)` and `(x1, y1)` are the ends of one edge, and `r0` and `r1`
+/// the distances of the other edge below them. `stroke` is the width of a
+/// border, a line or an arc, and 0 for a filled shape. `blur` is the width of a shadow's soft edge.
 ///
 /// `style` is 0 for the colour `first`, 1 for a linear gradient from `first`
 /// at `(gx0, gy0)` to `last` at `(gx1, gy1)`, and 2 for a radial one from
@@ -133,9 +135,9 @@ type Primitive = struct {
 	glyph Int;
 }
 
-// The shapes. Every renderer draws each one but a glyph from the same signed
-// distance (shape.zn), so every renderer draws the same edges. A glyph's
-// coverage comes from `glyphCoverage`.
+// The shapes. Every renderer draws each one but a glyph and a strip from the same
+// signed distance (shape.zn), so every renderer draws the same edges. A glyph's
+// coverage comes from `glyphCoverage`, and a strip's from its two edges.
 Primitive.rect Int(1);
 Primitive.shadow Int(2);
 Primitive.ellipse Int(3);
@@ -306,6 +308,62 @@ Unit polyline(this Drawn, points List[Point], width Px, color Color) mut {
 	return Unit();
 }
 
+/// Strokes a line through `points` in dashes, each `dash` long with a gap of `gap`
+/// after it. The pattern continues around the corners. A segment gets at most
+/// 100000 dashes, because each one is a primitive, so a caller cuts a longer segment
+/// to its window first.
+Unit dashed(this Drawn, points List[Point], width Px, dash Px, gap Px, color Color) mut {
+	period Float = dash.value + gap.value;
+	if(~(Float(0) < dash.value) or ~(Float(0) < gap.value) or ~_finite(period)) {
+		return this!polyline(points, width, color);
+	}
+	// The length of the line before the current segment.
+	before Float = Float(0);
+	loop(points:size() - 1) {
+		(i);
+		from Point = points[i];
+		by Point = points[i + 1] + ~from;
+		length Float = _length(by.x.value, by.y.value);
+		guard(length == Float(0) or ~_finite(length));
+		first Int = Int.truncate(before / period);
+		last Int = math$min(Int.truncate((before + length) / period), first + 100000);
+		loop(first, last) {
+			(n);
+			start Float = Float(n) * period - before;
+			a Float = math$max(start, Float(0));
+			b Float = math$min(start + dash.value, length);
+			guard(b <= a);
+			// The round ends reach past the ends of the line by half its width.
+			inset Float = math$min(width.value, b - a) / 2.0;
+			this!line(from + by * ((a + inset) / length), from + by * ((b - inset) / length), width, color);
+		}
+		before = before + length;
+	}
+	return Unit();
+}
+
+/// Fills the inside of `path`. A point lies inside when a ray from it crosses the
+/// outline an odd number of times, so a figure inside another one is a hole.
+Unit fill(this Drawn, path Path, paint Paint) mut {
+	in(path:_strips()) {
+		(s);
+		p Primitive = _boxed(Primitive.strip, Rect(Px(s.x0), Px(s.top0), Px(s.x1 - s.x0), Px(s.top1 - s.top0)), paint);
+		p.r0 = s.bottom0 - s.top0;
+		p.r1 = s.bottom1 - s.top1;
+		this!_push(p);
+	}
+	return Unit();
+}
+
+/// Strokes the outline of `path`.
+Unit stroke(this Drawn, path Path, width Px, color Color) mut {
+	in(path.figures) {
+		(figure);
+		this!polyline(figure, width, color);
+	}
+	return Unit();
+}
+
 /// Draws `image` stretched over the rectangle `r`.
 Unit image(this Drawn, image Image, r Rect) mut {
 	p Primitive = _boxed(Primitive.image, r, Paint.solid(Color(Float(1), Float(1), Float(1), Float(1))));
@@ -314,12 +372,23 @@ Unit image(this Drawn, image Image, r Rect) mut {
 }
 
 /// Draws the laid-out text `run` with its top-left corner at `at`.
-Unit text(this Drawn, run TextRun, at Point, color Color) mut {
+Unit text(this Drawn, run TextRun, at Point, color Color) mut => this!text(run, at, Float(0), color);
+
+/// Draws `run` turned by the angle `turn` around its top-left corner, which lies
+/// at `at`. The angle is in radians, and a positive one turns clockwise, so a
+/// text turned by a negative quarter of a circle reads upwards.
+Unit text(this Drawn, run TextRun, at Point, turn Float, color Color) mut {
+	if(~_finite(turn)) {
+		return Unit();
+	}
+	c Float = math$cos(turn);
+	s Float = math$sin(turn);
 	in(run.glyphs) {
 		(g);
-		origin Point = at + g.origin;
+		origin Point = at + Point(g.origin.x * c - g.origin.y * s, g.origin.x * s + g.origin.y * c);
 		p Primitive = _boxed(Primitive.glyph, Rect(origin.x, origin.y, 0, 0), Paint.solid(color));
 		p.r0 = run.fontSize.value;
+		p.r1 = turn;
 		p.font = run.font;
 		p.glyph = g.id;
 		this!_push(p);
@@ -445,7 +514,7 @@ _Flat() => init{ prims = List(Primitive); popups = List(_Placed); }
 /// the primitive, and the popups come last. The edges of a rectangle and of an
 /// image lie at pixel edges, unless they are less than a pixel apart. A glyph's
 /// origin lies at a quarter of a pixel along the line and at a pixel's edge
-/// across it.
+/// across it, or at a quarter of a pixel on both axes when the line is slanted.
 List[Primitive] primitives(this Drawn, scale Float) {
 	out List[Primitive] = List(Primitive);
 	in(this:_flatten()) {

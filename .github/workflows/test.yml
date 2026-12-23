@@ -42,6 +42,7 @@ jobs:
         run: |
           zane test gui
           zane test layout
+          zane test plot
           if zane cache list | grep "^C archive"; then exit 1; fi
       # `desktop` links X11. Its tests draw with Vulkan, for which Mesa has
       # a software driver, and `test/embedded` opens windows on a display that
@@ -67,7 +68,7 @@ jobs:
         run: |
           for name in libX11.so wgpuCreateInstance puglNewWorld; do
             grep -q "$name" out/test/desktop || { echo "test/desktop lacks $name"; exit 1; }
-            for program in gui layout; do
+            for program in gui layout plot; do
               if grep -q "$name" "out/test/$program"; then echo "test/$program links $name"; exit 1; fi
             done
           done

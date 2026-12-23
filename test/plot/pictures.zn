@@ -1,0 +1,213 @@
+package test;
+
+import std.core$;
+import std.math;
+import gui;
+import plot$;
+
+gui$Pixels rendered(this Plot[ChartStyle]) => this:renderedAt(gui$Size(480, 300));
+
+gui$Pixels renderedAt(this Plot[ChartStyle], size gui$Size) {
+	copy Plot[ChartStyle] = this;
+	d gui$Drawn = copy!draw(size, still());
+	renderer gui$CpuRenderer();
+	return renderer:gui$render(d, size, Float(1));
+}
+
+List[Float] table(count Int, f [Float|Float]) {
+	out List[Float] = List(Float);
+	loop(count) {
+		(i);
+		out!push(f(Float(i)));
+	}
+	return out;
+}
+
+// Numbers between 0 and 1 without a pattern, the same in every run.
+List[Float] noise(count Int, seed Int) {
+	out List[Float] = List(Float);
+	state Int = seed;
+	loop(count) {
+		state = math$mod(state * 16807, Int(2147483647));
+		out!push(Float(state) / 2147483647.0);
+	}
+	return out;
+}
+
+ChartStyle light() => ChartStyle(gui$Theme.light);
+
+Unit lines(this Checks) mut {
+	xs List[Float] = table(Int(12), Float(i Float) => i);
+	ys List[Float] = table(Int(12), Float(i Float) => math$sin(i / 2.0) * 3.0);
+	gap List[Float] = table(Int(12), Float(i Float) => i / 3.0);
+	gap[6] = missing;
+	p Plot[ChartStyle] = Plot(List([
+		Series.points(xs, ys):named("line"):marked(Marker.circle),
+		Series.points(xs, gap):named("gap"),
+		Series.points(xs, table(Int(12), Float(i Float) => ~i / 4.0)):named("steps"):stepped(),
+		Series.points(xs, table(Int(12), Float(i Float) => 4.0 - i / 6.0)):named("dashes"):dashedLine():onRight()
+	]));
+	p.title = String("Lines");
+	p.x.title = String("time (s)");
+	p.y.title = String("height (m)");
+	p.right.title = String("pressure (bar)");
+	this!golden("lines", p:rendered());
+	p.style = light();
+	this!golden("lines-light", p:rendered());
+	this!golden("lines-small", p:renderedAt(gui$Size(180, 120)));
+	return Unit();
+}
+
+Unit shapes(this Checks) mut {
+	fruit List[String] = List([String("apples"), String("pears"), String("plums"), String("cherries")]);
+	a Series = Series.bars(List([Float(3), Float(5), ~Float(2), Float(4)])):named("north");
+	b Series = Series.bars(List([Float(2), Float(1), ~Float(1), Float(6)])):named("south");
+	c Series = Series.bars(List([Float(1), Float(2), Float(3), Float(1)])):named("east");
+	bars Plot[ChartStyle] = Plot(List([a, b, c]));
+	bars.x = Axis.categories("", fruit);
+	this!golden("bars", bars:rendered());
+	this!golden("bars-narrow", bars:renderedAt(gui$Size(220, 260)));
+	bars.stacked = Bool(true);
+	bars.style = light();
+	this!golden("bars-stacked", bars:rendered());
+
+	xs List[Float] = table(Int(9), Float(i Float) => i);
+	marked Plot[ChartStyle] = Plot(List([
+		Series.band(xs, table(Int(9), Float(i Float) => i - 1.0), table(Int(9), Float(i Float) => i + 1.0)):named("band"),
+		Series.points(xs, xs):named("mean"),
+		Series.errors(xs, table(Int(9), Float(i Float) => 12.0 - i), table(Int(9), Float(i Float) => i / 8.0)):named("measured"),
+		Series.points(xs, table(Int(9), Float(i Float) => 3.0 + math$cos(i))):named("area"):filledTo(Float(0))
+	]));
+	limit Annotation = Annotation.horizontal(Float(10), "limit");
+	marked.annotations = List([limit, Annotation.columns(Range(Float(3), Float(5)), "night"), Annotation.note(Float(7), Float(7), "here"), Annotation.vertical(Float(8.8), "end")]);
+	this!golden("areas", marked:rendered());
+	marked.style = light();
+	this!golden("areas-light", marked:rendered());
+	zoomed Plot[ChartStyle] = marked;
+	zoomed.x!show(Range(Float(4.4), Float(4.6)));
+	zoomed.y!show(Range(Float(4), Float(5)));
+	this!golden("areas-zoomed", zoomed:rendered());
+	return Unit();
+}
+
+// The plot that the README shows.
+Unit readme(this Checks) mut {
+	times List[Float] = table(Int(9), Float(i Float) => i / 5.0);
+	heights List[Float] = table(Int(9), Float(i Float) => 20.0 - i * i / 5.1 + math$sin(i * 2.0) / 3.0);
+	measured Series = Series.points(times, heights):named("measured"):scattered();
+	model Series = Series.function(Float(t Float) => 20.0 - 4.905 * t * t):named("model");
+	fall Plot[ChartStyle] = Plot(List([measured, model]));
+	fall.title = String("A falling ball");
+	fall.x.title = String("time (s)");
+	fall.y.title = String("height (m)");
+	this!golden("readme", fall:rendered());
+	return Unit();
+}
+
+Unit distributions(this Checks) mut {
+	u List[Float] = noise(Int(400), Int(7));
+	v List[Float] = noise(Int(400), Int(99));
+	xs List[Float] = List(Float);
+	ys List[Float] = List(Float);
+	loop(400) {
+		(i);
+		r Float = math$sqrt(~math$log(u[i]) * 2.0);
+		xs!push(r * math$cos(v[i] * 6.283));
+		ys!push(r * math$sin(v[i] * 6.283));
+	}
+	scatter Plot[ChartStyle] = Plot(List([
+		Series.points(xs:slice(Int(1), Int(60)), ys:slice(Int(1), Int(60))):named("circle"):scattered(),
+		Series.points(xs:slice(Int(61), Int(30)), ys:slice(Int(61), Int(30))):named("square"):scattered(Marker.square),
+		Series.points(xs:slice(Int(91), Int(30)), ys:slice(Int(91), Int(30))):named("diamond"):scattered(Marker.diamond),
+		Series.points(xs:slice(Int(121), Int(30)), ys:slice(Int(121), Int(30))):named("triangle"):scattered(Marker.triangle),
+		Series.points(xs:slice(Int(151), Int(30)), ys:slice(Int(151), Int(30))):named("cross"):scattered(Marker.cross)
+	]));
+	this!golden("scatter", scatter:rendered());
+	this!golden("histogram", Plot(List([Series.histogram(xs)])):rendered());
+	boxes Plot[ChartStyle] = Plot(List([Series.boxes(List([xs:slice(Int(1), Int(130)), ys:slice(Int(1), Int(130)), xs:slice(Int(200), Int(200))]))]));
+	boxes.x = Axis.categories("group", List([String("one"), String("two"), String("three")]));
+	this!golden("boxes", boxes:rendered());
+	return Unit();
+}
+
+Unit heat(this Checks) mut {
+	values List[Float] = table(Int(96), Float(i Float) => math$sin(i / 5.0) * i / 20.0);
+	values[40] = missing;
+	p Plot[ChartStyle] = Plot(List([Series.heatmap(values, Int(12))]));
+	this!golden("heatmap", p:rendered());
+	p.series[1] = Series.heatmap(values, Int(12), Range(Float(0), Float(6)), Range(~Float(1), Float(1))):mapped(ColorMap.diverging):centered(Float(0));
+	p.style = light();
+	this!golden("heatmap-diverging", p:rendered());
+	size gui$Size = gui$Size(64, 200);
+	copy Plot[ChartStyle] = p;
+	copy!draw(gui$Size(480, 300), still());
+	bar ColorBar[ChartStyle] = ColorBar(ColorMap.light, Range(Float(0), Float(1)), light());
+	bar!follow(copy, Int(1));
+	this!check(bar.axis.range.from == ~bar.axis.range.to, "a colour bar follows a centred heatmap");
+	d gui$Drawn();
+	d!gui$rect(gui$Rect(0, 0, size), gui$Color.rgb(250, 250, 252));
+	d!gui$add(gui$Rect(0, 0, size), bar!draw(size, still()));
+	renderer gui$CpuRenderer();
+	this!golden("color-bar", renderer:gui$render(d, size, Float(1)));
+	return Unit();
+}
+
+Unit scales(this Checks) mut {
+	xs List[Float] = table(Int(40), Float(i Float) => math$exp(i / 4.0));
+	p Plot[ChartStyle] = Plot(List([Series.points(xs, table(Int(40), Float(i Float) => 1000.0 / (i + 1.0))), Series.function(Float(x Float) => 500.0 / math$sqrt(x)):dashedLine()]));
+	p.x = Axis.logarithmic("frequency");
+	p.x.unit = String("Hz");
+	p.y = Axis.logarithmic("");
+	this!golden("logarithmic", p:rendered());
+	days Plot[ChartStyle] = Plot(List([Series.points(table(Int(50), Float(i Float) => 1700000000.0 + i * 7200.0), table(Int(50), Float(i Float) => math$sin(i / 3.8)))]));
+	days.x = Axis.time("");
+	this!golden("time", days:rendered());
+	return Unit();
+}
+
+Unit smallPlots(this Checks) mut {
+	size gui$Size = gui$Size(420, 330);
+	d gui$Drawn = backdrop(size);
+	values List[Float] = table(Int(30), Float(i Float) => math$sin(i / 3.0) + i / 20.0);
+	line Sparkline[ChartStyle] = Sparkline(values);
+	d!gui$add(gui$Rect(10, 10, 96, 24), line!draw(gui$Size(96, 24), still()));
+	line.bars = Bool(true);
+	d!gui$add(gui$Rect(120, 10, 96, 24), line!draw(gui$Size(96, 24), still()));
+	long Sparkline[ChartStyle] = Sparkline(table(Int(5000), Float(i Float) => math$sin(i / 400.0) + math$sin(i * 1.7) / 4.0));
+	d!gui$add(gui$Rect(230, 10, 180, 24), long!draw(gui$Size(180, 24), still()));
+	pie Pie[ChartStyle] = Pie(List([Slice("Rent", Float(900)), Slice("Food", Float(420)), Slice("Travel", Float(130)), Slice("Nothing", Float(0)), Slice("Other", Float(75))]));
+	d!gui$add(gui$Rect(10, 50, 400, 130), pie!draw(gui$Size(400, 130), still()));
+	pie.hole = Float(0.6);
+	over gui$Input = gui$Input(gui$Point(115, 60), List(gui$Event), Float(0), Float(0));
+	d!gui$add(gui$Rect(10, 190, 400, 130), pie!draw(gui$Size(400, 130), over));
+	this!check(pie.hovered == 1, "the pointer finds the slice under it");
+	renderer gui$CpuRenderer();
+	this!golden("small", renderer:gui$render(d, size, Float(1)));
+	return Unit();
+}
+
+gui$Drawn backdrop(size gui$Size) {
+	d gui$Drawn();
+	d!gui$rect(gui$Rect(0, 0, size), gui$Color.rgb(30, 32, 40));
+	return d;
+}
+
+Unit largeData(this Checks) mut {
+	u List[Float] = noise(Int(60000), Int(123456789));
+	v List[Float] = noise(Int(60000), Int(987654321));
+	walk List[Float] = List(Float);
+	at Float = Float(0);
+	in(u) {
+		(step);
+		at = at + step - 0.5;
+		walk!push(at);
+	}
+	p Plot[ChartStyle] = Plot(List([Series.samples(walk)]));
+	this!golden("walk", p:rendered());
+	p.x!show(Range(Float(30000), Float(30040)));
+	this!golden("walk-zoomed", p:rendered());
+	this!golden("cloud", Plot(List([Series.points(u, v):scattered()])):rendered());
+	this!golden("many-bars", Plot(List([Series.bars(walk)])):rendered());
+	this!golden("many-cells", Plot(List([Series.heatmap(walk, Int(300))])):rendered());
+	return Unit();
+}

@@ -1,7 +1,7 @@
-zane-version v0.66
+zane-version v0.67
 version-pattern v*.+
 
 deps [
     key  version  from
-    std  v0.22    source
+    std  v0.23    source
 ]

@@ -1,0 +1,173 @@
+package plot;
+
+import std.core$;
+import std.math;
+import gui$;
+
+/// Stands for a value that the data lacks. A line has a gap there.
+missing Float(Float(0) / Float(0));
+
+/// The values from `from` to `to`.
+type Range = struct {
+	from Float;
+	to Float;
+}
+
+Range(from Float, to Float) => init{ from; to; }
+
+/// The range without a value.
+Range.empty Range(Float(1) / Float(0), ~Float(1) / Float(0));
+
+Bool ==(left Range, right Range) => left.from == right.from and left.to == right.to;
+
+Bool isEmpty(this Range) => ~(this.from < this.to) and ~(this.from == this.to);
+Float span(this Range) => this.to - this.from;
+Bool contains(this Range, v Float) => _finite(v) and ~(v < this.from) and ~(this.to < v);
+
+/// The smallest range that holds this one and `v`. A value that is not finite
+/// changes nothing.
+Range with(this Range, v Float) {
+	if(~_finite(v)) {
+		return this;
+	}
+	return Range(math$min(this.from, v), math$max(this.to, v));
+}
+
+/// The smallest range that holds both ranges.
+Range with(this Range, other Range) => Range(math$min(this.from, other.from), math$max(this.to, other.to));
+
+/// The lowest and the highest value in each of `count` equal parts of `values`,
+/// from the place `from` to the place `to`, where 0 is the start of the list and 1
+/// its end. A part shares the first value of the next part, so a line through the
+/// parts has no gaps. It draws a list with far more values than pixels.
+List[Range] extremes(values List[Float], from Float, to Float, count Int) {
+	parts List[Range] = List(Range);
+	size Int = values:size();
+	loop(count) {
+		(i);
+		part Range = Range.empty;
+		if(0 < size) {
+			start Float = from + (to - from) * Float(i - 1) / Float(count);
+			stop Float = from + (to - from) * Float(i) / Float(count);
+			first Int = _within(Int.truncate(start * Float(size)) + 1, Int(1), size);
+			last Int = _within(Int.truncate(stop * Float(size)) + 1, first, size);
+			loop(first, last) {
+				(k);
+				part = part:with(values[k]);
+			}
+		}
+		parts!push(part);
+	}
+	return parts;
+}
+
+// `v - v` is 0 for every finite `v`, and NaN for an infinity or a NaN.
+Bool _finite(v Float) => v - v == Float(0);
+Bool _finite(p Point) => _finite(p.x.value) and _finite(p.y.value);
+
+Int _within(v Int, low Int, high Int) => math$max(low, math$min(v, high));
+Float _clamp(v Float) => math$min(math$max(v, Float(0)), Float(1));
+
+Px _smaller(a Px, b Px) {
+	if(b < a) {
+		return b;
+	}
+	return a;
+}
+
+Px _larger(a Px, b Px) {
+	if(a < b) {
+		return b;
+	}
+	return a;
+}
+
+Px _none() => Px(Float(0));
+
+Float _log10(v Float) => math$log(v) / math$log(Float(10));
+
+// The exponent of the largest power of ten that is at most `v`, which is above 0.
+Int _magnitude(v Float) => Int.truncate(math$floor(_log10(v) + 0.000000001));
+
+Float _power(exponent Int) => math$pow(Float(10), Float(exponent));
+
+// `v` with `digits` digits after the point.
+String _decimal(v Float, digits Int) {
+	places Int = _within(digits, Int(0), Int(15));
+	scaled Float = math$floor(math$abs(v) * _power(places) + 0.5);
+	sign String("");
+	if(v < Float(0) and Float(0) < scaled) {
+		sign = String("-");
+	}
+	if(~(scaled < 1000000000000000.0)) {
+		return String(v);
+	}
+	text String = String(Int.truncate(scaled));
+	if(places == 0) {
+		return sign + text;
+	}
+	padded String = String("0"):repeat(math$max(Int(0), places + 1 - text:byteCount())) + text;
+	whole Int = padded:byteCount() - places;
+	return sign + padded:slice(1, whole) + "." + padded:slice(whole + 1, places);
+}
+
+// `v` in steps of `step`, on an axis whose largest number is `largest`. Very large
+// and very small numbers have an exponent, such as `2.5e9`.
+String _number(v Float, step Float, largest Float) {
+	if(~_finite(v)) {
+		return String("-");
+	}
+	if(~(Float(0) < step) or ~_finite(step)) {
+		return String(v);
+	}
+	digits Int = math$max(Int(0), ~_magnitude(step));
+	if(largest < 10000000.0 and digits < 6) {
+		return _decimal(v, digits);
+	}
+	if(math$abs(v) < step / 2.0) {
+		return String("0");
+	}
+	exponent Int = _magnitude(math$abs(v));
+	return _trimmed(_decimal(v / _power(exponent), math$max(Int(0), exponent - _magnitude(step)))) + "e" + String(exponent);
+}
+
+// `text` without the zeros at the end of its fraction.
+String _trimmed(text String) {
+	if(text:indexOf(".") == 0 or 0 < text:indexOf("e")) {
+		return text;
+	}
+	kept Int = text:byteCount();
+	done Bool = Bool(false);
+	loop(text:byteCount()) {
+		if(~done and text:slice(kept, 1) == "0") {
+			kept = kept - 1;
+		}
+		done = done or ~(text:slice(kept, 1) == "0");
+	}
+	if(text:slice(kept, 1) == ".") {
+		kept = kept - 1;
+	}
+	return text:slice(1, kept);
+}
+
+// The finite values of `values`, in ascending order.
+List[Float] _known(values List[Float]) {
+	known List[Float] = List(Float);
+	in(values) {
+		(v);
+		if(_finite(v)) {
+			known!push(v);
+		}
+	}
+	known!sort();
+	return known;
+}
+
+// The value below which the part `part` of `sorted` lies, between two values where
+// it falls between them.
+Float _quantile(sorted List[Float], part Float) {
+	at Float = Float(1) + Float(sorted:size() - 1) * part;
+	low Int = Int.truncate(at);
+	high Int = math$min(low + 1, sorted:size());
+	return sorted[low] + (sorted[high] - sorted[low]) * (at - Float(low));
+}
