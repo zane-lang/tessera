@@ -1,0 +1,44 @@
+package PACKAGE;
+
+import std.core$;
+import std.math;
+import desktop;
+import gui;
+
+// The peak mark of a level meter, as in the package `widgets` of clap: a peak
+// stays for 1.5 seconds and then falls by 24 dB each second. The signal is loud
+// in the first 0.3 seconds of every 5 seconds. The mark never calls
+// `gui$animate`.
+type App = struct {
+	peak Float;
+	age Float;
+}
+
+App() => init{ peak = ~Float(60); age = Float(0); }
+
+gui$Drawn frame(this App, input gui$Input, size gui$Size) mut {
+	d gui$Drawn();
+	d!gui$rect(gui$Rect(0, 0, size), gui$Color.rgb(24, 26, 32));
+	round Float = input:gui$time() / 5.0;
+	level Float = ~Float(200);
+	if((round - math$floor(round)) * 5.0 < 0.3) {
+		level = ~Float(3);
+	}
+	this.age = this.age + input:gui$delta();
+	if(1.5 < this.age) {
+		this.peak = math$max(this.peak - 24.0 * input:gui$delta(), ~Float(60));
+	}
+	if(this.peak < level or this.peak == level) {
+		this.peak = level;
+		this.age = Float(0);
+	}
+	d!gui$rect(gui$Rect(gui$Px(this.peak * 5.0 + 400.0), 100, 4, 40), gui$Color.rgb(220, 220, 220));
+	return d;
+}
+
+Unit?@primitives$String main(desktop desktop$Desktop) {
+	ran Unit = desktop!desktop$run(App(), "Meter") ? reason {
+		abort @primitives$String(reason);
+	}
+	return ran;
+}

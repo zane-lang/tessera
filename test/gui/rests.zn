@@ -57,6 +57,21 @@ Unit rests(this Checks) mut {
 	session!gui$shown(still);
 	this!check(session!gui$input(none, window, Float(0.5)):gui$delta() == 0.0, "a timer that pauses makes a rest");
 
+	// The experiment `automatic-redraw`: the runner compares the pictures.
+	session = gui$Session();
+	this!check(endless(session!gui$paced(Bool(true), Float(1) / Float(0))), "a session that is not automatic keeps the request");
+	session!gui$automate(Float(0.1));
+	session!gui$input(none, window, Float(0));
+	this!check(session!gui$paced(Bool(false), Float(5)) == 0.0, "a new picture moves");
+	session!gui$input(none, window, Float(0.02));
+	this!check(session!gui$paced(Bool(true), Float(5)) == 0.0, "one frame without a change does not rest yet");
+	session!gui$input(none, window, Float(0.04));
+	this!check(session!gui$paced(Bool(true), Float(0)) == 0.1, "a picture that stays rests also when a widget asks for a frame at once");
+	this!check(nearly(session!gui$input(none, window, Float(0.14)):gui$delta(), Float(0.1)), "a check passes time");
+	this!check(session!gui$paced(Bool(true), Float(0.05)) == 0.05, "a request before the next check counts");
+	this!check(nearly(session!gui$input(moveTo(gui$Point(5, 5)), window, Float(0.24)):gui$delta(), Float(1) / Float(60)), "an event after a rest passes one frame");
+	this!check(session!gui$paced(Bool(true), Float(5)) == 0.0, "one more frame follows an event without a change");
+
 	// The primitives.
 	row gui$Drawn();
 	row!gui$rect(gui$Rect(0, 0, 10, 10), ink());

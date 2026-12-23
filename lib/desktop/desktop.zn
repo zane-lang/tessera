@@ -24,6 +24,10 @@ type Windows = #extern{ cType = "tessera_windows"; global = "tessera_desktop"; }
 @primitives$Unit _ask(this Windows, action @primitives$I32, title @primitives$String, name @primitives$String, folder @primitives$String, filters @primitives$String) mut foreign "tessera_ask";
 @primitives$Unit _respond(this Windows, cursor @primitives$I32, copied @primitives$Bool, text @primitives$String, paste @primitives$Bool, wake @primitives$F64) mut foreign "tessera_respond";
 
+// The experiment `automatic-redraw` (docs/experiments/automatic-redraw).
+@primitives$F64 _check(this Windows) foreign "tessera_check";
+@primitives$Bool _isShown(this Windows, quads @primitives$List[_Quad]) mut foreign "tessera_is_shown";
+
 /// Runs apps in windows and draws on the GPU, with the images and fonts that
 /// the program loaded into the capability's tables. A desktop program's `main`
 /// takes one as a parameter (design §6.1), so `Desktop` keeps exactly one
@@ -159,12 +163,22 @@ Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, sca
 	}
 	d Drawn = this._app!frame(this._session!input(events, size, time), size);
 	asked Requests = this._session!shown(d);
+	quads @primitives$List[_Quad] = _quads(d, scale);
+	check Float = Float(this._windows:_check());
+	same Bool = Bool(false);
+	if(Float(0) < check) {
+		this._session!automate(check);
+		same = Bool(this._windows!_isShown(quads));
+		asked.wake = this._session!paced(same, asked.wake);
+	}
 	this._windows!_respond(_number(asked.cursor.number), @primitives$Bool(asked.copied), asked.text, @primitives$Bool(asked.paste), asked.wake);
 	in(asked.files) {
 		(query);
 		this._windows!_ask(_number(query.action.number), _line(query.title), _line(query.name), query.folder, _linesOf(query.filters));
 	}
-	quads @primitives$List[_Quad] = _quads(d, scale);
+	if(same) {
+		return Unit();
+	}
 	this._windows!_prepare(quads, Bool(false));
 	this._windows!_present(quads);
 	return Unit();

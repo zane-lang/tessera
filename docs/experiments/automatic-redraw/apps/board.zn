@@ -1,0 +1,67 @@
+package PACKAGE;
+
+import std.core$;
+import desktop;
+import gui;
+import layout;
+
+type Cell = struct {
+	label gui$Text[gui$DefaultStyle];
+	level gui$Slider[gui$DefaultStyle];
+	mute gui$Toggle[gui$DefaultStyle];
+	ok gui$Button[gui$DefaultStyle];
+}
+
+Cell(i Int) => init{
+	label = gui$Text("Channel " + String(i));
+	level = gui$Slider(Float(0.4));
+	mute = gui$Toggle(Bool(true));
+	ok = gui$Button("Solo " + String(i));
+}
+
+List[gui$Size] sizes(this Cell, c gui$Constraints) =>
+	List([this.label:gui$size(c), this.level:gui$size(c), this.mute:gui$size(c), this.ok:gui$size(c)]);
+
+gui$Drawn draw(this Cell, size gui$Size, input gui$Input) mut {
+	r List[gui$Rect] = layout$Row(8, layout$Align.center):layout$place(size, this:sizes(gui$Constraints.loose(size)));
+	d gui$Drawn();
+	d!gui$add(r[1], this.label!gui$draw(r[1]:gui$size(), input:gui$within(r[1])));
+	d!gui$add(r[2], this.level!gui$draw(r[2]:gui$size(), input:gui$within(r[2])));
+	d!gui$add(r[3], this.mute!gui$draw(r[3]:gui$size(), input:gui$within(r[3])));
+	d!gui$add(r[4], this.ok!gui$draw(r[4]:gui$size(), input:gui$within(r[4])));
+	return d;
+}
+
+// `count` cells of four widgets, four to a row, so the rows fill the window.
+type Board = struct {
+	cells List[Cell];
+}
+
+Board(count Int) {
+	cells List[Cell] = List(Cell);
+	loop(count) {
+		(i);
+		cells!push(Cell(i));
+	}
+	return init{ cells; }
+}
+
+gui$Drawn frame(this Board, input gui$Input, size gui$Size) mut {
+	d gui$Drawn();
+	d!gui$rect(gui$Rect(0, 0, size), gui$Color.rgb(24, 26, 32));
+	loop(this.cells:size()) {
+		(i);
+		row Int = (i - 1) / 4;
+		column Int = i - 1 - row * 4;
+		r gui$Rect = gui$Rect(gui$Px(Float(column * 400)), gui$Px(Float(row) * 4000.0 / Float(COUNT)), 400, 40);
+		d!gui$add(r, this.cells[i]!draw(r:gui$size(), input:gui$within(r)));
+	}
+	return d;
+}
+
+Unit?@primitives$String main(desktop desktop$Desktop) {
+	ran Unit = desktop!desktop$run(Board(Int(COUNT)), "Bench", gui$Size(1600, 1000)) ? reason {
+		abort @primitives$String(reason);
+	}
+	return ran;
+}

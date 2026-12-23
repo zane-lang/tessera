@@ -1,0 +1,48 @@
+package PACKAGE;
+
+import std.core$;
+import std.math;
+import desktop;
+import gui;
+
+// A square that slides to the other side in 0.3 seconds. It never calls
+// `gui$animate`. Its goal changes every 1.37 seconds, or at each event.
+type App = struct {
+	at Float;
+	goal Float;
+}
+
+App() => init{ at = Float(0); goal = Float(0); }
+
+gui$Drawn frame(this App, input gui$Input, size gui$Size) mut {
+	d gui$Drawn();
+	d!gui$rect(gui$Rect(0, 0, size), gui$Color.rgb(24, 26, 32));
+	if(Bool(EVENTS)) {
+		if(0 < input.events:size()) {
+			this.goal = Float(1) - this.goal;
+		}
+	}
+	if(~Bool(EVENTS)) {
+		round Float = input:gui$time() / 1.37;
+		this.goal = Float(math$rem(Int.truncate(round), 2));
+		if(Bool(WAKES) and this.at == this.goal) {
+			d!gui$wake((math$floor(round) + 1.0) * 1.37 - input:gui$time() + 0.0001);
+		}
+	}
+	by Float = input:gui$delta() / 0.3;
+	if(this.at < this.goal) {
+		this.at = math$min(this.goal, this.at + by);
+	}
+	if(this.goal < this.at) {
+		this.at = math$max(this.goal, this.at - by);
+	}
+	d!gui$rect(gui$Rect(gui$Px(100.0 + this.at * 200.0), 100, 40, 40), gui$Color.rgb(220, 220, 220));
+	return d;
+}
+
+Unit?@primitives$String main(desktop desktop$Desktop) {
+	ran Unit = desktop!desktop$run(App(), "Ease") ? reason {
+		abort @primitives$String(reason);
+	}
+	return ran;
+}

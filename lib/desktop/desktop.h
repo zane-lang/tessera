@@ -80,6 +80,15 @@ void tessera_ask(tessera_windows *windows, int32_t action, zane_bytes title, zan
    frame begins after `wake` seconds, or sooner when an event arrives. */
 void tessera_respond(tessera_windows *windows, int32_t cursor, bool copied, zane_bytes text, bool paste, double wake);
 
+/* The experiment `automatic-redraw`: the seconds between two checks of a picture
+   that stays the same, from the environment variable TESSERA_CHECK, or 0 when
+   the program does not set it. */
+double tessera_check(const tessera_windows *windows);
+
+/* Returns true when the running window shows `quads` already, at its size, and
+   keeps a copy of them otherwise. */
+bool tessera_is_shown(tessera_windows *windows, zane_span quads);
+
 /* A view inside a window that a host owns. The host runs the event loop, and
    all of these functions run on the thread that runs the host's windows. Only
    `tessera_embedded_open` waits, until the GPU is ready. Sizes are logical pixels. */

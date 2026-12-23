@@ -25,13 +25,19 @@ type Session = struct {
 	_stirred Bool;
 	// Whether the last frame needed another frame within `_restAfter()`.
 	_moving Bool;
+	// The experiment `automatic-redraw`: whether the session finds out by itself
+	// that a frame is needed, the seconds between two checks of an
+	// unchanged picture, and the number of frames in a row without a change.
+	_automatic Bool;
+	_check Float;
+	_quiet Int;
 }
 
 // A time without frames is a rest when it is longer than this many seconds and
 // the frame before it needed no other frame within them.
 Float _restAfter() => Float(0.1);
 
-Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _releases = _Releases(); _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); _window = Size(0, 0); _stirred = Bool(true); _moving = Bool(true); }
+Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _releases = _Releases(); _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); _window = Size(0, 0); _stirred = Bool(true); _moving = Bool(true); _automatic = Bool(false); _check = _restAfter(); _quiet = Int(0); }
 
 /// A new session for the same widgets, as for a window that closed and opens
 /// again. A press that a widget still holds from the old window ends.
@@ -40,7 +46,59 @@ Session restarted(this Session) {
 	fresh._releases.left = this._releases.left + 1;
 	fresh._releases.right = this._releases.right + 1;
 	fresh._releases.middle = this._releases.middle + 1;
+	fresh._automatic = this._automatic;
+	fresh._check = this._check;
 	return fresh;
+}
+
+// The number of frames in a row with the same picture after which it rests.
+Int _settledAfter() => Int(2);
+
+// The most time that a frame with an event passes after a rest, so an animation
+// that the event starts begins with the step of one frame.
+Float _firstStep() => Float(1) / Float(60);
+
+/// Makes the session request frames by itself: at once while the picture
+/// changes, and every `check` seconds while it does not. With an infinite
+/// `check`, only an event or `gui$wake` ends a rest. Part of the experiment
+/// `automatic-redraw`.
+Unit automate(this Session, check Float) mut {
+	this._automatic = Bool(true);
+	this._check = check;
+	return Unit();
+}
+
+/// The seconds until the next frame, after a frame whose picture was the `same`
+/// as that of the frame before and whose drawing holds a request for a frame in
+/// `wake` seconds. A session that is not automatic returns `wake`.
+Float paced(this Session, same Bool, wake Float) mut {
+	if(~this._automatic) {
+		return wake;
+	}
+	this._quiet = this._quiet + 1;
+	if(~same or this._stirred) {
+		this._quiet = Int(0);
+	}
+	if(this._quiet < _settledAfter()) {
+		return Float(0);
+	}
+	// A request for a frame at once has no effect: the picture did not change.
+	if(Float(0) < wake) {
+		return math$min(wake, this._check);
+	}
+	return this._check;
+}
+
+// The time that passes in an automatic session for a frame that begins `gap`
+// seconds after the previous frame.
+Float _passed(this Session, gap Float, eventful Bool) {
+	if(this._quiet < _settledAfter()) {
+		return gap;
+	}
+	if(eventful) {
+		return math$min(gap, _firstStep());
+	}
+	return math$min(gap, _restAfter());
 }
 
 /// Whether the runner still has to pass on the answer of a file dialog.
@@ -55,6 +113,9 @@ Input input(this Session, events List[Event], window Size, time Float) mut {
 	delta Float = Float(0);
 	if(this._timed and (this._moving or time - this._time <= _restAfter())) {
 		delta = time - this._time;
+	}
+	if(this._timed and this._automatic) {
+		delta = this:_passed(time - this._time, 0 < events:size());
 	}
 	admitted List[Event] = this!_admitted(events);
 	input Input = Input._shown(this._pointer, admitted, time, delta, this._modifiers, window, this._popups);
