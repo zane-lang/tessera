@@ -795,6 +795,8 @@ handleDropFiles(PuglView* const view, const HDROP drop, PuglEvent* const event)
         if (droppedUris) {
           char* const end = droppedUris + impl->droppedUrisLen;
           WideCharToMultiByte(CP_UTF8, 0, url, -1, end, len, NULL, NULL);
+          // tessera: the length in bytes of UTF-8, without the terminator
+          urlLen = (DWORD)len - 1U;
         }
 #else
         char* const droppedUris =
@@ -1692,11 +1694,17 @@ puglSetClipboard(PuglView* const     view,
   }
 
   // Convert string into global memory and set it as clipboard data
-  MultiByteToWideChar(CP_UTF8, 0, str, (int)len, wstr, wsize);
+  // tessera: convert the terminator too, and take over the clipboard, which
+  // removes the formats of the program that copied before
+  MultiByteToWideChar(CP_UTF8, 0, str, -1, wstr, wsize);
   GlobalUnlock(mem);
-  SetClipboardData(CF_UNICODETEXT, mem);
+  st = PUGL_SUCCESS;
+  if (!EmptyClipboard() || !SetClipboardData(CF_UNICODETEXT, mem)) {
+    GlobalFree(mem);
+    st = PUGL_UNKNOWN_ERROR;
+  }
   CloseClipboard();
-  return PUGL_SUCCESS;
+  return st;
 }
 
 PuglStatus

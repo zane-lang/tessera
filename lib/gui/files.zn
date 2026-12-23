@@ -1,0 +1,131 @@
+package gui;
+
+import std.core$;
+
+/// A question for the system's file dialog. `FileDialog` asks it, and
+/// `d!askForFiles` does the same without a widget.
+type FileQuery = struct {
+	action FileAction;
+	// The dialog's title, or an empty text for the system's own.
+	title String;
+	// The file name that a dialog for saving suggests.
+	name String;
+	// The path of the folder that the dialog shows first, or an empty text for
+	// the system's choice.
+	folder String;
+	// The types of files that the user picks from. An empty list shows every file.
+	filters List[FileFilter];
+}
+
+/// Asks for one file to read.
+FileQuery.open(filters List[FileFilter]) => FileQuery._made(FileAction.open, String(""), filters);
+
+/// Asks for one or several files to read.
+FileQuery.openMany(filters List[FileFilter]) => FileQuery._made(FileAction.openMany, String(""), filters);
+
+/// Asks for a folder.
+FileQuery.folder() => FileQuery._made(FileAction.folder, String(""), List(FileFilter));
+
+/// Asks where to save a file, with the suggested file name `name`. For a
+/// file that exists, the system first shows the user a question. On Linux the user
+/// may type a file name without an ending, so a program adds a missing ending.
+FileQuery.save(name String, filters List[FileFilter]) => FileQuery._made(FileAction.save, name, filters);
+
+FileQuery._made(action FileAction, name String, filters List[FileFilter]) => init{ action; title = String(""); name; folder = String(""); filters; }
+
+type FileAction = enum [ open, openMany, folder, save ];
+
+FileAction.number Int {
+	open = 1;
+	openMany = 2;
+	folder = 3;
+	save = 4;
+}
+
+/// One type of file in a dialog: the text that the user sees, such as `Audio`,
+/// and the endings of the file names, such as `.wav`. Without endings it takes
+/// every file.
+type FileFilter = struct {
+	name String;
+	endings List[String];
+}
+
+FileFilter(name String, endings List[String]) => init{ name; endings; }
+
+/// The answer of a file dialog: the paths of the picked files, or none after the
+/// user cancelled the dialog. `failure` is the reason why the system showed no
+/// dialog, or an empty text.
+type Picked = struct {
+	files List[String];
+	failure String;
+}
+
+Picked(files List[String], failure String) => init{ files; failure; }
+
+/// The system's dialog for opening or saving a file. A widget holds one, calls
+/// `open`, and adds the drawing that `draw` returns to its own in every frame.
+/// The answer arrives in a later frame, while the app goes on. Until then the
+/// window receives no presses and no keys, so one dialog is open at a time.
+type FileDialog = struct {
+	// The paths that the user picked, in the frame of the answer.
+	files List[String];
+	// Whether the user picked a file in this frame.
+	picked Bool;
+	// Why the system showed no dialog, until the next `open`.
+	failure String;
+	_queries List[FileQuery];
+	_waiting Bool;
+}
+
+FileDialog() => init{ files = List(String); picked = Bool(false); failure = String(""); _queries = List(FileQuery); _waiting = Bool(false); }
+
+/// Shows the dialog for `query`.
+Unit open(this FileDialog, query FileQuery) mut {
+	this._queries = List([query]);
+	return Unit();
+}
+
+/// Whether this dialog waits for its answer.
+Bool isOpen(this FileDialog) => this._waiting or 0 < this._queries:size();
+
+/// Reads the answer from `input`, and asks for the dialog after `open`. The
+/// result shows nothing in the window.
+Drawn draw(this FileDialog, input Input) mut {
+	this.files = List(String);
+	this.picked = Bool(false);
+	in(input.events) {
+		(e);
+		this!_follow(e);
+	}
+	d Drawn();
+	in(this._queries) {
+		(query);
+		d!askForFiles(query);
+	}
+	if(0 < this._queries:size()) {
+		this._waiting = Bool(true);
+		this.failure = String("");
+	}
+	this._queries = List(FileQuery);
+	return d;
+}
+
+Unit _follow(this FileDialog, e Event) mut => match (e) {
+	answer picked {
+		waiting Bool = this._waiting;
+		if(waiting) {
+			this.files = answer.files;
+			this.picked = 0 < answer.files:size();
+			this.failure = answer.failure;
+			this._waiting = Bool(false);
+		}
+		return Unit();
+	}
+	// Those reach no widget while a dialog is open. The answer came in a frame
+	// that did not draw this widget.
+	[press, wheel, key, text, paste, drop] {
+		this._waiting = Bool(false);
+		return Unit();
+	}
+	[motion, release, modifiers] => Unit();
+}

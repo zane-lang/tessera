@@ -10,7 +10,16 @@ The design divides the library into three packages:
 | `desktop` | The desktop runner `desktop$Desktop`, which opens a window, runs an app in it and draws on the GPU, and the view `desktop$Embedded`, which draws in the window of a plugin host; it imports `gui` |
 | `layout` | Optional layout helpers, such as `layout$Row`, that turn measured sizes into rectangles; `gui` never depends on them |
 
-[`docs/design.md`](docs/design.md) records the design, the decisions behind it and the order of implementation. The repository builds steps 1 to 6 of the design's §10: the `gui` package holds the geometry types, the draw list `gui$Drawn` with its drawing primitives, the CPU renderer `gui$CpuRenderer`, which draws a `gui$Drawn` into pixels that golden-image tests compare, `gui$Constraints`, `gui$Input`, text layout with `gui$TextRun` and `gui$standardFont`, and the widgets `gui$Button`, `gui$Toggle` and `gui$TextField`, each drawn in the look that its style declares. The `desktop` package holds the runner `desktop$Desktop`, which opens a window and draws on the GPU, and `desktop$Embedded`, which does the same inside a host's window. The `layout` package holds `layout$Row`, `layout$Column`, `layout$Flex`, `layout$Stack` and `layout$Grid`.
+[`docs/design.md`](docs/design.md) records the design, the decisions behind it and the order of implementation. The repository builds steps 1 to 6 of the design's §10: the `gui` package holds the geometry types, the draw list `gui$Drawn` with its drawing primitives, the CPU renderer `gui$CpuRenderer`, which draws a `gui$Drawn` into pixels that golden-image tests compare, `gui$Constraints`, `gui$Input`, text layout with `gui$TextRun` and `gui$standardFont`, and the widgets listed below. A widget with a style draws in the look that its style declares. The `desktop` package holds the runner `desktop$Desktop`, which opens a window and draws on the GPU, and `desktop$Embedded`, which does the same inside a host's window. The `layout` package holds the layouts.
+
+| Group | Widgets and layouts |
+| --- | --- |
+| Controls | `Button`, `Toggle`, `Checkbox`, `Radio`, `Segments`, `Slider`, `RangeSlider`, `Select`, `Combo`, `NumberField`, `TextField`, `TextArea`, `ColorPicker`, `DatePicker`, `Link`, `FileDrop`, `FileDialog` |
+| Lists | `ListBox`, `VirtualList`, `Tree`, `Table`, `Reorder` |
+| Text and display | `Text`, `RichText`, `Icon`, `Picture`, `Divider`, `Progress`, `Spinner`, `Badge`, `Breadcrumb` |
+| Containers | `Scroll`, `ScrollBar`, `Pages`, `Tabs`, `Split`, `Collapse`, `Accordion`, `Group`, `Toolbar`, `Zoom`, `Enabled`, and the decoration `Box` |
+| Popups | `Popover`, `Dialog`, `Drawer`, `Tooltip`, `Toast`, `Menu`, `MenuBar` |
+| Layouts | `Row`, `Column`, `Flex`, `Stack`, `Grid`, `Tracks`, `Wrap`, `Dock`, `Masonry`, `Radial`, `Inset`, `Place`, `Aspect`, `Limit` |
 
 ## Running an app in a window
 
@@ -71,7 +80,8 @@ type Danger = struct {
 
 Danger() => init{ base = DefaultStyle(); }
 
-TextRun text(this Danger, text String) => this.base:text(text);
+TextRun text(this Danger, text String, width Px) => this.base:text(text, width);
+Color ink(this Danger, state State) => this.base:ink(state);
 Color buttonInk(this Danger, state State) => this.base:buttonInk(state);
 
 Box button(this Danger, state State) {
@@ -95,7 +105,7 @@ zane test
 On Linux, a program that uses `desktop` needs the X11 development files, `test/desktop` and `test/embedded` need a Vulkan driver, and `test/embedded` needs an X11 display, which `xvfb-run zane test` gives it on a machine without one. On Debian and Ubuntu:
 
 ```sh
-sudo apt-get install libx11-dev libxcursor-dev libxrandr-dev libxext-dev mesa-vulkan-drivers xvfb
+sudo apt-get install libx11-dev libxcursor-dev libxrandr-dev libxext-dev mesa-vulkan-drivers xvfb dbus
 ```
 
 A build for another architecture needs that architecture's X11 files, and a C compiler that finds them in `ZANE_CC`.

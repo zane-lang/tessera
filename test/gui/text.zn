@@ -116,6 +116,7 @@ Unit textFields(this Checks) mut {
 	field!gui$draw(size, gui$Input(gui$Point(0, 0), List([
 		gui$Event.text("d"),
 		gui$Event.press(gui$Click(gui$Point(2, 10), gui$MouseButton.left)),
+		gui$Event.release(gui$Click(gui$Point(2, 10), gui$MouseButton.left)),
 		gui$Event.motion(gui$Point(90, 90)),
 		gui$Event.text("a")
 	]), Float(0), Float(0)));
@@ -138,6 +139,89 @@ Unit textFields(this Checks) mut {
 	field.text = String("a€");
 	field!gui$draw(size, typeFrame("b"));
 	this!check(field.text == "ab€", "an edit splits no character of a text the parent replaces");
+	return Unit();
+}
+
+/// Selection, words and the clipboard.
+Unit selections(this Checks) mut {
+	size gui$Size(120, 28);
+	left gui$MouseButton = gui$MouseButton.left;
+	field gui$TextField[gui$DefaultStyle] = gui$TextField("one two-three");
+	field!gui$draw(size, gui$Input(gui$Point(9, 10), List([
+		gui$Event.press(gui$Click(gui$Point(9, 10), left)),
+		gui$Event.motion(gui$Point(500, 90)),
+		gui$Event.release(gui$Click(gui$Point(500, 90), left)),
+		gui$Event.motion(gui$Point(9, 10))
+	]), Float(0), Float(0)));
+	this!check(field:gui$selection() == "one two-three", "a drag selects text until the release");
+	this!golden("field-selected", shown(field!gui$draw(size, idle()), size));
+	field!gui$draw(size, keyFrame(gui$KeyPress.left));
+	this!check(field:gui$selection() == "" and field:gui$cursor() == 0, "an arrow key leaves the selection at its side");
+	field!gui$draw(size, gui$Input(gui$Point(0, 0), List([gui$Event.press(gui$Click(gui$Point(38, 10), left, Int(2)))]), Float(0), Float(0)));
+	this!check(field:gui$selection() == "two", "a double-click selects a word, not '" + field:gui$selection() + "'");
+	field!gui$draw(size, typeFrame("2"));
+	this!check(field.text == "one 2-three" and field:gui$cursor() == 5, "typed text replaces the selection");
+	field!gui$draw(size, gui$Input(gui$Point(0, 0), List([gui$Event.press(gui$Click(gui$Point(38, 10), left, Int(3)))]), Float(0), Float(0)));
+	this!check(field:gui$selection() == field.text, "a triple-click selects the whole text");
+
+	shift gui$Modifiers = gui$Modifiers{ shift = Bool(true); }
+	control gui$Modifiers = gui$Modifiers{ control = Bool(true); shortcut = Bool(true); }
+	both gui$Modifiers = gui$Modifiers{ shift = Bool(true); control = Bool(true); shortcut = Bool(true); }
+	field!gui$draw(size, keyFrame(gui$KeyPress.home));
+	field!gui$draw(size, heldKey(gui$KeyPress.right, shift));
+	field!gui$draw(size, heldKey(gui$KeyPress.right, shift));
+	this!check(field:gui$selection() == "on", "shift and an arrow key extend the selection");
+	field!gui$draw(size, heldKey(gui$KeyPress.right, both));
+	this!check(field:gui$selection() == "one", "control moves to the end of the word");
+	field!gui$draw(size, heldKey(gui$KeyPress.right, control));
+	this!check(field:gui$cursor() == 5 and field:gui$selection() == "", "control moves over the space to the next word");
+	field!gui$draw(size, heldKey(gui$KeyPress.left, control));
+	field!gui$draw(size, heldKey(gui$KeyPress.backspace, control));
+	this!check(field.text == "2-three", "control and backspace delete a word, leaving '" + field.text + "'");
+
+	session gui$Session();
+	field!gui$draw(size, heldKey(Int(97), control));
+	asked gui$Requests = session!gui$shown(field!gui$draw(size, heldKey(Int(120), control)));
+	this!check(asked.copied and asked.text == "2-three" and field.text == "", "cutting copies the selection and deletes it");
+	asked = session!gui$shown(field!gui$draw(size, heldKey(Int(118), control)));
+	this!check(asked.paste and ~asked.copied, "a field asks for the clipboard's text");
+	pasting gui$Input = gui$Input(gui$Point(0, 0), List([gui$Event.paste("a\nb")]), Float(0), Float(0));
+	field!gui$draw(size, pasting);
+	this!check(field.text == "a b", "a field pastes several lines as one");
+	asked = session!gui$shown(field!gui$draw(size, heldKey(Int(99), control)));
+	this!check(~asked.copied, "a field without a selection copies nothing");
+	field.focused = Bool(false);
+	field!gui$draw(size, pasting);
+	this!check(field.text == "a b", "a field without focus takes no pasted text");
+	field!gui$select(Int(0), Int(2));
+	field.text = String("x");
+	this!check(field:gui$selection() == "x", "the selection stays inside a text the parent shortens");
+	return Unit();
+}
+
+gui$Input heldKey(code Int, modifiers gui$Modifiers) => gui$Input(gui$Point(0, 0), List([gui$Event.key(gui$KeyPress(code, Bool(true), modifiers))]), Float(0), Float(0));
+
+/// What `Draggable` reports.
+Unit drags(this Checks) mut {
+	left gui$MouseButton = gui$MouseButton.left;
+	r gui$Rect(0, 0, 20, 20);
+	drag gui$Draggable();
+	drag!gui$update(r, gui$Input(gui$Point(0, 0), List([
+		gui$Event.motion(gui$Point(10, 10)),
+		gui$Event.press(gui$Click(gui$Point(10, 10), left, Int(2))),
+		gui$Event.motion(gui$Point(10, ~30)),
+		gui$Event.motion(gui$Point(15, ~20))
+	]), Float(0), Float(0)));
+	this!check(drag.dragging and drag.started and ~drag.ended and drag.count == 2, "a press starts a drag, which continues outside the rectangle");
+	this!check(samePoint(drag.moved, gui$Point(5, ~30)), "a drag adds up its motion since the press");
+	drag!gui$update(r, gui$Input(gui$Point(15, ~20), List([
+		gui$Event.motion(gui$Point(16, ~20)),
+		gui$Event.release(gui$Click(gui$Point(16, ~20), left)),
+		gui$Event.motion(gui$Point(90, 90))
+	]), Float(0), Float(0)));
+	this!check(~drag.dragging and drag.ended and ~drag.started and samePoint(drag.moved, gui$Point(1, 0)), "a release ends the drag, and later motion does not count");
+	drag!gui$update(r, clickFrame(gui$Point(30, 10), Bool(true)));
+	this!check(~drag.dragging and samePoint(drag.moved, gui$Point(0, 0)), "a press outside starts no drag");
 	return Unit();
 }
 

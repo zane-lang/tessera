@@ -1,6 +1,8 @@
 c [
     setting  value                     target
     source   host.c                    *
+    source   portal.c                  *
     define   _POSIX_C_SOURCE=200809L  *-linux-*
     system   X11                       *-linux-*
+    system   dl                        *-linux-*
 ]

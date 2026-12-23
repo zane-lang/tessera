@@ -22,14 +22,20 @@ State{
 	on Bool(false);
 } => init{ hovered; held; focused; on; }
 
+/// A style that lays out text, and so holds its font and size.
+kind TextStyle = Type;
+/// Lays out `text` in lines of at most `width`, which is `unbounded` for a text
+/// that stays on one line.
+TextRun text(this TextStyle, text String, width Px);
+/// The colour of text and of marks.
+Color ink(this TextStyle, state State);
+
 /// The look of a `Button`.
-kind ButtonStyle = Type;
+kind ButtonStyle = TextStyle;
 /// The box around the caption. The padding in the default state sets the
 /// button's natural size.
 Box button(this ButtonStyle, state State);
 Color buttonInk(this ButtonStyle, state State);
-/// Lays out the caption, and so chooses its font and size.
-TextRun text(this ButtonStyle, text String);
 
 /// The look of a `Toggle`.
 kind ToggleStyle = Type;
@@ -37,15 +43,80 @@ Size toggleSize(this ToggleStyle);
 Color toggleTrack(this ToggleStyle, state State);
 Color toggleThumb(this ToggleStyle, state State);
 
-/// The look of a `TextField`.
-kind FieldStyle = Type;
+/// The look of a `TextField` and a `TextArea`.
+kind FieldStyle = TextStyle;
 /// The box around the text. The padding in the default state sets the field's
 /// natural height.
 Box field(this FieldStyle, state State);
-Color fieldInk(this FieldStyle, state State);
 Color caret(this FieldStyle);
-/// Lays out the field's line of text, and so chooses its font and size.
-TextRun text(this FieldStyle, text String);
+/// The colour behind the selected text.
+Color selection(this FieldStyle);
+
+/// The look of text that acts as a button.
+kind LinkStyle = TextStyle;
+Color link(this LinkStyle, state State);
+
+/// The look of a `Badge`.
+kind BadgeStyle = TextStyle;
+Box badge(this BadgeStyle);
+Color badgeInk(this BadgeStyle);
+
+/// The look of the thin lines between areas.
+kind LineStyle = Type;
+Color line(this LineStyle);
+
+/// The look of a value on a line: a `Slider`, a `Progress` or a `ScrollBar`.
+kind TrackStyle = Type;
+Color track(this TrackStyle, state State);
+/// The part of the track that the value covers.
+Color fill(this TrackStyle, state State);
+Color thumb(this TrackStyle, state State);
+
+/// The look of a `Checkbox` and of the options of a `Radio`.
+kind CheckStyle = TextStyle;
+/// The box around the mark. `state.on` is true for a checked box.
+Box check(this CheckStyle, state State);
+Color checkMark(this CheckStyle, state State);
+
+/// The look of rows to choose from, as in a `List` or a `Menu`, and of the
+/// popup around them.
+kind RowStyle = TextStyle;
+/// The box of a popup.
+Box popup(this RowStyle);
+/// The box of one row. `state.on` is true for a selected row.
+Box row(this RowStyle, state State);
+
+/// The look of captions of which one is chosen, as in `Tabs` and `Segments`.
+kind TabStyle = TextStyle;
+/// The box of one caption. `state.on` is true for the open tab or the chosen option.
+Box tab(this TabStyle, state State);
+
+/// The look of rows that scroll.
+kind ListStyle = RowStyle and TrackStyle;
+
+/// The look of a button that opens rows, as `Select` does.
+kind SelectStyle = ButtonStyle and ListStyle;
+
+/// The look of a field that scrolls, as `TextArea` does.
+kind AreaStyle = FieldStyle and TrackStyle;
+
+/// The look of a text field that opens rows, as `Combo` does.
+kind ComboStyle = FieldStyle and ListStyle;
+
+/// The look of a `Group`: the box around its content, below the title.
+kind GroupStyle = TextStyle;
+Box group(this GroupStyle);
+
+/// The look of a `Dialog`, a `Popover`, a `Drawer`, a `Tooltip` or a `Toast`.
+kind PanelStyle = TextStyle;
+/// The box of a popup.
+Box popup(this PanelStyle);
+/// The box of a small panel, such as a tooltip.
+Box note(this PanelStyle);
+/// The box of a large panel, such as a dialog.
+Box panel(this PanelStyle);
+/// The colour in front of the app while a dialog is open.
+Color dim(this PanelStyle);
 
 /// The colours and lengths that the widgets of a program share.
 type Theme = struct {
@@ -72,8 +143,8 @@ Theme.light Theme(Color.rgb(250, 250, 252), Color.rgb(208, 213, 222), Color.rgb(
 
 /// The style the package ships for every widget, drawn from a theme in the
 /// font `standardFont`. A program with a look of its own declares a type with
-/// the methods of `ButtonStyle`, `ToggleStyle` or `FieldStyle`, and may call
-/// the methods of `DefaultStyle` for the parts it keeps.
+/// the methods of `ButtonStyle` or of another kind above, and may call the
+/// methods of `DefaultStyle` for the parts it keeps.
 type DefaultStyle = struct {
 	theme Theme;
 }
@@ -82,7 +153,8 @@ DefaultStyle(theme Theme) => init{ theme; }
 /// The default style in `Theme.dark`.
 DefaultStyle() => init{ theme = Theme.dark; }
 
-TextRun text(this DefaultStyle, text String) => TextRun(text, standardFont, this.theme.fontSize);
+TextRun text(this DefaultStyle, text String, width Px) => TextRun(text, standardFont, this.theme.fontSize, width);
+Color ink(this DefaultStyle, state State) => this.theme.ink;
 
 Box button(this DefaultStyle, state State) {
 	fill Color = this.theme.surface;
@@ -92,7 +164,11 @@ Box button(this DefaultStyle, state State) {
 	if(state.held) {
 		fill = this.theme.accent;
 	}
-	return Box{ padding = Insets(12, 6); fill = Paint(fill); radii = Radii(this.theme.radius); borderWidth = 1; borderColor = this.theme.raised; }
+	edge Color = this.theme.raised;
+	if(state.focused) {
+		edge = this.theme.accent;
+	}
+	return Box{ padding = Insets(12, 6); fill = Paint(fill); radii = Radii(this.theme.radius); borderWidth = 1; borderColor = edge; }
 }
 
 Color buttonInk(this DefaultStyle, state State) => this.theme.ink;
@@ -116,5 +192,97 @@ Box field(this DefaultStyle, state State) {
 	return Box{ padding = Insets(8, 6); fill = Paint(this.theme.surface); radii = Radii(this.theme.radius * Float(2) / Float(3)); borderWidth = 1; borderColor = edge; }
 }
 
-Color fieldInk(this DefaultStyle, state State) => this.theme.ink;
 Color caret(this DefaultStyle) => this.theme.accent;
+Color selection(this DefaultStyle) => this.theme.accent:fade(Float(0.35));
+
+Color line(this DefaultStyle) => this.theme.raised;
+
+Color link(this DefaultStyle, state State) {
+	if(state.hovered) {
+		return this.theme.ink;
+	}
+	return this.theme.accent;
+}
+
+Box badge(this DefaultStyle) => Box{ padding = Insets(6, 1); fill = Paint(this.theme.accent); radii = Radii(100); }
+Color badgeInk(this DefaultStyle) => this.theme.ink;
+
+Color track(this DefaultStyle, state State) => this.theme.raised;
+Color fill(this DefaultStyle, state State) => this.theme.accent;
+
+Color thumb(this DefaultStyle, state State) {
+	if(state.hovered or state.held) {
+		return this.theme.ink;
+	}
+	return this.theme.ink:fade(Float(0.85));
+}
+
+Box check(this DefaultStyle, state State) {
+	box Box = this:button(State{ hovered = state.hovered; held = state.held; focused = state.focused; });
+	box.padding = Insets(3);
+	box.radii = Radii(this.theme.radius * Float(2) / Float(3));
+	if(state.on) {
+		box.fill = Paint(this.theme.accent);
+		box.borderColor = this.theme.accent;
+	}
+	if(state.on and state.focused) {
+		box.borderColor = this.theme.ink;
+	}
+	return box;
+}
+
+Color checkMark(this DefaultStyle, state State) => this.theme.ink;
+
+Box popup(this DefaultStyle) => Box{
+	padding = Insets(4);
+	fill = Paint(this.theme.surface);
+	radii = Radii(this.theme.radius);
+	borderWidth = 1;
+	borderColor = this.theme.raised;
+	shadowOffset = Point(0, 4);
+	shadowBlur = 12;
+	shadowColor = Color(Float(0), Float(0), Float(0), Float(0.35));
+}
+
+Box row(this DefaultStyle, state State) {
+	fill Color = Color.clear;
+	if(state.hovered) {
+		fill = this.theme.raised;
+	}
+	if(state.on) {
+		fill = this.theme.accent;
+	}
+	return Box{ padding = Insets(8, 4); fill = Paint(fill); radii = Radii(this.theme.radius * Float(2) / Float(3)); }
+}
+
+Box tab(this DefaultStyle, state State) {
+	box Box = this:row(State{ hovered = state.hovered; });
+	box.padding = Insets(12, 6);
+	if(state.on) {
+		box.fill = Paint(this.theme.raised);
+	}
+	box.borderWidth = Px(Float(1));
+	if(state.focused) {
+		box.borderColor = this.theme.accent;
+	}
+	return box;
+}
+
+Box group(this DefaultStyle) => Box{ padding = Insets(12); radii = Radii(this.theme.radius); borderWidth = 1; borderColor = this.theme.raised; }
+
+Box note(this DefaultStyle) {
+	box Box = this:popup();
+	box.padding = Insets(8, 4);
+	box.shadowBlur = Px(Float(6));
+	return box;
+}
+
+Box panel(this DefaultStyle) {
+	box Box = this:popup();
+	box.padding = Insets(16);
+	box.shadowOffset = Point(0, 8);
+	box.shadowBlur = Px(Float(24));
+	return box;
+}
+
+Color dim(this DefaultStyle) => Color(Float(0), Float(0), Float(0), Float(0.5));

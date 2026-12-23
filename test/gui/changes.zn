@@ -1,0 +1,138 @@
+package test;
+
+import std.core$;
+import gui;
+
+// Sections whose number changes.
+type Parts = struct {
+	count Int;
+}
+
+Parts(count Int) => init{ count; }
+
+Int sectionCount(this Parts) => this.count;
+String sectionTitle(this Parts, section Int) => "Section " + String(section);
+gui$Px sectionHeight(this Parts, section Int, width gui$Px) => gui$Px(Float(30));
+gui$Drawn drawSection(this Parts, section Int, size gui$Size, input gui$Input) mut => gui$Drawn();
+
+// Checks of widgets whose program changes their data or their focus between two
+// frames, and of positions inside one frame.
+
+gui$Input keyed(code Int) => frameOf(List([gui$Event.key(gui$KeyPress(code, Bool(true)))]));
+gui$Event wheelBy(y Int) => gui$Event.wheel(gui$Point(gui$Px(Float(0)), gui$Px(Float(y))));
+
+Unit changedData(this Checks) mut {
+	size gui$Size(100, 60);
+	list gui$ListBox[gui$DefaultStyle] = gui$ListBox(shapes(), 0);
+	list!gui$choose(6);
+	list!gui$draw(size, idle());
+	list!gui$draw(size, frameOf(List([press(5, 3)])));
+	this!check(1 < list:gui$chosen(), "a row that a program chose before the first frame shows");
+
+	songs gui$Table[Songs, gui$DefaultStyle] = gui$Table(Songs(), List([gui$TableColumn("Name", 80), gui$TableColumn("Bars", 60)]));
+	ts gui$Size(142, 86);
+	songs!gui$draw(ts, frameOf(List([press(140, 10)])));
+	songs.columns = List([gui$TableColumn("Name", 80)]);
+	songs!gui$draw(ts, frameOf(List([dragTo(120, 10), letGo(120, 10)])));
+	this!check(songs.columns[1].width == gui$Px(Float(80)), "a drag ends with its column");
+	songs.chosen = Int(9);
+	songs.focused = Bool(true);
+	songs!gui$draw(ts, keyed(gui$KeyPress.enter));
+	this!check(songs.opened == 0, "enter opens no row that is gone");
+
+	sections gui$Accordion[Parts, gui$DefaultStyle] = gui$Accordion(Parts(3), 1);
+	sections!gui$draw(gui$Size(100, 200), idle());
+	sections.content.count = Int(2);
+	fresh gui$Accordion[Parts, gui$DefaultStyle] = gui$Accordion(Parts(2), 1);
+	loose gui$Constraints = gui$Constraints.loose(gui$Size(100, gui$unbounded));
+	this!check(sameSize(sections:gui$size(loose), fresh:gui$size(loose)), "an accordion measures the sections of now");
+
+	menu gui$MenuBar[gui$DefaultStyle] = gui$MenuBar(List([
+		gui$BarMenu("File", List([gui$MenuItem(1, "New"), gui$MenuItem(2, "Open"), gui$MenuItem(3, "Save")])),
+		gui$BarMenu("View", List([gui$MenuItem(4, "Zoom")]))
+	]));
+	window gui$Size(200, 200);
+	session gui$Session();
+	chosen Int = Int(0);
+	loop(6) {
+		(i);
+		events List[gui$Event] = List(gui$Event);
+		if(i == 1) {
+			events = List([press(8, 8), letGo(8, 8)]);
+		}
+		if(i == 3) {
+			events = keyDown(gui$KeyPress.up);
+		}
+		if(i == 4) {
+			events = keyDown(gui$KeyPress.right);
+		}
+		if(i == 6) {
+			events = keyDown(gui$KeyPress.enter);
+		}
+		session!gui$shown(menu!gui$draw(gui$Size(200, 24), session!gui$input(events, window, Float(i))));
+		chosen = chosen + menu.chosen;
+	}
+	this!check(chosen == 0, "the next menu starts without a highlighted row");
+
+	combo gui$Combo[gui$DefaultStyle] = gui$Combo("", shapes());
+	combo!gui$draw(size, frameOf(List([press(5, 5), letGo(5, 5)])));
+	combo!gui$focus(Bool(false));
+	combo!gui$draw(size, keyed(gui$KeyPress.down));
+	combo!gui$draw(size, keyed(gui$KeyPress.enter));
+	this!check(combo:gui$text() == "", "a combo without the focus takes no key");
+	return Unit();
+}
+
+Unit positions(this Checks) mut {
+	size gui$Size(200, 24);
+	trail gui$Breadcrumb[gui$DefaultStyle] = gui$Breadcrumb(List([String("Home"), String("Sounds"), String("Pads")]));
+	trail!gui$draw(size, frameOf(List([press(150, 200), dragTo(5, 5), letGo(5, 5)])));
+	this!check(trail.clicked == 0, "a press beside a link is no click");
+	trail!gui$draw(size, frameOf(List([press(5, 5), letGo(5, 5), dragTo(150, 200)])));
+	this!check(trail.clicked == 1, "a click counts where the user pressed");
+
+	field gui$TextField[gui$DefaultStyle] = gui$TextField("abcdef");
+	field!gui$draw(size, frameOf(List([press(10, 12), letGo(10, 12)])));
+	field!gui$draw(size, frameOf(List([
+		gui$Event.modifiers(gui$Modifiers{ shift = Bool(true); }),
+		press(190, 12),
+		letGo(190, 12),
+		gui$Event.modifiers(gui$Modifiers{})
+	])));
+	this!check(field:gui$selection() == "abcdef", "a press counts with the modifier keys of its moment, not '" + field:gui$selection() + "'");
+
+	number gui$NumberField[gui$DefaultStyle] = gui$NumberField(Float(5), Float(0), Float(10), Float(1), Int(0));
+	number!gui$draw(size, frameOf(List([press(20, 12), letGo(20, 12)])));
+	this!check(number.focused, "a field that the user types in has the focus");
+	number.focused = Bool(false);
+	number!gui$draw(size, frameOf(List([gui$Event.text("7")])));
+	number!gui$draw(size, keyed(gui$KeyPress.enter));
+	this!check(number.value == Float(5), "a parent takes the focus from a number");
+
+	zoom gui$Zoom[gui$Button[gui$DefaultStyle]] = gui$Zoom(gui$Button("OK"));
+	zoom!gui$draw(gui$Size(100, 100), frameOf(List([dragTo(60, 60), press(60, 60), dragTo(65, 62), letGo(65, 62), dragTo(90, 90)])));
+	this!check(samePoint(zoom.offset, gui$Point(5, 2)), "a content follows the drag alone");
+
+	rows gui$VirtualList[Rows, gui$DefaultStyle] = gui$VirtualList(Rows(), 20);
+	ls gui$Size(100, 60);
+	rows!gui$draw(ls, frameOf(List([dragTo(10, 10)])));
+	now gui$Pixels = render(rows!gui$draw(ls, gui$Input(gui$Point(10, 10), List([wheelBy(30)]), Float(0), Float(0))), ls);
+	then gui$Pixels = render(rows!gui$draw(ls, frameOf(List([dragTo(10, 10)]))), ls);
+	this!check(rows.bar.offset == gui$Px(Float(30)) and _difference(now, then) == 0, "the rows and the bar scroll in one frame");
+
+	split gui$Split[gui$Button[gui$DefaultStyle], gui$Button[gui$DefaultStyle], gui$DefaultStyle] = gui$Split(gui$Button("A"), gui$Button("B"), Float(1));
+	split!gui$draw(size, frameOf(List([press(167, 12), dragTo(199, 12), letGo(199, 12)])));
+	this!check(about(split.part, Float(0.835)), "the line between two children takes its own pixel");
+	return Unit();
+}
+
+Unit hardWraps(this Checks) mut {
+	style gui$DefaultStyle();
+	wide gui$Px = style:gui$text("WW", gui$unbounded).size.width + gui$Px(Float(0.5));
+	broken gui$TextRun = style:gui$text("WWW", wide);
+	this!check(broken:gui$lineCount() == 2 and broken:gui$lineEnd(0) == 2, "the end of a broken word's line lies after its last character");
+	room gui$Px = style:gui$text("W", gui$unbounded).size.width + gui$Px(Float(0.5));
+	tight gui$TextRun = style:gui$text("i iW", room);
+	this!check(tight.size.width <= room and tight:gui$lineCount() == 3, "no line is wider than its space");
+	return Unit();
+}

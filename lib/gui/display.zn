@@ -1,0 +1,495 @@
+package gui;
+
+import std.core$;
+import std.math;
+
+/// Text without a background, wrapped to the space it gets.
+type Text[S TextStyle] = struct {
+	text String;
+	style S;
+	align TextAlign;
+	// The most lines to draw, or 0 for all. A text that does not fit ends in an
+	// ellipsis.
+	lines Int;
+}
+
+Text[S](text String, style S TextStyle) => init{ text; style; align = TextAlign.left; lines = Int(0); }
+Text[DefaultStyle](text String) => Text(text, DefaultStyle());
+
+Size size(this Text[S TextStyle], c Constraints) => c:fit(this:_run(c.max.width).size);
+
+Drawn draw(this Text[S TextStyle], size Size, input Input) mut {
+	d Drawn();
+	d!text(this:_run(size.width):aligned(size.width, this.align), Point(0, 0), this.style:ink(State{}));
+	return d;
+}
+
+TextRun _run(this Text[S TextStyle], width Px) {
+	run TextRun = this.style:text(this.text, width);
+	if(this.lines < 1) {
+		return run;
+	}
+	dots Px = this.style:text("…", unbounded).size.width;
+	cut Int = run:cutAt(this.lines, width, dots);
+	if(cut == this.text:byteCount()) {
+		return run;
+	}
+	return this.style:text(this.text:slice(Int(1), cut) + "…", width);
+}
+
+/// A part of a `RichText`, with a style of its own. A `link` above 0 is the
+/// number that the text reports when the user clicks the part.
+type Span[S LinkStyle] = struct {
+	text String;
+	style S;
+	link Int;
+}
+
+Span[S](text String, style S LinkStyle) => init{ text; style; link = Int(0); }
+Span[S](text String, style S LinkStyle, link Int) => init{ text; style; link; }
+
+/// Text in several styles, and with links, wrapped to the space it gets. A line
+/// breaks between two words, and the words of a line share a baseline.
+type RichText[S LinkStyle] = struct {
+	spans List[Span[S]];
+	// The number of the link that the user clicked in this frame, or 0.
+	clicked Int;
+	_links _Links;
+}
+
+RichText[S](spans List[Span[S LinkStyle]]) => init{ spans; clicked = Int(0); _links = _Links(); }
+
+// A word of a span in place.
+type _Word = struct {
+	span Int;
+	run TextRun;
+	at Point;
+	line Int;
+}
+
+_Word(span Int, run TextRun, at Point, line Int) => init{ span; run; at; line; }
+
+Size size(this RichText[S LinkStyle], c Constraints) {
+	total Size = Size(0, 0);
+	in(this:_words(c.max.width)) {
+		(w);
+		total = Size(_larger(total.width, w.at.x + w.run.size.width), _larger(total.height, w.at.y + w.run.lineHeight));
+	}
+	return c:fit(total);
+}
+
+Drawn draw(this RichText[S LinkStyle], size Size, input Input) mut {
+	d Drawn();
+	words List[_Word] = this:_words(size.width);
+	this._links!clear();
+	in(words) {
+		(w);
+		link Int = this.spans[w.span].link;
+		if(0 < link) {
+			this._links!add(link, Rect(w.at, w.run.size));
+		}
+	}
+	this._links!update(input);
+	this.clicked = this._links.clicked;
+	hit Int = this._links.hovered;
+	in(words) {
+		(w);
+		span Span[S] = this.spans[w.span];
+		linked Bool = 0 < span.link;
+		if(linked) {
+			color Color = span.style:link(State{ hovered = span.link == hit; });
+			d!cursor(Rect(w.at, w.run.size), Cursor.hand);
+			d!text(w.run, w.at, color);
+			d!rect(Rect(w.at.x, w.at.y + w.run.lineHeight * Float(0.88), w.run.size.width, 1), color);
+		}
+		if(~linked) {
+			d!text(w.run, w.at, span.style:ink(State{}));
+		}
+	}
+	return d;
+}
+
+// The rectangles of numbered links in a text, and the link that the user clicks.
+type _Links = struct {
+	hovered Int;
+	clicked Int;
+	_pressed Int;
+	_numbers List[Int];
+	_rects List[Rect];
+}
+
+_Links() => init{ hovered = Int(0); clicked = Int(0); _pressed = Int(0); _numbers = List(Int); _rects = List(Rect); }
+
+Unit clear(this _Links) mut {
+	this._numbers = List(Int);
+	this._rects = List(Rect);
+	return Unit();
+}
+
+Unit add(this _Links, number Int, r Rect) mut {
+	this._numbers!push(number);
+	this._rects!push(r);
+	return Unit();
+}
+
+// The number of the link at `p`, or 0.
+Int _linkAt(this _Links, p Point) {
+	found Int = Int(0);
+	loop(this._rects:size()) {
+		(i);
+		if(this._rects[i]:contains(p)) {
+			found = this._numbers[i];
+		}
+	}
+	return found;
+}
+
+// Follows the events of one frame in order, each at its own position.
+Unit update(this _Links, input Input) mut {
+	this.clicked = Int(0);
+	in(input.events) {
+		(e);
+		this!_follow(e);
+	}
+	this.hovered = Int(0);
+	at Int = this:_linkAt(input:pointer());
+	if(~input._covered) {
+		this.hovered = at;
+	}
+	return Unit();
+}
+
+Unit _follow(this _Links, e Event) mut => match (e) {
+	c press {
+		if(c.button == MouseButton.left) {
+			at Int = this:_linkAt(c.at);
+			this._pressed = at;
+		}
+		return Unit();
+	}
+	c release {
+		at Int = this:_linkAt(c.at);
+		if(c.button == MouseButton.left) {
+			if(0 < at and at == this._pressed and ~c._covered) {
+				this.clicked = at;
+			}
+			this._pressed = Int(0);
+		}
+		return Unit();
+	}
+	[motion, wheel, key, text, paste, modifiers, drop, picked] => Unit();
+}
+
+List[_Word] _words(this RichText[S LinkStyle], width Px) {
+	words List[_Word] = List(_Word);
+	x Px = Px(Float(0));
+	line Int = Int(1);
+	loop(this.spans:size()) {
+		(n);
+		span Span[S] = this.spans[n];
+		lines List[String] = span.text:split("\n");
+		loop(lines:size()) {
+			(i);
+			if(1 < i) {
+				line = line + 1;
+				x = Px(Float(0));
+			}
+			// An empty line keeps its height, through a word without a glyph.
+			empty Bool = lines[i] == "";
+			parts List[String] = lines[i]:split(" ");
+			loop(parts:size()) {
+				(k);
+				piece String = parts[k];
+				if(k < parts:size()) {
+					piece = piece + " ";
+				}
+				run TextRun = span.style:text(piece, unbounded);
+				if(width < x + run.size.width and Px(Float(0)) < x) {
+					line = line + 1;
+					x = Px(Float(0));
+				}
+				if(empty or 0 < piece:byteCount()) {
+					words!push(_Word(n, run, Point(x, Px(Float(0))), line));
+					x = x + run:cursor(piece:byteCount()).x;
+				}
+			}
+		}
+	}
+	return _onLines(words, line);
+}
+
+// Moves each word down to its line, so that the words of a line of different
+// sizes stand on one baseline.
+List[_Word] _onLines(words List[_Word], lines Int) {
+	placed List[_Word] = words;
+	top Px = Px(Float(0));
+	loop(lines) {
+		(line);
+		height Px = Px(Float(0));
+		ascent Px = Px(Float(0));
+		in(words) {
+			(w);
+			if(w.line == line) {
+				height = _larger(height, w.run.lineHeight);
+				ascent = _larger(ascent, _ascent(w.run));
+			}
+		}
+		loop(words:size()) {
+			(i);
+			if(words[i].line == line) {
+				placed[i].at = Point(words[i].at.x, top + ascent - _ascent(words[i].run));
+			}
+		}
+		top = top + height;
+	}
+	return placed;
+}
+
+// The distance from the top of the first line to its baseline.
+Px _ascent(run TextRun) {
+	if(run.glyphs:size() == 0) {
+		return Px(Float(0));
+	}
+	return run.glyphs[1].origin.y;
+}
+
+/// A thin line between two areas, across the longer side of its space.
+type Divider[S LineStyle] = struct {
+	style S;
+	vertical Bool;
+}
+
+Divider[S](style S LineStyle, vertical Bool) => init{ style; vertical; }
+Divider[DefaultStyle]() => Divider(DefaultStyle(), Bool(false));
+Divider[DefaultStyle](vertical Bool) => Divider(DefaultStyle(), vertical);
+
+Size size(this Divider[S LineStyle], c Constraints) {
+	if(this.vertical) {
+		return c:fit(Size(Px(Float(1)), c:fill().height));
+	}
+	return c:fit(Size(c:fill().width, Px(Float(1))));
+}
+
+Drawn draw(this Divider[S LineStyle], size Size, input Input) mut {
+	d Drawn();
+	if(this.vertical) {
+		d!rect(Rect((size.width - Px(Float(1))) / Float(2), 0, 1, size.height), this.style:line());
+		return d;
+	}
+	d!rect(Rect(0, (size.height - Px(Float(1))) / Float(2), size.width, 1), this.style:line());
+	return d;
+}
+
+/// How an image fills a space of another shape: as large as fits inside it,
+/// large enough to cover it, or stretched to it.
+type Fit = enum [ inside, cover, stretch ];
+
+/// An image in the middle of its space.
+type Picture = struct {
+	image Image;
+	fit Fit;
+}
+
+Picture(image Image) => init{ image; fit = Fit.inside; }
+Picture(image Image, fit Fit) => init{ image; fit; }
+
+/// The image's own size, where the constraints allow it.
+Size size(this Picture, c Constraints) => c:fit(Size(this.image.width, this.image.height));
+
+Drawn draw(this Picture, size Size, input Input) mut {
+	d Drawn();
+	if(~(Px(Float(0)) < this.image.width) or ~(Px(Float(0)) < this.image.height)) {
+		return d;
+	}
+	x Float = size.width / this.image.width;
+	y Float = size.height / this.image.height;
+	shown Size = match (this.fit) {
+		inside => Size(this.image.width * math$min(x, y), this.image.height * math$min(x, y));
+		cover => Size(this.image.width * math$max(x, y), this.image.height * math$max(x, y));
+		stretch => size;
+	}
+	d!image(this.image, Rect((size.width - shown.width) / Float(2), (size.height - shown.height) / Float(2), shown));
+	return d;
+}
+
+/// The symbols that `Icon` draws.
+type Symbol = enum [ check, cross, plus, minus, up, down, left, right, menu, more, search, play, pause, stop ];
+
+/// A symbol in the colour of the style's text.
+type Icon[S TextStyle] = struct {
+	symbol Symbol;
+	style S;
+}
+
+Icon[S](symbol Symbol, style S TextStyle) => init{ symbol; style; }
+Icon[DefaultStyle](symbol Symbol) => Icon(symbol, DefaultStyle());
+
+/// 16 by 16 logical pixels, where the constraints allow it.
+Size size(this Icon[S TextStyle], c Constraints) => c:fit(Size(16, 16));
+
+Drawn draw(this Icon[S TextStyle], size Size, input Input) mut {
+	d Drawn();
+	d!symbol(this.symbol, Rect(0, 0, size), this.style:ink(State{}));
+	return d;
+}
+
+/// Draws `symbol` in the middle of `r`, as large as the shorter side allows.
+Unit symbol(this Drawn, symbol Symbol, r Rect, color Color) mut {
+	side Px = _smaller(r.width, r.height);
+	pen _Pen(Point(r.x + (r.width - side) / Float(2), r.y + (r.height - side) / Float(2)), side / Float(16));
+	width Px = side / Float(16) * Float(1.75);
+	return match (symbol) {
+		check => this!polyline(pen:points(List([Float(3.5), Float(8.5), Float(6.5), Float(11.5), Float(12.5), Float(4.5)])), width, color);
+		cross {
+			this!polyline(pen:points(List([Float(4), Float(4), Float(12), Float(12)])), width, color);
+			return this!polyline(pen:points(List([Float(12), Float(4), Float(4), Float(12)])), width, color);
+		}
+		plus {
+			this!polyline(pen:points(List([Float(8), Float(3), Float(8), Float(13)])), width, color);
+			return this!polyline(pen:points(List([Float(3), Float(8), Float(13), Float(8)])), width, color);
+		}
+		minus => this!polyline(pen:points(List([Float(3), Float(8), Float(13), Float(8)])), width, color);
+		up => this!polyline(pen:points(List([Float(4), Float(10), Float(8), Float(6), Float(12), Float(10)])), width, color);
+		down => this!polyline(pen:points(List([Float(4), Float(6), Float(8), Float(10), Float(12), Float(6)])), width, color);
+		left => this!polyline(pen:points(List([Float(10), Float(4), Float(6), Float(8), Float(10), Float(12)])), width, color);
+		right => this!polyline(pen:points(List([Float(6), Float(4), Float(10), Float(8), Float(6), Float(12)])), width, color);
+		menu {
+			this!polyline(pen:points(List([Float(3), Float(4), Float(13), Float(4)])), width, color);
+			this!polyline(pen:points(List([Float(3), Float(8), Float(13), Float(8)])), width, color);
+			return this!polyline(pen:points(List([Float(3), Float(12), Float(13), Float(12)])), width, color);
+		}
+		more {
+			this!circle(pen:at(Float(3), Float(8)), width * Float(0.8), color);
+			this!circle(pen:at(Float(8), Float(8)), width * Float(0.8), color);
+			return this!circle(pen:at(Float(13), Float(8)), width * Float(0.8), color);
+		}
+		search {
+			this!arc(pen:at(Float(7), Float(7)), side * Float(0.27), Float(0), Float(6.2831853), width, color);
+			return this!polyline(pen:points(List([Float(10.2), Float(10.2), Float(13.5), Float(13.5)])), width, color);
+		}
+		play {
+			// Lines close together fill the triangle.
+			loop(9) {
+				(i);
+				x Float = Float(4.5) + Float(i);
+				half Float = Float(10 - i) * 0.55;
+				this!polyline(pen:points(List([x, Float(8) - half, x, Float(8) + half])), width * Float(0.9), color);
+			}
+			return Unit();
+		}
+		pause {
+			this!rect(pen:box(Float(4), Float(3), Float(3), Float(10)), color);
+			return this!rect(pen:box(Float(9), Float(3), Float(3), Float(10)), color);
+		}
+		stop => this!rect(pen:box(Float(4), Float(4), Float(8), Float(8)), color);
+	}
+}
+
+// Turns positions on a square of 16 by 16 units into points.
+type _Pen = struct {
+	origin Point;
+	unit Px;
+}
+
+_Pen(origin Point, unit Px) => init{ origin; unit; }
+
+Point at(this _Pen, x Float, y Float) => this.origin + Point(this.unit * x, this.unit * y);
+Rect box(this _Pen, x Float, y Float, width Float, height Float) => Rect(this:at(x, y), Size(this.unit * width, this.unit * height));
+
+// The points whose x and y alternate in `places`.
+List[Point] points(this _Pen, places List[Float]) {
+	points List[Point] = List(Point);
+	loop(places:size() / 2) {
+		(i);
+		points!push(this:at(places[i * 2 - 1], places[i * 2]));
+	}
+	return points;
+}
+
+/// A bar that shows how much of a task is done, or an animation while that is
+/// unknown.
+type Progress[S TrackStyle] = struct {
+	// From 0 to 1.
+	value Float;
+	known Bool;
+	style S;
+}
+
+Progress[S](value Float, style S TrackStyle) => init{ value; known = Bool(true); style; }
+Progress[DefaultStyle](value Float) => Progress(value, DefaultStyle());
+
+/// 160 by 6 logical pixels, where the constraints allow it.
+Size size(this Progress[S TrackStyle], c Constraints) => c:fit(Size(160, 6));
+
+Drawn draw(this Progress[S TrackStyle], size Size, input Input) mut {
+	r Rect = Rect(0, 0, size);
+	radii Radii = Radii(_smaller(size.width, size.height) / Float(2));
+	d Drawn();
+	d!rect(r, radii, this.style:track(State{}));
+	if(this.known) {
+		d!rect(Rect(0, 0, size.width * _part(this.value), size.height), radii, this.style:fill(State{}));
+		return d;
+	}
+	// A bar of a third of the width crosses the track in 1.2 seconds.
+	phase Float = input:time() / 1.2 - math$floor(input:time() / 1.2);
+	bar Drawn();
+	bar!rect(Rect(size.width * ((phase * 4.0 - 1.0) / 3.0), 0, size.width / Float(3), size.height), radii, this.style:fill(State{}));
+	d!add(r, bar);
+	return d;
+}
+
+// `value` from 0 to 1; a NaN counts as 0.
+Float _part(value Float) {
+	if(~(Float(0) < value)) {
+		return Float(0);
+	}
+	return math$min(value, Float(1));
+}
+
+/// A turning arc for a short wait.
+type Spinner[S TrackStyle] = struct {
+	style S;
+}
+
+Spinner[S](style S TrackStyle) => init{ style; }
+Spinner[DefaultStyle]() => Spinner(DefaultStyle());
+
+/// 24 by 24 logical pixels, where the constraints allow it.
+Size size(this Spinner[S TrackStyle], c Constraints) => c:fit(Size(24, 24));
+
+Drawn draw(this Spinner[S TrackStyle], size Size, input Input) mut {
+	d Drawn();
+	middle Point = Point(size.width / Float(2), size.height / Float(2));
+	width Px = _smaller(size.width, size.height) / Float(9);
+	radius Px = (_smaller(size.width, size.height) - width) / Float(2);
+	// One turn each second.
+	turn Float = input:time() - math$floor(input:time());
+	d!arc(middle, radius, Float(0), Float(6.2831853), width, this.style:track(State{}));
+	d!arc(middle, radius, turn * 6.2831853, Float(1.6), width, this.style:fill(State{}));
+	return d;
+}
+
+/// A small count or status on a coloured shape.
+type Badge[S BadgeStyle] = struct {
+	text String;
+	style S;
+}
+
+Badge[S](text String, style S BadgeStyle) => init{ text; style; }
+Badge[DefaultStyle](text String) => Badge(text, DefaultStyle());
+
+/// The text's size with the style's padding, and at least as wide as it is
+/// high.
+Size size(this Badge[S BadgeStyle], c Constraints) {
+	s Size = this.style:badge():size(this.style:text(this.text, unbounded).size);
+	return c:fit(Size(_larger(s.width, _larger(c.min.height, s.height)), s.height));
+}
+
+Drawn draw(this Badge[S BadgeStyle], size Size, input Input) mut {
+	d Drawn();
+	box Box = this.style:badge();
+	d!box(Rect(0, 0, size), box);
+	run TextRun = this.style:text(this.text, unbounded);
+	d!text(run, _centered(run.size, box, size), this.style:badgeInk());
+	return d;
+}

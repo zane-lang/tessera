@@ -1,0 +1,500 @@
+package gui;
+
+import std.core$;
+import std.math;
+
+/// Rows of text of which the user selects one, or several. The control
+/// modifier adds a row to the selection or takes it out, and Shift selects all
+/// rows up to the pressed row. With the focus, the arrow keys move the
+/// selection.
+type ListBox[S ListStyle] = struct {
+	rows List[String];
+	// One entry per row.
+	selected List[Bool];
+	several Bool;
+	style S;
+	focused Bool;
+	changed Bool;
+	// The row that the user chose with a double-click or Enter in this frame, or
+	// 0.
+	opened Int;
+	_bar ScrollBar[S];
+	// The row that the arrow keys move from, and the row where a
+	// selection with Shift starts.
+	_at Int;
+	_from Int;
+}
+
+ListBox[S](rows List[String], chosen Int, style S ListStyle) => init{ rows; selected = _only(rows:size(), chosen); several = Bool(false); style; focused = Bool(false); changed = Bool(false); opened = Int(0); _bar = ScrollBar(style, Bool(true)); _at = chosen; _from = chosen; }
+ListBox[DefaultStyle](rows List[String], chosen Int) => ListBox(rows, chosen, DefaultStyle());
+
+// `count` entries of which only the number `chosen` is true.
+List[Bool] _only(count Int, chosen Int) {
+	all List[Bool] = List(Bool);
+	loop(count) {
+		(i);
+		all!push(i == chosen);
+	}
+	return all;
+}
+
+/// The number of the first selected row, or 0.
+Int chosen(this ListBox[S ListStyle]) {
+	found Int = Int(0);
+	loop(this.selected:size()) {
+		(i);
+		if(found == 0 and this.selected[i]) {
+			found = i;
+		}
+	}
+	return found;
+}
+
+/// Selects the row number `row` alone, and shows it.
+Unit choose(this ListBox[S ListStyle], row Int) mut {
+	this.selected = _only(this.rows:size(), row);
+	this._at = row;
+	this._from = row;
+	if(1 <= row and row <= this.rows:size()) {
+		height Px = _textRow(this.style);
+		this._bar!reveal(height * Float(row - 1), height * Float(row));
+	}
+	return Unit();
+}
+
+// The height of a row that holds one line of text.
+Px _textRow(style S RowStyle) => style:row(State{}):size(style:text("", unbounded).size).height;
+
+/// As wide as the widest row and as high as all rows, where the constraints
+/// allow it.
+Size size(this ListBox[S ListStyle], c Constraints) => c:fit(_rowsSize(this.rows, this.style));
+
+Size _rowsSize(rows List[String], style S RowStyle) {
+	width Px = Px(Float(0));
+	in(rows) {
+		(row);
+		width = _larger(width, style:text(row, unbounded).size.width);
+	}
+	return Size(style:row(State{}):size(Size(width, 0)).width, _textRow(style) * Float(rows:size()));
+}
+
+Drawn draw(this ListBox[S ListStyle], size Size, input Input) mut {
+	view Rect = Rect(0, 0, size);
+	count Int = this.rows:size();
+	height Px = _textRow(this.style);
+	// The program may have replaced the rows.
+	if(~(this.selected:size() == count)) {
+		this.selected = _only(count, Int(0));
+		this._at = Int(0);
+		this._from = Int(0);
+	}
+	this.changed = Bool(false);
+	this.opened = Int(0);
+	this._bar!measure(size.height, height * Float(count));
+	left Input = _besideBar(this._bar, input:inside(view), size);
+	if(input:pressed()) {
+		this.focused = input:pressedIn(view);
+	}
+	held Modifiers = input._before;
+	in(left.events) {
+		(e);
+		held = _heldAfter(e, held);
+		done Unit = match (e) {
+			c press => this!_pressed(c, view, height, held);
+			k key => this!_pressed(k);
+			[motion, release, wheel, text, paste, modifiers, drop, picked] => Unit();
+		}
+	}
+	bar Drawn = this._bar!_drawBeside(size, input);
+	hit Int = _rowAt(left, view, this._bar.offset, height, count);
+	d Drawn();
+	range _Rows = _visible(this._bar, height, count);
+	loop(range.first, range.last) {
+		(i);
+		r Rect = Rect(Px(Float(0)), height * Float(i - 1) - this._bar.offset, size.width, height);
+		row Drawn();
+		row!_textIn(this.style, this.rows[i], r:size(), State{ hovered = i == hit; on = this.selected[i]; focused = this.focused; });
+		d!add(r, row);
+	}
+	return _barred(d, bar);
+}
+
+// One row of text in its box.
+Unit _textIn(this Drawn, style S RowStyle, text String, size Size, state State) mut {
+	box Box = style:row(state);
+	this!box(Rect(0, 0, size), box);
+	run TextRun = style:text(text, unbounded);
+	return this!text(run, Point(box.padding.left, _centered(run.size, box, size).y), style:ink(state));
+}
+
+// The row under the pointer, or 0.
+Int _rowAt(input Input, view Rect, offset Px, height Px, count Int) {
+	if(~input:over(view)) {
+		return Int(0);
+	}
+	return _rowOf(input:pointer().y - view.y + offset, height, count);
+}
+
+Int _rowOf(y Px, height Px, count Int) {
+	if(y < Px(Float(0)) or ~(y < height * Float(count))) {
+		return Int(0);
+	}
+	return Int.truncate(math$floor(y / height)) + 1;
+}
+
+Unit _pressed(this ListBox[S ListStyle], c Click, view Rect, height Px, held Modifiers) mut {
+	if(~view:contains(c.at) or ~(c.button == MouseButton.left)) {
+		return Unit();
+	}
+	row Int = _rowOf(c.at.y + this._bar.offset, height, this.rows:size());
+	if(row == 0) {
+		return Unit();
+	}
+	if(c.count == 2) {
+		this.opened = row;
+	}
+	return this!_select(row, held.shift, held.shortcut);
+}
+
+Unit _pressed(this ListBox[S ListStyle], k KeyPress) mut {
+	count Int = this.rows:size();
+	if(~this.focused or ~k.down or count == 0) {
+		return Unit();
+	}
+	if(k.code == KeyPress.enter) {
+		this.opened = this._at;
+		return Unit();
+	}
+	if(k:isShortcut(Int(97)) and this.several) {
+		loop(count) {
+			(i);
+			this.selected[i] = Bool(true);
+		}
+		this.changed = Bool(true);
+		return Unit();
+	}
+	row Int = _rowAfter(k, this._at, count);
+	if(row == this._at) {
+		return Unit();
+	}
+	this!_select(row, k.modifiers.shift, Bool(false));
+	height Px = _textRow(this.style);
+	return this._bar!reveal(height * Float(row - 1), height * Float(row));
+}
+
+// The row that a key moves to from the row `at`; the ends stop it.
+Int _rowAfter(k KeyPress, at Int, count Int) {
+	if(k.code == KeyPress.down) {
+		return math$min(count, at + 1);
+	}
+	if(k.code == KeyPress.up) {
+		return math$max(Int(1), at - 1);
+	}
+	if(k.code == KeyPress.home) {
+		return Int(1);
+	}
+	if(k.code == KeyPress.end) {
+		return count;
+	}
+	return at;
+}
+
+// Selects the row `row`: alone, up to it from the start of the selection, or in
+// addition to the others.
+Unit _select(this ListBox[S ListStyle], row Int, range Bool, adds Bool) mut {
+	old List[Bool] = this.selected;
+	this._at = row;
+	if(this.several and range and 0 < this._from) {
+		from Int = math$min(row, this._from);
+		to Int = math$max(row, this._from);
+		all List[Bool] = List(Bool);
+		loop(old:size()) {
+			(i);
+			all!push(from <= i and i <= to);
+		}
+		this.selected = all;
+		return this!_compare(old);
+	}
+	this._from = row;
+	if(this.several and adds) {
+		this.selected[row] = ~old[row];
+		this.changed = Bool(true);
+		return Unit();
+	}
+	this.selected = _only(old:size(), row);
+	return this!_compare(old);
+}
+
+Unit _compare(this ListBox[S ListStyle], old List[Bool]) mut {
+	loop(old:size()) {
+		(i);
+		if(~(old[i] == this.selected[i])) {
+			this.changed = Bool(true);
+		}
+	}
+	return Unit();
+}
+
+/// A button that shows the chosen option and opens the list of all options.
+/// With the focus, the arrow keys change the option, and Space opens the list.
+type Select[S SelectStyle] = struct {
+	options List[String];
+	// The number of the chosen option, or 0.
+	chosen Int;
+	style S;
+	focused Bool;
+	changed Bool;
+	open Bool;
+	_choices _Choices[S];
+}
+
+Select[S](options List[String], chosen Int, style S SelectStyle) => init{ options; chosen; style; focused = Bool(false); changed = Bool(false); open = Bool(false); _choices = _Choices(style); }
+Select[DefaultStyle](options List[String], chosen Int) => Select(options, chosen, DefaultStyle());
+
+/// As wide as the widest option with an arrow.
+Size size(this Select[S SelectStyle], c Constraints) {
+	run TextRun = this.style:text("", unbounded);
+	width Px = Px(Float(0));
+	in(this.options) {
+		(o);
+		width = _larger(width, this.style:text(o, unbounded).size.width);
+	}
+	return c:fit(this.style:button(State{}):size(Size(width + run.lineHeight + Px(Float(6)), run.lineHeight)));
+}
+
+Drawn draw(this Select[S SelectStyle], size Size, input Input) mut {
+	r Rect = Rect(0, 0, size);
+	before Int = this.chosen;
+	this.focused = this.focused and ~input:pressed();
+	if(input:pressedIn(r)) {
+		this.open = ~this.open;
+		this._choices.lit = before;
+	}
+	if(this.focused and ~this.open) {
+		if(input:wentDown(Int(32)) or input:wentDown(KeyPress.enter)) {
+			this.open = Bool(true);
+			this._choices.lit = before;
+		}
+		next Int = _arrowed(input, before, this.options:size());
+		this.chosen = next;
+	}
+	state State{ hovered = input:over(r); held = this.open; focused = this.focused; }
+	box Box = this.style:button(state);
+	d Drawn();
+	d!box(r, box);
+	inner Rect = box:inner(size);
+	ink Color = this.style:buttonInk(state);
+	side Px = _smaller(inner.height, this.style:text("", unbounded).lineHeight);
+	if(1 <= this.chosen and this.chosen <= this.options:size()) {
+		run TextRun = this.style:text(this.options[this.chosen], unbounded);
+		caption Drawn();
+		caption!text(run, Point(Px(Float(0)), _centered(run.size, box, size).y), ink);
+		d!add(Rect(inner.x, 0, _larger(Px(Float(0)), inner.width - side - Px(Float(4))), size.height), caption);
+	}
+	d!symbol(Symbol.down, Rect(inner.x + inner.width - side, inner.y + (inner.height - side) / Float(2), side, side), ink);
+	if(~this.open) {
+		this._choices!close();
+		this.changed = ~(this.chosen == before);
+		return d;
+	}
+	options List[String] = this.options;
+	popup Drawn = this._choices!draw(options, before, r, input, Bool(true));
+	if(0 < this._choices.picked) {
+		this.chosen = this._choices.picked;
+	}
+	done Bool = this._choices.done;
+	if(done) {
+		this.open = Bool(false);
+		// A press outside the popup may give the focus to another widget.
+		this.focused = ~input:pressed();
+		this._choices!close();
+	}
+	this.changed = ~(this.chosen == before);
+	// A popup that closes covers nothing in the next frame.
+	if(done) {
+		return d;
+	}
+	return _barred(d, popup);
+}
+
+// The popup with the options of a `Select` or a `Combo`.
+type _Choices[S ListStyle] = struct {
+	style S;
+	// The highlighted option, or 0.
+	lit Int;
+	// The option that the user picked in this frame, or 0, and whether the popup
+	// closes.
+	picked Int;
+	done Bool;
+	// The most options that show at once.
+	most Int;
+	_bar ScrollBar[S];
+	_overlay Overlay;
+	_opened Bool;
+}
+
+_Choices[S](style S ListStyle) => init{ style; lit = Int(0); picked = Int(0); done = Bool(false); most = Int(8); _bar = ScrollBar(style, Bool(true)); _overlay = Overlay(); _opened = Bool(false); }
+
+Unit close(this _Choices[S ListStyle]) mut {
+	this._opened = Bool(false);
+	return this._overlay!close();
+}
+
+// Draws the options next to `anchor`. `keys` is false for a `Combo`, whose
+// text field keeps the keys and passes the arrows on.
+Drawn draw(this _Choices[S ListStyle], options List[String], chosen Int, anchor Rect, input Input, keys Bool) mut {
+	this.picked = Int(0);
+	this.done = Bool(false);
+	d Drawn();
+	count Int = options:size();
+	height Px = _textRow(this.style);
+	box Box = this.style:popup();
+	content Size = Size(_rowsSize(options, this.style).width + Px(Float(10)), height * Float(math$min(count, this.most)));
+	size Size = box:size(content);
+	r Rect = input:popup(anchor, Size(_larger(size.width, anchor.width), size.height));
+	inner Rect = box:inner(r:size());
+	this._bar!measure(inner.height, height * Float(count));
+	if(~this._opened) {
+		this._opened = Bool(true);
+		this!_show(height);
+	}
+	// The program may have removed options.
+	if(count < this.lit) {
+		this.lit = Int(0);
+	}
+	own Input = this._overlay!input(input, r);
+	if(_leaves(own, r, anchor) or own:wentDown(KeyPress.escape)) {
+		this.done = Bool(true);
+	}
+	taps Input = input;
+	if(keys) {
+		taps = own;
+	}
+	next Int = _arrowed(taps, this.lit, count);
+	if(~(next == this.lit)) {
+		this.lit = next;
+		this!_show(height);
+	}
+	if(taps:wentDown(KeyPress.enter) and 0 < next) {
+		this.picked = next;
+		this.done = Bool(true);
+	}
+	rows Input = own:within(inner);
+	left Input = _besideBar(this._bar, rows, inner:size());
+	hit Int = _rowAt(left, Rect(0, 0, inner:size()), this._bar.offset, height, count);
+	if(0 < hit and _moves(own)) {
+		this.lit = hit;
+	}
+	if(0 < hit and left:releasedIn(Rect(0, 0, inner:size()))) {
+		this.picked = hit;
+		this.done = Bool(true);
+	}
+	bar Drawn = this._bar!_drawBeside(inner:size(), rows);
+	list Drawn();
+	range _Rows = _visible(this._bar, height, count);
+	loop(range.first, range.last) {
+		(i);
+		at Rect = Rect(Px(Float(0)), height * Float(i - 1) - this._bar.offset, inner.width, height);
+		row Drawn();
+		row!_textIn(this.style, options[i], at:size(), State{ hovered = i == this.lit; on = i == chosen; });
+		list!add(at, row);
+	}
+	popup Drawn();
+	popup!box(Rect(0, 0, r:size()), box);
+	popup!add(inner, _barred(list, bar));
+	d!overlay(this._overlay, popup, keys, Float(1));
+	return d;
+}
+
+// Scrolls to the highlighted option.
+Unit _show(this _Choices[S ListStyle], height Px) mut {
+	row Int = this.lit;
+	if(row < 1) {
+		return Unit();
+	}
+	return this._bar!reveal(height * Float(row - 1), height * Float(row));
+}
+
+/// A text field with a list of the options that contain its text.
+type Combo[S ComboStyle] = struct {
+	options List[String];
+	style S;
+	// The text changed in this frame, by typing or by a chosen option.
+	changed Bool;
+	_field TextField[S];
+	_open Bool;
+	_choices _Choices[S];
+}
+
+Combo[S](text String, options List[String], style S ComboStyle) => init{ options; style; changed = Bool(false); _field = TextField(text, style); _open = Bool(false); _choices = _Choices(style); }
+Combo[DefaultStyle](text String, options List[String]) => Combo(text, options, DefaultStyle());
+
+String text(this Combo[S ComboStyle]) => this._field.text;
+Bool focused(this Combo[S ComboStyle]) => this._field.focused;
+
+/// Replaces the text.
+Unit setText(this Combo[S ComboStyle], text String) mut {
+	this._field.text = text;
+	return Unit();
+}
+
+/// Gives the keyboard focus to the field, or takes it.
+Unit focus(this Combo[S ComboStyle], focused Bool) mut {
+	this._field.focused = focused;
+	return Unit();
+}
+
+Size size(this Combo[S ComboStyle], c Constraints) => this._field:size(c);
+
+Drawn draw(this Combo[S ComboStyle], size Size, input Input) mut {
+	r Rect = Rect(0, 0, size);
+	before String = this._field.text;
+	old String = before;
+	d Drawn = this._field!draw(size, input);
+	if(~(this._field.text == before) or input:pressedIn(r)) {
+		this._open = Bool(true);
+		this._choices.lit = Int(0);
+	}
+	if(~this._field.focused) {
+		this._open = Bool(false);
+	}
+	open Bool = this._open;
+	if(open) {
+		matches List[String] = _matching(this.options, this._field.text);
+		if(matches:size() == 0) {
+			this._choices!close();
+		}
+		if(0 < matches:size()) {
+			popup Drawn = this._choices!draw(matches, Int(0), r, input, Bool(false));
+			if(0 < this._choices.picked) {
+				text String = matches[this._choices.picked];
+				this._field.text = text;
+				this._field!select(text:byteCount(), text:byteCount());
+			}
+			if(this._choices.done) {
+				this._open = Bool(false);
+			}
+			if(~this._choices.done) {
+				d = _barred(d, popup);
+			}
+		}
+	}
+	if(~this._open) {
+		this._choices!close();
+	}
+	this.changed = ~(this._field.text == old);
+	return d;
+}
+
+// The options that contain `text`, whatever the case of their ASCII letters.
+List[String] _matching(options List[String], text String) {
+	wanted String = text:toLower();
+	found List[String] = List(String);
+	in(options) {
+		(option);
+		if(option:toLower():contains(wanted)) {
+			found!push(option);
+		}
+	}
+	return found;
+}

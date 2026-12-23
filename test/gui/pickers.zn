@@ -1,0 +1,37 @@
+package test;
+
+import std.core$;
+import gui;
+
+Unit pickers(this Checks) mut {
+	window gui$Size(400, 230);
+	d gui$Drawn();
+	d!gui$rect(gui$Rect(0, 0, window), gui$Color.rgb(24, 27, 34));
+	picker gui$ColorPicker[gui$DefaultStyle] = gui$ColorPicker(gui$Color.rgb(200, 90, 40));
+	this!check(picker:gui$color():gui$hex() == "#c85a28", "a colour goes through hue, saturation and value, not " + picker:gui$color():gui$hex());
+	picker.fades = Bool(true);
+	ps gui$Size = picker:gui$size(gui$Constraints.loose(window));
+	picker!gui$draw(ps, clickFrame(gui$Point(100, ps.height - gui$Px(Float(40))), Bool(true)));
+	picker!gui$draw(ps, clickFrame(gui$Point(100, 0), Bool(false)));
+	this!check(picker:gui$color():gui$hex() == "#c85a2880", "a strip sets the opacity, not " + picker:gui$color():gui$hex());
+	d = put(d, 8, 8, ps, picker!gui$draw(ps, idle()));
+	picker!gui$draw(ps, dragFrame(gui$Point(100, 30), gui$Point(400, ~20)));
+	this!check(picker:gui$color():gui$hex() == "#ff500080", "a drag stops at the surface's corner, not " + picker:gui$color():gui$hex());
+	this!check(picker.changed and gui$Color.fromHex("#0f8", ink()):gui$hex() == "#00ff88" and gui$Color.fromHex("12345", accent()):gui$hex() == accent():gui$hex(), "a colour reads hexadecimal digits");
+	picker!gui$draw(ps, clickFrame(gui$Point(20, ps.height - gui$Px(Float(8))), Bool(true)));
+	picker!gui$draw(ps, gui$Input(gui$Point(0, 0), List([gui$Event.key(gui$KeyPress(Int(97), Bool(true), gui$Modifiers{ shortcut = Bool(true); })), gui$Event.text("336699")]), Float(0), Float(0)));
+	this!check(picker:gui$color():gui$hex() == "#336699", "a colour takes the typed digits, not " + picker:gui$color():gui$hex());
+
+	this!check(gui$Date(Int(2026), Int(12), Int(23)):gui$weekday() == 3 and gui$Date(Int(2000), Int(2), Int(29)):gui$weekday() == 2, "a date knows its weekday");
+	late gui$Date = gui$Date(Int(2024), Int(1), Int(31)):gui$plusMonths(Int(1));
+	this!check(late == gui$Date(Int(2024), Int(2), Int(29)) and late:gui$plusDays(Int(1)) == gui$Date(Int(2024), Int(3), Int(1)), "a date moves by months and days");
+	this!check(gui$Date(Int(2024), Int(1), Int(3)):gui$plusDays(~Int(10)) == gui$Date(Int(2023), Int(12), Int(24)), "a date moves back over a year");
+	dates gui$DatePicker[gui$DefaultStyle] = gui$DatePicker(gui$Date(Int(2026), Int(12), Int(23)));
+	ds gui$Size = dates:gui$size(gui$Constraints.loose(window));
+	d = put(d, 220, 8, ds, dates!gui$draw(ds, idle()));
+	dates!gui$draw(ds, clickFrame(gui$Point(ds.width - gui$Px(Float(4)), 4), Bool(true)));
+	dates!gui$draw(ds, keyFrame(gui$KeyPress.down));
+	this!check(dates.date == gui$Date(Int(2026), Int(12), Int(30)) and dates.changed, "an arrow key moves by a week");
+	this!golden("pickers", render(d, window));
+	return Unit();
+}

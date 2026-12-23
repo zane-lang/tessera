@@ -1,0 +1,117 @@
+package gui;
+
+import std.core$;
+
+/// The state of a rectangle that the user clicks. It draws nothing: a widget
+/// holds one, calls `update` once per frame, and draws by its fields.
+type Clickable = struct {
+	// The user pressed the left button over the rectangle and let go of it there
+	// in this frame.
+	clicked Bool;
+	// The pointer is over the rectangle, and no popup covers it.
+	hovered Bool;
+	// The button is down after a press over the rectangle, and the pointer is
+	// over it.
+	held Bool;
+	_pressed Bool;
+}
+
+Clickable() => init{ clicked = Bool(false); hovered = Bool(false); held = Bool(false); _pressed = Bool(false); }
+
+Unit update(this Clickable, r Rect, input Input) mut {
+	this.clicked = Bool(false);
+	in(input.events) {
+		(e);
+		this!_follow(e, r);
+	}
+	this.hovered = input:over(r);
+	this.held = this._pressed and this.hovered;
+	return Unit();
+}
+
+Unit _follow(this Clickable, e Event, r Rect) mut => match (e) {
+	c press {
+		if(c.button == MouseButton.left and r:contains(c.at)) {
+			this._pressed = Bool(true);
+		}
+		return Unit();
+	}
+	c release {
+		if(c.button == MouseButton.left) {
+			ends Bool = this._pressed and ~c._covered and r:contains(c.at);
+			this.clicked = this.clicked or ends;
+			this._pressed = Bool(false);
+		}
+		return Unit();
+	}
+	[motion, wheel, key, text, paste, modifiers, drop, picked] => Unit();
+}
+
+/// Counts Space and Enter as a click of a widget that has the keyboard focus. A
+/// widget calls it after `update`.
+Unit keys(this Clickable, focused Bool, input Input) mut {
+	if(focused and (input:wentDown(Int(32)) or input:wentDown(KeyPress.enter))) {
+		this.clicked = Bool(true);
+	}
+	return Unit();
+}
+
+/// The drag of a rectangle, which continues when the pointer leaves it. It
+/// draws nothing: a widget holds one, calls `update` once per frame, and moves
+/// its value by `moved`.
+type Draggable = struct {
+	// The left button is down after a press over the rectangle.
+	dragging Bool;
+	// A drag began, or ended, in this frame. A press and a release in one frame
+	// set both.
+	started Bool;
+	ended Bool;
+	// The distance that the pointer moved during the drag in this frame.
+	moved Point;
+	// The pointer when the drag was last seen, and the clicks in a row of the
+	// press that began the drag.
+	at Point;
+	count Int;
+}
+
+Draggable() => init{ dragging = Bool(false); started = Bool(false); ended = Bool(false); moved = Point(0, 0); at = Point(0, 0); count = Int(0); }
+
+/// Follows the events of one frame in order, so only the motion between the
+/// press and the release counts.
+Unit update(this Draggable, r Rect, input Input) mut {
+	this.started = Bool(false);
+	this.ended = Bool(false);
+	this.moved = Point(0, 0);
+	in(input.events) {
+		(e);
+		this!_follow(e, r);
+	}
+	return Unit();
+}
+
+Unit _follow(this Draggable, e Event, r Rect) mut => match (e) {
+	p motion {
+		if(this.dragging) {
+			this.moved = this.moved + p + ~this.at;
+			this.at = p;
+		}
+		return Unit();
+	}
+	c press {
+		if(c.button == MouseButton.left and r:contains(c.at)) {
+			this.dragging = Bool(true);
+			this.started = Bool(true);
+			this.at = c.at;
+			this.count = c.count;
+		}
+		return Unit();
+	}
+	c release {
+		if(c.button == MouseButton.left and this.dragging) {
+			this.dragging = Bool(false);
+			this.ended = Bool(true);
+		}
+		return Unit();
+	}
+	[wheel, key, text, paste, modifiers, drop, picked] => Unit();
+}

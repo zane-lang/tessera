@@ -1,6 +1,7 @@
 package gui;
 
 import std.core$;
+import std.math;
 
 // The widgets the package ships. Each draws with the commands of `Drawn` and
 // reads the public fields and queries of `Input`, so a program can write its own
@@ -14,32 +15,32 @@ type Button[S ButtonStyle] = struct {
 	caption String;
 	style S;
 	clicked Bool;
-	_held Bool;
+	// Whether the widget takes the keys. Space and Enter then click it, and any
+	// press of the mouse drops the focus.
+	focused Bool;
+	_click Clickable;
 }
 
-Button[S](caption String, style S ButtonStyle) => init{ caption; style; clicked = Bool(false); _held = Bool(false); }
+Button[S](caption String, style S ButtonStyle) => init{ caption; style; clicked = Bool(false); focused = Bool(false); _click = Clickable(); }
 
 /// A button in the default style.
 Button[DefaultStyle](caption String) => Button(caption, DefaultStyle());
 
 /// The caption's size with the style's padding, where the constraints allow it.
-Size size(this Button[S ButtonStyle], c Constraints) => c:fit(this.style:button(State{}):size(this.style:text(this.caption).size));
+Size size(this Button[S ButtonStyle], c Constraints) => c:fit(this.style:button(State{}):size(this.style:text(this.caption, unbounded).size));
 
 Drawn draw(this Button[S ButtonStyle], size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
-	over Bool = input:over(r);
-	if(input:pressedIn(r)) {
-		this._held = Bool(true);
-	}
-	this.clicked = this._held and input:releasedIn(r);
-	if(input:released()) {
-		this._held = Bool(false);
-	}
+	this.focused = this.focused and ~input:pressed();
+	focused Bool = this.focused;
+	this._click!update(r, input);
+	this._click!keys(focused, input);
+	this.clicked = this._click.clicked;
 	d Drawn();
-	state State{ hovered = over; held = this._held and over; }
+	state State{ hovered = this._click.hovered; held = this._click.held; focused; }
 	box Box = this.style:button(state);
 	d!box(r, box);
-	run TextRun = this.style:text(this.caption);
+	run TextRun = this.style:text(this.caption, unbounded);
 	d!text(run, _centered(run.size, box, size), this.style:buttonInk(state));
 	return d;
 }
@@ -55,9 +56,10 @@ Point _centered(content Size, box Box, size Size) => Point(
 type Toggle[S ToggleStyle] = struct {
 	on Bool;
 	style S;
+	focused Bool;
 }
 
-Toggle[S](on Bool, style S ToggleStyle) => init{ on; style; }
+Toggle[S](on Bool, style S ToggleStyle) => init{ on; style; focused = Bool(false); }
 
 /// A switch in the default style.
 Toggle[DefaultStyle](on Bool) => Toggle(on, DefaultStyle());
@@ -67,174 +69,21 @@ Size size(this Toggle[S ToggleStyle], c Constraints) => c:fit(this.style:toggleS
 
 Drawn draw(this Toggle[S ToggleStyle], size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
-	if(input:pressedIn(r)) {
+	this.focused = this.focused and ~input:pressed();
+	if(input:pressedIn(r) or this.focused and (input:wentDown(Int(32)) or input:wentDown(KeyPress.enter))) {
 		this.on = ~this.on;
 	}
 	radius Px = _smaller(size.width, size.height) / Float(2);
-	state State{ hovered = input:over(r); on = this.on; }
+	state State{ hovered = input:over(r); on = this.on; focused = this.focused; }
 	x Px = radius;
 	if(this.on) {
 		x = size.width - radius;
 	}
 	d Drawn();
 	d!rect(r, Radii(radius), this.style:toggleTrack(state));
+	if(this.focused) {
+		d!border(r, Radii(radius), 1, this.style:toggleThumb(state));
+	}
 	d!circle(Point(x, size.height / Float(2)), _larger(Px(Float(0)), radius - Px(Float(3))), this.style:toggleThumb(state));
 	return d;
-}
-
-/// A line of text the user edits. A click inside the field focuses it and
-/// places the cursor, and a click elsewhere drops the focus. The focused
-/// field takes the typed text, without its control characters, and the keys
-/// that move the cursor or delete. It draws a line feed in `text` as a space.
-type TextField[S FieldStyle] = struct {
-	text String;
-	style S;
-	focused Bool;
-	// The cursor's byte offset, and how far the text has scrolled left.
-	_cursor Int;
-	_scroll Px;
-}
-
-TextField[S](text String, style S FieldStyle) => init{ text; style; focused = Bool(false); _cursor = text:byteCount(); _scroll = Px(Float(0)); }
-
-/// A field in the default style.
-TextField[DefaultStyle](text String) => TextField(text, DefaultStyle());
-
-/// The cursor's position, a byte offset into the text. After the parent
-/// replaces `text`, it is the start of the character the old position falls
-/// in, or the end of a shorter text.
-Int cursor(this TextField[S FieldStyle]) {
-	if(this.text:byteCount() <= this._cursor) {
-		return this.text:byteCount();
-	}
-	return previousCursor(this.text, this._cursor + 1);
-}
-
-/// 160 logical pixels wide and one line high with the style's padding, where
-/// the constraints allow it.
-Size size(this TextField[S FieldStyle], c Constraints) => c:fit(Size(Px(Float(160)), this.style:field(State{}):size(this.style:text("").size).height));
-
-Drawn draw(this TextField[S FieldStyle], size Size, input Input) mut {
-	r Rect = Rect(0, 0, size);
-	// The user clicked on the field as the last frame showed it, so the state
-	// before this frame's events places the text.
-	padding Px = this.style:field(State{ hovered = input:over(r); focused = this.focused; }).padding.left;
-	// The parent may have replaced the text since the last frame.
-	this._cursor = this:cursor();
-	in(input.events) {
-		(e);
-		this!_edit(e, r, padding);
-	}
-	state State{ hovered = input:over(r); focused = this.focused; }
-	box Box = this.style:field(state);
-	run TextRun = this.style:text(_oneLine(this.text));
-	caret Px = run:cursor(this._cursor).x;
-	// Scrolls by the least distance that shows the cursor, and never past the
-	// end of the text.
-	content Rect = box:inner(size);
-	inner Rect = Rect(content.x, 0, content.width, size.height);
-	room Px = inner.width - Px(Float(1));
-	kept Px = _smaller(this._scroll, _smaller(caret, run.size.width - room));
-	this._scroll = _larger(Px(Float(0)), _larger(caret - room, kept));
-	line Drawn();
-	top Px = _centered(run.size, box, size).y;
-	line!text(run, Point(~this._scroll, top), this.style:fieldInk(state));
-	if(this.focused) {
-		line!rect(Rect(caret - this._scroll, top, 1, run.lineHeight), this.style:caret());
-	}
-	d Drawn();
-	d!box(r, box);
-	d!add(inner, line);
-	return d;
-}
-
-// Applies one event to the field, which covers `r`. Its text starts `padding`
-// from the left edge.
-Unit _edit(this TextField[S FieldStyle], e Event, r Rect, padding Px) mut => match (e) {
-	c press {
-		if(c.button == MouseButton.left) {
-			this.focused = r:contains(c.at);
-			if(r:contains(c.at)) {
-				run TextRun = this.style:text(_oneLine(this.text));
-				this._cursor = run:offsetAt(Point(c.at.x - padding + this._scroll, 0));
-			}
-		}
-		return Unit();
-	}
-	t text {
-		if(~this.focused) {
-			return Unit();
-		}
-		at Int = this._cursor;
-		this!_replace(at, at, _printable(t));
-		return Unit();
-	}
-	k key {
-		if(k.down and this.focused) {
-			this!_press(k.code);
-		}
-		return Unit();
-	}
-	[motion, release, wheel] => Unit();
-}
-
-// The text for one line: each line feed becomes a space, which keeps every
-// byte offset.
-String _oneLine(text String) {
-	bytes List[U8] = List(U8);
-	loop(text:byteCount()) {
-		(i);
-		byte U8 = text:byteAt(i);
-		if(Int(byte) == 10) {
-			byte = U8(32);
-		}
-		bytes!push(byte);
-	}
-	return String(bytes);
-}
-
-// `text` without its ASCII control characters, which are keys, not text. No
-// byte of a longer UTF-8 character has the value of one.
-String _printable(text String) {
-	bytes List[U8] = List(U8);
-	loop(text:byteCount()) {
-		(i);
-		byte U8 = text:byteAt(i);
-		guard(Int(byte) < 32 or Int(byte) == 127);
-		bytes!push(byte);
-	}
-	return String(bytes);
-}
-
-Unit _press(this TextField[S FieldStyle], code Int) mut {
-	at Int = this._cursor;
-	before Int = previousCursor(this.text, at);
-	after Int = nextCursor(this.text, at);
-	if(code == KeyPress.backspace) {
-		return this!_replace(before, at, String(""));
-	}
-	if(code == KeyPress.delete) {
-		return this!_replace(at, after, String(""));
-	}
-	if(code == KeyPress.left) {
-		this._cursor = before;
-	}
-	if(code == KeyPress.right) {
-		this._cursor = after;
-	}
-	if(code == KeyPress.home) {
-		this._cursor = Int(0);
-	}
-	if(code == KeyPress.end) {
-		this._cursor = this.text:byteCount();
-	}
-	return Unit();
-}
-
-// Replaces the bytes between two offsets and puts the cursor after them.
-Unit _replace(this TextField[S FieldStyle], from Int, to Int, with String) mut {
-	count Int = this.text:byteCount();
-	this.text = this.text:slice(Int(1), from) + with + this.text:slice(to + 1, count - to);
-	this._cursor = from + with:byteCount();
-	return Unit();
 }

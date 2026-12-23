@@ -59,6 +59,52 @@ void test_key(test_host *host, int64_t view) {
   XSync(host->display, False);
 }
 
+void test_control(test_host *host, int64_t view, bool right, bool down, bool held) {
+  KeyCode code = XKeysymToKeycode(host->display, right ? XK_Control_R : XK_Control_L);
+  /* X11 reports the modifier keys held before the event. */
+  XEvent e = {.xkey = {.type = down ? KeyPress : KeyRelease, .window = (Window)view, .keycode = code, .state = held ? ControlMask : 0, .same_screen = True}};
+  XSendEvent(host->display, (Window)view, False, 0, &e);
+  XSync(host->display, False);
+}
+
+/* A message of the protocol for dragging between X11 programs. */
+static void send(Display *d, Window view, const char *name, long l0, long l1, long l2, long l3, long l4) {
+  XEvent e = {.xclient = {.type = ClientMessage, .window = view, .message_type = XInternAtom(d, name, False), .format = 32}};
+  long data[5] = {l0, l1, l2, l3, l4};
+  for (int i = 0; i < 5; i++) e.xclient.data.l[i] = data[i];
+  XSendEvent(d, view, False, NoEventMask, &e);
+}
+
+static Window drag_source;
+
+void test_drag(test_host *host, int64_t view, int32_t x, int32_t y, bool drop) {
+  Display *d = host->display;
+  Atom selection = XInternAtom(d, "XdndSelection", False);
+  if (drop) {
+    send(d, (Window)view, "XdndDrop", (long)drag_source, 0, CurrentTime, 0, 0);
+  } else {
+    if (drag_source == 0) drag_source = XCreateSimpleWindow(d, DefaultRootWindow(d), 0, 0, 1, 1, 0, 0, 0);
+    XSetSelectionOwner(d, selection, drag_source, CurrentTime);
+    int root_x, root_y;
+    Window child;
+    XTranslateCoordinates(d, (Window)view, DefaultRootWindow(d), x, y, &root_x, &root_y, &child);
+    send(d, (Window)view, "XdndEnter", (long)drag_source, 5L << 24, (long)XInternAtom(d, "text/uri-list", False), 0, 0);
+    send(d, (Window)view, "XdndPosition", (long)drag_source, 0, (long)root_x << 16 | root_y, CurrentTime, (long)XInternAtom(d, "XdndActionCopy", False));
+  }
+  XSync(d, False);
+}
+
+void test_offer(test_host *host, zane_bytes uris) {
+  XEvent e;
+  while (XCheckTypedEvent(host->display, SelectionRequest, &e)) {
+    XSelectionRequestEvent *r = &e.xselectionrequest;
+    XChangeProperty(host->display, r->requestor, r->property, r->target, 8, PropModeReplace, uris.data, (int)uris.size);
+    XEvent reply = {.xselection = {.type = SelectionNotify, .requestor = r->requestor, .selection = r->selection, .target = r->target, .property = r->property, .time = r->time}};
+    XSendEvent(host->display, r->requestor, False, NoEventMask, &reply);
+  }
+  XSync(host->display, False);
+}
+
 bool test_visible(test_host *host, int64_t view) {
   XWindowAttributes a;
   return XGetWindowAttributes(host->display, (Window)view, &a) && a.map_state == IsViewable;

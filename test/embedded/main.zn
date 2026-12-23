@@ -45,14 +45,21 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	host!move(first, 30, 45);
 	host!button(first, 30, 45, Bool(true));
 	host!button(first, 60, 45, Bool(false));
+	host!button(first, 30, 45, Bool(true));
+	host!button(first, 30, 45, Bool(false));
+	host!button(first, 30, 45, Bool(true));
 	host!key(first);
+	host!control(first, Bool(false), Bool(true), Bool(false));
+	host!control(first, Bool(true), Bool(true), Bool(true));
+	host!control(first, Bool(false), Bool(false), Bool(true));
+	host!control(first, Bool(true), Bool(false), Bool(true));
 	log String = String("");
 	input gui$Input = editor.view!desktop$input(Float(2.5));
 	in(input.events) {
 		(e);
 		log = log + told(e) + " ";
 	}
-	checks!check(log == "motion 20,30 press 20,30 release 40,30 key 97 text a ", "the events arrive in order and in logical pixels, not " + log);
+	checks!check(log == "motion 20,30 press 20,30 1 release 40,30 1 press 20,30 2 release 20,30 2 press 20,30 3 key 97 text a control key 1114144 key 1114145 key 1114144 none key 1114145 ", "the events arrive in order and in logical pixels, not " + log);
 	checks!check(input:gui$delta() == 0.5, "the delta is the time since the last input");
 	checks!check(input:gui$pointer().x.value == 20.0, "the pointer follows the motions");
 	checks!check(editor.view!desktop$input(Float(3)).events:size() == 0, "each event arrives once");
@@ -64,6 +71,53 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	second.view!desktop$setScale(Float(1));
 	checks!check(second!open(large), "a second view opens beside the first");
 	checks!check(second!shows(large, Float(1), 180, 120), "the second view shows its drawing");
+
+	// One view copies a text, and the other pastes it.
+	copying gui$Drawn = scene(small);
+	copying!gui$copy("Größe 1");
+	checks!check(editor!draw(copying), "a view that copies draws");
+	asking gui$Drawn = scene(large);
+	asking!gui$paste();
+	second!draw(asking);
+	text String = String("");
+	// The view that copied the text hands it out while it handles its events.
+	loop(100) {
+		(i);
+		if(text == "") {
+			editor.view!desktop$input(Float(4));
+			text = pastedIn(second.view!desktop$input(Float(4)));
+			host!_wait();
+		}
+	}
+	checks!check(text == "Größe 1", "a copied text arrives in the other view, not '" + text + "'");
+	// The user drags two files from another program into the first view.
+	dragged Int = editor!child();
+	editor.view!desktop$input(Float(4));
+	host!drag(dragged, Int(30), Int(45), Bool(false));
+	editor.view!desktop$input(Float(4));
+	host!drag(dragged, Int(30), Int(45), Bool(true));
+	drops String = String("");
+	loop(100) {
+		(i);
+		if(drops == "") {
+			in(editor.view!desktop$input(Float(4)).events) {
+				(e);
+				drops = drops + told(e);
+			}
+			host!offer("file:///music/Gr%C3%B6%C3%9Fe%201.wav\r\nhttps://example.com/a\r\nfile://localhost/b.wav\r\nfile://elsewhere/c.wav\r\n");
+			host!_wait();
+		}
+	}
+	checks!check(drops == "drop 20,30 /music/Größe 1.wav,/b.wav", "dropped files arrive with their paths, not '" + drops + "'");
+	windowsPaths List[String] = desktop$filesOf("file:///C:/Music/a.wav");
+	checks!check(windowsPaths[1] == "C:/Music/a.wav", "a path on Windows starts with its drive, not " + windowsPaths[1]);
+	networkPaths List[String] = desktop$filesOf("file://server/share/a%20b.wav");
+	checks!check(networkPaths[1] == "//server/share/a b.wav", "a path on a network starts with its server, not " + networkPaths[1]);
+	dialogs Dialogs(checks, editor, host);
+	dialogs!run(small);
+	pointing gui$Drawn = scene(small);
+	pointing!gui$cursor(gui$Rect(0, 0, small), gui$Cursor.text);
+	checks!check(editor!draw(pointing), "a view that sets the pointer's shape draws");
 	host!raise(editor.parent);
 	checks!check(editor!shows(small, Float(1.5), 150, 120), "the first view still draws");
 
@@ -72,7 +126,7 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	host!_wait();
 	checks!check(~host!visible(first), "a view hides without another frame");
 	checks!check(editor!draw(scene(small)), "a hidden view does not fail to draw");
-	editor.view!desktop$input(Float(4));
+	editor.view!desktop$input(Float(4.5));
 	checks!check(editor.view!desktop$isOpen(), "a hidden view stays open");
 	editor.view!desktop$setHidden(Bool(false));
 	editor.view!desktop$input(Float(5));

@@ -23,20 +23,62 @@ type Drawn = struct {
 
 Drawn() => init{ _items = List(_Item); }
 
-// One entry of a draw list: a primitive, or a child's drawing placed at a
-// rectangle. `_Child.drawn` leads back to `Drawn`, and the compiler boxes
-// such a recursive member (adt.md §4).
+// One entry of a draw list: a primitive, a child's drawing placed at a
+// rectangle, a popup, or a request to the runner. `_Child.drawn` leads back to
+// `Drawn`, and the compiler boxes such a recursive member (adt.md §4).
 type _Item = variant {
 	prim Primitive;
 	child _Child;
+	overlay _Over;
+	// The shape of the pointer over a rectangle.
+	pointing _Pointing;
+	// The widget scrolls while the pointer is over the rectangle.
+	scrolling Rect;
+	copy String;
+	paste Unit;
+	files FileQuery;
 }
 
 type _Child = struct {
 	rect Rect;
 	drawn Drawn;
+	opacity Float;
+	scale Float;
 }
 
-_Child(rect Rect, drawn Drawn) => init{ rect; drawn; }
+_Child(rect Rect, drawn Drawn, opacity Float, scale Float) => init{ rect; drawn; opacity; scale; }
+
+type _Over = struct {
+	child _Child;
+	modal Bool;
+	// When the popup's `Overlay` opened, or infinity for a popup without one.
+	opened Float;
+}
+
+_Over(child _Child, modal Bool, opened Float) => init{ child; modal; opened; }
+
+type _Pointing = struct {
+	rect Rect;
+	shape Cursor;
+}
+
+_Pointing(rect Rect, shape Cursor) => init{ rect; shape; }
+
+/// The shape of the mouse pointer.
+type Cursor = enum [ arrow, text, cross, hand, forbidden, leftRight, upDown, allWays ];
+
+Cursor.number Int {
+	arrow = 0;
+	text = 1;
+	cross = 2;
+	hand = 3;
+	forbidden = 4;
+	leftRight = 5;
+	upDown = 6;
+	allWays = 7;
+}
+
+Bool ==(left Cursor, right Cursor) => left.number == right.number;
 
 /// One primitive of a drawing, laid out for a renderer: what `primitives`
 /// returns. Only a renderer needs this type; widgets draw with the verbs of
@@ -99,6 +141,9 @@ Primitive.arc Int(4);
 Primitive.line Int(5);
 Primitive.image Int(6);
 Primitive.glyph Int(7);
+// The space between two edges, for x from x0 to x1. The first edge runs from
+// (x0, y0) to (x1, y1), and the other lies r0 below it at x0 and r1 at x1.
+Primitive.strip Int(8);
 
 Primitive._blank(shape Int) => init{
 	shape;
@@ -222,6 +267,34 @@ Unit line(this Drawn, from Point, to Point, width Px, color Color) mut {
 	return this!_stroke(p, width);
 }
 
+/// Fills the space between the line through `points` and a horizontal line at
+/// `baseline`. The x coordinates run from left to right.
+Unit area(this Drawn, points List[Point], baseline Px, paint Paint) mut {
+	ends List[Px] = List(Px);
+	in(points) {
+		(p);
+		ends!push(baseline);
+	}
+	return this!area(points, ends, paint);
+}
+
+/// Fills the space between the line through `points` and a second line, which
+/// has the same x coordinates and the y coordinates `others`. The x
+/// coordinates run from left to right.
+Unit area(this Drawn, points List[Point], others List[Px], paint Paint) mut {
+	loop(math$min(points:size(), others:size()) - 1) {
+		(i);
+		from Point = points[i];
+		to Point = points[i + 1];
+		guard(~(from.x < to.x));
+		p Primitive = _boxed(Primitive.strip, Rect(from.x, from.y, to.x - from.x, to.y - from.y), paint);
+		p.r0 = others[i].value - from.y.value;
+		p.r1 = others[i + 1].value - to.y.value;
+		this!_push(p);
+	}
+	return Unit();
+}
+
 /// Strokes a line through `points` in order, one segment between each two.
 Unit polyline(this Drawn, points List[Point], width Px, color Color) mut {
 	loop(points:size() - 1) {
@@ -261,74 +334,239 @@ Unit text(this Drawn, text String, font Font, fontSize Px, at Point, color Color
 /// draws outside its space (design §4.1). A child whose rectangle is not
 /// finite draws nothing, and the rest of the drawing is unaffected (design
 /// §4.3).
-Unit add(this Drawn, r Rect, child Drawn) mut {
+Unit add(this Drawn, r Rect, child Drawn) mut => this!add(r, child, Float(1));
+
+/// Places a child's drawing at `r` with the alpha of each of its colours
+/// multiplied by `opacity`. Two shapes that overlap in the child show through
+/// each other.
+Unit add(this Drawn, r Rect, child Drawn, opacity Float) mut => this!add(r, child, opacity, Float(1));
+
+/// Places a child's drawing at `r`, drawn `scale` times as large as the child
+/// drew it. `r` is in this drawing's coordinates, so the child draws into
+/// the size of `r` divided by `scale`. The child gets its events from
+/// `input:within(r):scaled(scale)`.
+Unit add(this Drawn, r Rect, child Drawn, opacity Float, scale Float) mut {
+	if(~r:isFinite() or ~_finite(scale) or ~(Float(0) < scale)) {
+		return Unit();
+	}
+	this._items!push(_Item.child(_Child(r, child, opacity, scale)));
+	return Unit();
+}
+
+/// Shows `child` at `r` as a popup, in front of every widget of the window. No
+/// parent clips it, so `r` may lie outside the widget, and the popup may draw a
+/// shadow around `r`. The popups of a frame paint in the order of the tree, and
+/// those inside a popup paint after it. A popup that takes events passes its
+/// `Overlay` instead of `r` (design §5.2).
+Unit overlay(this Drawn, r Rect, child Drawn) mut => this!overlay(r, child, Bool(false), Float(1));
+
+/// Shows a popup with an opacity. While a `modal` popup shows, the keys, the
+/// typed text and the pasted text reach only that popup and those above it.
+Unit overlay(this Drawn, r Rect, child Drawn, modal Bool, opacity Float) mut => this!_over(r, child, modal, opacity, _infinity());
+
+/// Shows the popup of `popup` at the rectangle that its `input` took in this
+/// frame.
+Unit overlay(this Drawn, popup Overlay, child Drawn) mut => this!overlay(popup, child, Bool(false), Float(1));
+Unit overlay(this Drawn, popup Overlay, child Drawn, modal Bool, opacity Float) mut => this!_over(popup._place, child, modal, opacity, popup._opened);
+
+Unit _over(this Drawn, r Rect, child Drawn, modal Bool, opacity Float, opened Float) mut {
 	if(~r:isFinite()) {
 		return Unit();
 	}
-	this._items!push(_Item.child(_Child(r, child)));
+	this._items!push(_Item.overlay(_Over(_Child(r, child, opacity, Float(1)), modal, opened)));
 	return Unit();
+}
+
+/// Gives the pointer the shape `shape` while it is over `r`. A child's shape
+/// wins over its parent's when the parent sets its own before it adds the
+/// child.
+Unit cursor(this Drawn, r Rect, shape Cursor) mut {
+	this._items!push(_Item.pointing(_Pointing(r, shape)));
+	return Unit();
+}
+
+/// Marks `r` as an area where this widget uses the wheel, so a scrolling
+/// parent leaves the wheel to it (`scrollsAt`).
+Unit scrolls(this Drawn, r Rect) mut {
+	this._items!push(_Item.scrolling(r));
+	return Unit();
+}
+
+/// Puts `text` on the clipboard.
+Unit copy(this Drawn, text String) mut {
+	this._items!push(_Item.copy(text));
+	return Unit();
+}
+
+/// Asks for the text of the clipboard. It arrives in a later frame as the event
+/// `paste`, which every widget receives, so a widget takes it only while it
+/// has the focus. Nothing arrives when the clipboard holds no text.
+Unit paste(this Drawn) mut {
+	this._items!push(_Item.paste(Unit()));
+	return Unit();
+}
+
+/// Asks for the system's file dialog. The answer arrives in a later frame as the
+/// event `picked`. A request while a dialog is open does nothing. `FileDialog`
+/// makes the request and reads the answer for a widget.
+Unit askForFiles(this Drawn, query FileQuery) mut {
+	this._items!push(_Item.files(query));
+	return Unit();
+}
+
+/// Whether a widget in this drawing uses the wheel at the point `p`.
+Bool scrollsAt(this Drawn, p Point) {
+	found Bool = Bool(false);
+	in(this._items) {
+		(item);
+		found = found or match (item) {
+			r scrolling => r:contains(p);
+			c child => c.rect:contains(p) and c.drawn:scrollsAt((p + ~c.rect:origin()) / c.scale);
+			[prim, overlay, pointing, copy, paste, files] => Bool(false);
+		}
+	}
+	return found;
 }
 
 // Flattening walks the tree once and gives every primitive in window
 // coordinates, its clip rectangle intersected with every ancestor's.
 type _Flat = struct {
 	prims List[Primitive];
+	popups List[_Placed];
 }
 
-_Flat() => init{ prims = List(Primitive); }
+_Flat() => init{ prims = List(Primitive); popups = List(_Placed); }
 
 /// The primitives of `this` in the order that a renderer paints them, in
 /// physical pixels of the window, at `scale` physical pixels per logical
 /// pixel. Each clip rectangle is already cut to those of the drawings around
-/// the primitive. A glyph's origin lies at a quarter of a pixel along the
-/// line and at a pixel's edge across it.
+/// the primitive, and the popups come last. A glyph's origin lies at a quarter
+/// of a pixel along the line and at a pixel's edge across it.
 List[Primitive] primitives(this Drawn, scale Float) {
 	out List[Primitive] = List(Primitive);
 	in(this:_flatten()) {
 		(p);
-		out!push(_scaled(p, scale));
+		out!push(_snapped(_scaled(p, scale)));
 	}
 	return out;
 }
 
 List[Primitive] _flatten(this Drawn) {
 	out _Flat();
-	out!_walk(this, Float(0), Float(0), ~_infinity(), ~_infinity(), _infinity(), _infinity());
+	out!_walk(this, _Place.window());
+	out!_popupsFrom(Int(1));
 	return out.prims;
 }
 
-Unit _walk(this _Flat, d Drawn, ox Float, oy Float, cx0 Float, cy0 Float, cx1 Float, cy1 Float) mut {
+// Adds the popups from number `first`, in the order they were found. A popup
+// inside one of them joins the end of the list, and the next round adds it.
+Unit _popupsFrom(this _Flat, first Int) mut {
+	last Int = this.popups:size();
+	if(last < first) {
+		return Unit();
+	}
+	loop(first, last) {
+		(i);
+		popup _Placed = this.popups[i];
+		this!_walk(popup.drawn, popup.at);
+	}
+	return this!_popupsFrom(last + 1);
+}
+
+// Where a drawing lies in the window: its origin, its scale, the rectangle that
+// clips it, and its opacity.
+type _Place = struct {
+	x Float;
+	y Float;
+	scale Float;
+	cx0 Float;
+	cy0 Float;
+	cx1 Float;
+	cy1 Float;
+	opacity Float;
+}
+
+_Place.window() => init{ x = Float(0); y = Float(0); scale = Float(1); cx0 = ~_infinity(); cy0 = ~_infinity(); cx1 = _infinity(); cy1 = _infinity(); opacity = Float(1); }
+
+// The place of a child, clipped to its rectangle and to its parent's clip.
+_Place _inside(this _Place, c _Child) {
+	at _Place = this;
+	at.x = this.x + c.rect.x.value * this.scale;
+	at.y = this.y + c.rect.y.value * this.scale;
+	at.scale = this.scale * c.scale;
+	at.cx0 = math$max(this.cx0, at.x);
+	at.cy0 = math$max(this.cy0, at.y);
+	at.cx1 = math$min(this.cx1, at.x + c.rect.width.value * this.scale);
+	at.cy1 = math$min(this.cy1, at.y + c.rect.height.value * this.scale);
+	at.opacity = this.opacity * c.opacity;
+	return at;
+}
+
+// The place of a popup, which nothing clips.
+_Place _above(this _Place, c _Child) {
+	open _Place = _Place.window();
+	open.x = this.x + c.rect.x.value * this.scale;
+	open.y = this.y + c.rect.y.value * this.scale;
+	open.scale = this.scale;
+	open.opacity = this.opacity * c.opacity;
+	return open;
+}
+
+// A popup found while walking the tree.
+type _Placed = struct {
+	drawn Drawn;
+	at _Place;
+	rect Rect;
+	modal Bool;
+	opened Float;
+}
+
+_Placed(drawn Drawn, at _Place, rect Rect, modal Bool, opened Float) => init{ drawn; at; rect; modal; opened; }
+
+_Placed _popup(at _Place, o _Over) {
+	c _Child = o.child;
+	place _Place = at:_above(c);
+	return _Placed(c.drawn, place, Rect(Px(place.x), Px(place.y), c.rect.width * at.scale, c.rect.height * at.scale), o.modal, o.opened);
+}
+
+Unit _walk(this _Flat, d Drawn, at _Place) mut {
 	in(d._items) {
 		(item);
 		done Unit = match (item) {
 			p prim {
-				this.prims!push(_moved(p, ox, oy, cx0, cy0, cx1, cy1));
+				this.prims!push(_moved(p, at));
 				return Unit();
 			}
 			c child {
-				x Float = ox + c.rect.x.value;
-				y Float = oy + c.rect.y.value;
-				this!_walk(c.drawn, x, y, math$max(cx0, x), math$max(cy0, y), math$min(cx1, x + c.rect.width.value), math$min(cy1, y + c.rect.height.value));
+				this!_walk(c.drawn, at:_inside(c));
 				return Unit();
 			}
+			o overlay {
+				this.popups!push(_popup(at, o));
+				return Unit();
+			}
+			[pointing, scrolling, copy, paste, files] => Unit();
 		}
 	}
 	return Unit();
 }
 
-Primitive _moved(p Primitive, ox Float, oy Float, cx0 Float, cy0 Float, cx1 Float, cy1 Float) {
+Primitive _moved(from Primitive, at _Place) {
+	p Primitive = _scaled(from, at.scale);
 	q Primitive = p;
-	q.x0 = p.x0 + ox;
-	q.y0 = p.y0 + oy;
-	q.x1 = p.x1 + ox;
-	q.y1 = p.y1 + oy;
-	q.gx0 = p.gx0 + ox;
-	q.gy0 = p.gy0 + oy;
-	q.gx1 = p.gx1 + ox;
-	q.gy1 = p.gy1 + oy;
-	q.cx0 = math$max(p.cx0 + ox, cx0);
-	q.cy0 = math$max(p.cy0 + oy, cy0);
-	q.cx1 = math$min(p.cx1 + ox, cx1);
-	q.cy1 = math$min(p.cy1 + oy, cy1);
+	q.x0 = p.x0 + at.x;
+	q.y0 = p.y0 + at.y;
+	q.x1 = p.x1 + at.x;
+	q.y1 = p.y1 + at.y;
+	q.gx0 = p.gx0 + at.x;
+	q.gy0 = p.gy0 + at.y;
+	q.gx1 = p.gx1 + at.x;
+	q.gy1 = p.gy1 + at.y;
+	q.cx0 = math$max(p.cx0 + at.x, at.cx0);
+	q.cy0 = math$max(p.cy0 + at.y, at.cy0);
+	q.cx1 = math$min(p.cx1 + at.x, at.cx1);
+	q.cy1 = math$min(p.cy1 + at.y, at.cy1);
+	q.first = p.first:fade(at.opacity);
+	q.last = p.last:fade(at.opacity);
 	return q;
 }

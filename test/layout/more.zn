@@ -1,0 +1,79 @@
+package test;
+
+import std.core$;
+import std.math;
+import gui;
+import layout;
+
+Unit singles(this Checks) mut {
+	child gui$Size(20, 10);
+	size gui$Size(100, 50);
+	endless gui$Size(gui$unbounded, gui$unbounded);
+	inset layout$Inset(gui$Insets(1, 2, 3, 4));
+	this!check(sameSize(inset:layout$measure(child), gui$Size(24, 16)), "an inset adds its margin");
+	this!check(show(List([inset:layout$place(size, child), inset:layout$place(endless, child)])) == "1,2,96,44 1,2,20,10 ", "a child fills the space inside a margin");
+	corner layout$Place(layout$Align.end, layout$Align.start);
+	this!check(show(List([layout$Place():layout$place(size, child), corner:layout$place(size, child)])) == "40,20,20,10 80,0,20,10 ", "a place aligns its child");
+	wide layout$Aspect(Float(2));
+	this!check(show(List([wide:layout$place(size), wide:layout$place(gui$Size(40, 50)), wide:layout$place(gui$Size(200, 50))])) == "0,0,100,50 0,15,40,20 50,0,100,50 ", "an aspect keeps its ratio in the middle");
+	this!check(show(List([wide:layout$place(gui$Size(gui$unbounded, 50)), wide:layout$place(endless)])) == "0,0,100,50 0,0,0,0 ", "an aspect takes the bounded axis");
+	this!check(sameSize(wide:layout$measure(gui$Constraints.loose(gui$Size(60, gui$unbounded))), gui$Size(60, 30)), "an aspect measures from the width");
+	limit layout$Limit(gui$Size(30, 5), gui$Size(60, 20));
+	this!check(sameSize(limit:layout$measure(child), gui$Size(30, 10)), "a limit widens a small child");
+	this!check(show(List([limit:layout$place(size, child), limit:layout$place(endless, child)])) == "0,0,60,20 0,0,30,10 ", "a limit bounds its child");
+	c gui$Constraints = limit:layout$within(gui$Constraints.loose(gui$Size(40, 100)));
+	this!check(sameSize(c.min, gui$Size(30, 5)) and sameSize(c.max, gui$Size(40, 20)), "a limit narrows the constraints");
+	return Unit();
+}
+
+Unit wraps(this Checks) mut {
+	wrap layout$Wrap(5);
+	this!check(show(wrap:layout$place(gui$Size(60, 100), three())) == "0,0,20,10 25,0,30,40 0,45,10,20 ", "a full line continues on the next");
+	this!check(sameSize(wrap:layout$measure(gui$Px(Float(60)), three()), gui$Size(55, 65)), "a wrap measures its lines");
+	this!check(show(wrap:layout$place(gui$Size(gui$unbounded, 100), three())) == "0,0,20,10 25,0,30,40 60,0,10,20 ", "an unbounded wrap has one line");
+	this!check(show(layout$Wrap(5, 2, layout$Align.end):layout$place(gui$Size(25, 100), three())) == "0,0,20,10 0,12,30,40 0,54,10,20 ", "a child wider than its wrap has a line of its own");
+	masonry layout$Masonry(2, 4);
+	sizes List[gui$Size] = List([gui$Size(10, 30), gui$Size(20, 10), gui$Size(10, 10), gui$Size(10, 10)]);
+	this!check(show(masonry:layout$place(gui$Size(44, 100), sizes)) == "0,0,20,30 24,0,20,10 24,14,20,10 24,28,20,10 ", "a masonry fills its shortest column");
+	this!check(sameSize(masonry:layout$measure(sizes), gui$Size(44, 38)), "a masonry measures its longest column");
+	dots List[gui$Size] = List([gui$Size(4, 2), gui$Size(4, 2), gui$Size(4, 2)]);
+	radial layout$Radial(20, math$acos(~Float(1)), math$acos(~Float(1)));
+	this!check(show(radial:layout$place(gui$Size(51, 51), dots)) == "3,24,4,2 23,4,4,2 43,24,4,2 ", "a radial spreads its children on an arc");
+	this!check(sameSize(radial:layout$measure(dots), gui$Size(44, 42)), "a radial measures its circle and its children");
+	return Unit();
+}
+
+Unit tracks(this Checks) mut {
+	grid layout$Tracks(
+		List([layout$Track.fixed(10), layout$Track.content(Unit()), layout$Track.share(Float(1)), layout$Track.share(Float(3))]),
+		List([layout$Track.content(Unit()), layout$Track.share(Float(1))]),
+		2
+	);
+	cells List[layout$Cell] = List([layout$Cell(1, 1), layout$Cell(2, 1), layout$Cell(3, 1), layout$Cell(2, 2, 3, 1)]);
+	sizes List[gui$Size] = List([gui$Size(40, 8), gui$Size(20, 12), gui$Size(5, 5), gui$Size(10, 10)]);
+	this!check(sameSize(grid:layout$measure(cells, sizes), gui$Size(41, 24)), "tracks measure their content");
+	this!check(show(grid:layout$place(gui$Size(116, 50), cells, sizes)) == "0,0,10,12 12,0,20,12 34,0,20,12 12,14,104,36 ", "tracks share the leftover space by weight");
+	this!check(show(grid:layout$place(gui$Size(20, 10), cells, sizes)) == "0,0,10,12 12,0,20,12 34,0,5,12 12,14,29,10 ", "tracks keep their content in a small container");
+	spread layout$Tracks(List([layout$Track.content(Unit()), layout$Track.content(Unit())]), List([layout$Track.content(Unit())]), 2);
+	this!check(sameSize(spread:layout$measure(List([layout$Cell(1, 1, 2, 1)]), List([gui$Size(42, 5)])), gui$Size(42, 5)), "a child over two tracks widens both");
+	this!check(show(spread:layout$place(gui$Size(10, 10), List([layout$Cell(3, 1)]), List([gui$Size(9, 5)]))) == "0,0,0,5 " , "a cell outside the grid is empty");
+
+	dock layout$Dock(List([gui$Edge.top, gui$Edge.left, gui$Edge.bottom]), 2);
+	parts List[gui$Size] = List([gui$Size(30, 10), gui$Size(20, 10), gui$Size(10, 6), gui$Size(40, 30)]);
+	this!check(sameSize(dock:layout$measure(parts), gui$Size(62, 50)), "a dock measures its strips and its middle");
+	this!check(show(dock:layout$place(gui$Size(100, 80), parts)) == "0,0,100,10 0,12,20,68 22,74,78,6 22,12,78,60 ", "a dock gives the first child its whole edge");
+	this!check(show(dock:layout$place(gui$Size(20, 80), parts)) == "0,0,30,10 0,12,20,68 22,74,10,6 22,12,0,60 ", "a dock keeps the sizes at its edges in a small container");
+	sides layout$Dock(List([gui$Edge.left, gui$Edge.right]), 2);
+	pair List[gui$Size] = List([gui$Size(20, 10), gui$Size(10, 6)]);
+	this!check(sameSize(sides:layout$measure(pair), gui$Size(32, 10)), "a dock without a middle has one gap between two children");
+	this!check(show(sides:layout$place(gui$Size(40, 10), pair)) == "0,0,20,10 30,0,10,10 ", "a dock without a middle returns no rectangle for one");
+	heavy Float = math$pow(Float(10), Float(308));
+	weights layout$Tracks(List([layout$Track.share(heavy), layout$Track.share(heavy)]), List([layout$Track.content(Unit())]), 0);
+	this!check(show(weights:layout$place(gui$Size(40, 10), List([layout$Cell(2, 1)]), List([gui$Size(1, 5)]))) == "20,0,20,5 ", "large weights share the space");
+	narrow layout$Masonry(2, 4);
+	this!check(show(narrow:layout$place(gui$Size(10, 10), pair)) == "0,0,20,10 24,0,20,6 ", "a masonry keeps the width of its widest child");
+	this!check(sameSize(layout$Aspect(heavy):layout$measure(gui$Constraints(gui$Size(0, 2), gui$Size(gui$unbounded, 2))), gui$Size(0, 2)), "an extreme ratio stays finite");
+	least gui$Constraints(gui$Size(50, 0), gui$Size(gui$unbounded, gui$unbounded));
+	this!check(sameSize(layout$Aspect(Float(2)):layout$measure(least), gui$Size(50, 25)), "an aspect keeps its ratio at a least width");
+	return Unit();
+}

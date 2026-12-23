@@ -5,7 +5,15 @@
 
 #include <pugl/pugl.h>
 
+#include "dialog.h"
 #include "gpu.h"
+
+/* Text that another program handed over. */
+typedef struct tessera_received {
+  char *bytes;
+  size_t size;
+  struct tessera_received *next;
+} tessera_received;
 
 typedef struct tessera_view {
   PuglWorld *world;
@@ -20,6 +28,29 @@ typedef struct tessera_view {
   double scale;
   /* The scale the host set, or 0 for the window system's. */
   double host_scale;
+  /* The modifier keys the user holds, as in `tessera_event`. */
+  int32_t modifiers;
+  /* The modifier keys that are down, a bit for each side of the keyboard. */
+  uint32_t held;
+  /* The last press: when, where, of which button, and the clicks so far. */
+  double pressed_at, pressed_x, pressed_y;
+  int32_t pressed_button, clicks;
+  /* The clicks of the last press of each button, by its number. */
+  int32_t pressed_clicks[4];
+  /* A copied text that the window system has not taken yet, or NULL, and its
+     size. */
+  char *copied;
+  size_t copied_size;
+  /* The texts of the pastes and the URIs of the drops that Zane has not taken
+     yet, in the order of their events. */
+  tessera_received *pasted, *dropped;
+  /* The open file dialog, or NULL, and the answer of the dialog before it. */
+  tessera_dialog *dialog;
+  tessera_answer picked;
+  /* Where the user last dragged files, in physical pixels. */
+  double drag_x, drag_y;
+  /* The pointer's shape. */
+  int32_t cursor;
 } tessera_view;
 
 /* Connects to the window system and makes a view, not open yet, whose events
@@ -33,8 +64,28 @@ bool tessera_view_connect(tessera_view *v, PuglWorldType type, void *handle, Pug
 bool tessera_view_open(tessera_view *v, tessera_windows *windows, double width, double height, bool paced, char *error);
 
 /* Handles the events that a window and an embedded view share: a new size,
-   and the pointer, wheel, key and text events. */
+   the pointer, wheel, key and text events, pasted text, dropped files and the
+   loss of the focus. */
 void tessera_view_event(tessera_view *v, const PuglEvent *event);
+
+/* Takes the text of the oldest paste, and the URIs of the oldest drop, that Zane
+   has not taken. Zane releases them. */
+zane_bytes tessera_view_pasted(tessera_view *v);
+zane_bytes tessera_view_dropped(tessera_view *v);
+
+/* Opens a file dialog (`tessera_ask`). A question while a dialog is open does
+   nothing. */
+void tessera_view_ask(tessera_view *v, int32_t action, zane_bytes title, zane_bytes name, zane_bytes folder, zane_bytes filters);
+
+/* Adds an event when the file dialog has its answer, and offers a copied text to
+   the window system again. Each frame calls it. */
+void tessera_view_poll(tessera_view *v);
+
+/* The answer of the last file dialog, which Zane releases. */
+zane_bytes tessera_view_picked(const tessera_view *v);
+
+/* Answers the requests of a frame (`tessera_respond`). */
+void tessera_view_respond(tessera_view *v, int32_t cursor, bool copied, zane_bytes text, bool paste);
 
 /* Closes the view and releases what it holds. */
 void tessera_view_close(tessera_view *v);

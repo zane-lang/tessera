@@ -1,0 +1,188 @@
+package layout;
+
+import std.core$;
+import std.math;
+import gui;
+
+/// Children side by side at their measured sizes, continued on the next line
+/// when a line is full. A child wider than the container has a line of its own.
+type Wrap = struct {
+	// The gap between children, and between lines.
+	gap gui$Px;
+	lineGap gui$Px;
+	// Where a child lies across its line.
+	align Align;
+}
+
+Wrap(gap gui$Px) => init{ gap; lineGap = gap; align = Align.start; }
+Wrap(gap gui$Px, lineGap gui$Px, align Align) => init{ gap; lineGap; align; }
+
+/// The size that fits children of `sizes` in lines of at most `width`.
+gui$Size measure(this Wrap, width gui$Px, sizes List[gui$Size]) {
+	total gui$Size = gui$Size(0, 0);
+	in(this:place(gui$Size(width, 0), sizes)) {
+		(r);
+		total.width = _larger(total.width, r.x + r.width);
+	}
+	in(this:_lines(width, sizes)) {
+		(line);
+		total.height = _larger(total.height, line.top + line.height);
+	}
+	return total;
+}
+
+/// One rectangle per child, in a container of the size `size`.
+List[gui$Rect] place(this Wrap, size gui$Size, sizes List[gui$Size]) {
+	rects List[gui$Rect] = List(gui$Rect);
+	in(this:_lines(size.width, sizes)) {
+		(line);
+		x gui$Px = _zero();
+		loop(line.first, line.last) {
+			(i);
+			span _Span = _aligned(this.align, line.height, sizes[i].height);
+			rects!push(gui$Rect(x, line.top + span.start, sizes[i].width, span.extent));
+			x = x + sizes[i].width + this.gap;
+		}
+	}
+	return rects;
+}
+
+// The children `first` to `last` on one line, its top and its height.
+type _Line = struct {
+	first Int;
+	last Int;
+	top gui$Px;
+	height gui$Px;
+}
+
+_Line(first Int, last Int, top gui$Px, height gui$Px) => init{ first; last; top; height; }
+
+List[_Line] _lines(this Wrap, width gui$Px, sizes List[gui$Size]) {
+	lines List[_Line] = List(_Line);
+	x gui$Px = _zero();
+	loop(sizes:size()) {
+		(i);
+		count Int = lines:size();
+		starts Bool = count == 0 or width < x + sizes[i].width;
+		if(starts) {
+			top gui$Px = _zero();
+			if(0 < count) {
+				top = lines[count].top + lines[count].height + this.lineGap;
+			}
+			lines!push(_Line(i, i, top, sizes[i].height));
+			x = _zero();
+		}
+		if(~starts) {
+			lines[count].last = i;
+			lines[count].height = _larger(lines[count].height, sizes[i].height);
+		}
+		x = x + sizes[i].width + this.gap;
+	}
+	return lines;
+}
+
+/// Columns of equal width whose children have different heights. Each child
+/// goes into the shortest column, below the children it holds.
+type Masonry = struct {
+	_columns Int;
+	gap gui$Px;
+}
+
+/// `columns` columns, at least one.
+Masonry(columns Int, gap gui$Px) => init{ _columns = math$max(columns, 1); gap; }
+
+/// The size that fits children of `sizes` in columns as wide as the widest
+/// child.
+gui$Size measure(this Masonry, sizes List[gui$Size]) {
+	if(sizes:size() == 0) {
+		return gui$Size(0, 0);
+	}
+	widest gui$Px = _zero();
+	in(sizes) {
+		(s);
+		widest = _larger(widest, s.width);
+	}
+	width gui$Px = widest * Float(this._columns) + this.gap * Float(this._columns - 1);
+	height gui$Px = _zero();
+	in(this:place(gui$Size(width, 0), sizes)) {
+		(r);
+		height = _larger(height, r.y + r.height);
+	}
+	return gui$Size(width, height);
+}
+
+/// The width of a column in a container of the width `width`, with which a
+/// parent measures children whose height depends on their width.
+gui$Px columnWidth(this Masonry, width gui$Px) => _larger(_zero(), (width - this.gap * Float(this._columns - 1)) / Float(this._columns));
+
+/// One rectangle per child, in a container of the size `size`. A child fills
+/// the width of its column, which is at least as wide as the widest child.
+List[gui$Rect] place(this Masonry, size gui$Size, sizes List[gui$Size]) {
+	widest gui$Px = _zero();
+	in(sizes) {
+		(s);
+		widest = _larger(widest, s.width);
+	}
+	width gui$Px = _larger(_bounded(this:columnWidth(size.width), widest), widest);
+	ends List[gui$Px] = List(gui$Px);
+	loop(this._columns) {
+		ends!push(_zero());
+	}
+	rects List[gui$Rect] = List(gui$Rect);
+	in(sizes) {
+		(s);
+		shortest Int = Int(1);
+		loop(2, this._columns) {
+			(i);
+			if(ends[i] < ends[shortest]) {
+				shortest = i;
+			}
+		}
+		rects!push(gui$Rect((width + this.gap) * Float(shortest - 1), ends[shortest], width, s.height));
+		ends[shortest] = ends[shortest] + s.height + this.gap;
+	}
+	return rects;
+}
+
+/// Children on a circle, as for the labels around a knob. The first child lies
+/// at the angle `start` and the last one at `start + sweep`, both in radians;
+/// angle 0 points right, and a positive sweep runs clockwise.
+type Radial = struct {
+	radius gui$Px;
+	start Float;
+	sweep Float;
+}
+
+Radial(radius gui$Px, start Float, sweep Float) => init{ radius; start; sweep; }
+
+/// The size of a square that holds the whole circle and the children on it.
+gui$Size measure(this Radial, sizes List[gui$Size]) {
+	width gui$Px = _zero();
+	height gui$Px = _zero();
+	in(sizes) {
+		(s);
+		width = _larger(width, s.width);
+		height = _larger(height, s.height);
+	}
+	return gui$Size(this.radius * Float(2) + width, this.radius * Float(2) + height);
+}
+
+/// One rectangle per child, whose middle lies on the circle around the middle
+/// of a container of the size `size`.
+List[gui$Rect] place(this Radial, size gui$Size, sizes List[gui$Size]) {
+	content gui$Size = this:measure(sizes);
+	x gui$Px = _bounded(size.width, content.width) / Float(2);
+	y gui$Px = _bounded(size.height, content.height) / Float(2);
+	step Float = Float(0);
+	if(1 < sizes:size()) {
+		step = this.sweep / Float(sizes:size() - 1);
+	}
+	rects List[gui$Rect] = List(gui$Rect);
+	loop(sizes:size()) {
+		(i);
+		angle Float = this.start + step * Float(i - 1);
+		s gui$Size = sizes[i];
+		rects!push(gui$Rect(x + this.radius * math$cos(angle) - s.width / Float(2), y + this.radius * math$sin(angle) - s.height / Float(2), s));
+	}
+	return rects;
+}

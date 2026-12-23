@@ -18,6 +18,11 @@ type Windows = #extern{ cType = "tessera_windows"; global = "tessera_desktop"; }
 @primitives$String _fontFile(this Windows, number @primitives$I32) foreign "tessera_font_file";
 @primitives$String _render(this Windows, quads @primitives$List[_Quad], width @primitives$I32, height @primitives$I32) mut foreign "tessera_render";
 @primitives$String _failure(this Windows) foreign "tessera_failure";
+@primitives$String _pasted(this Windows) mut foreign "tessera_pasted";
+@primitives$String _dropped(this Windows) mut foreign "tessera_dropped";
+@primitives$String _picked(this Windows) mut foreign "tessera_picked";
+@primitives$Unit _ask(this Windows, action @primitives$I32, title @primitives$String, name @primitives$String, folder @primitives$String, filters @primitives$String) mut foreign "tessera_ask";
+@primitives$Unit _respond(this Windows, cursor @primitives$I32, copied @primitives$Bool, text @primitives$String, paste @primitives$Bool) mut foreign "tessera_respond";
 
 /// Runs apps in windows and draws on the GPU, with the images and fonts that
 /// the program loaded into the capability's tables. A desktop program's `main`
@@ -118,13 +123,10 @@ Unit?String run(this Desktop, app A App, title String, size Size) mut {
 type Running[A App] = #struct {
 	_app A;
 	_windows &Windows;
-	// The pointer and the time of the last frame; `_time` is negative before
-	// the first frame.
-	_pointer Point;
-	_time Float;
+	_session Session;
 }
 
-Running[A](app A App, windows &Windows) => init{ _app = app; _windows = windows; _pointer = Point(0, 0); _time = ~Float(1); }
+Running[A](app A App, windows &Windows) => init{ _app = app; _windows = windows; _session = Session(); }
 
 @primitives$String _loop(
 	this Running[A App],
@@ -139,16 +141,26 @@ Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, sca
 	events List[Event] = List(Event);
 	loop(Int(raw:size())) {
 		(i);
-		events!push(_event(raw[i]));
+		received String = String("");
+		if(_isKind(raw[i], 8)) {
+			received = String(this._windows!_pasted());
+		}
+		if(_isKind(raw[i], 10)) {
+			received = String(this._windows!_dropped());
+		}
+		if(_isKind(raw[i], 11)) {
+			received = String(this._windows!_picked());
+		}
+		events!push(_event(raw[i], received));
 	}
-	delta Float = Float(0);
-	if(~(this._time < Float(0))) {
-		delta = time - this._time;
+	d Drawn = this._app!frame(this._session!input(events, size, time), size);
+	asked Requests = this._session!shown(d);
+	this._windows!_respond(_number(asked.cursor.number), @primitives$Bool(asked.copied), asked.text, @primitives$Bool(asked.paste));
+	in(asked.files) {
+		(query);
+		this._windows!_ask(_number(query.action.number), _line(query.title), _line(query.name), query.folder, _linesOf(query.filters));
 	}
-	input Input = Input(this._pointer, events, time, delta);
-	this._pointer = input:pointer();
-	this._time = time;
-	quads @primitives$List[_Quad] = _quads(this._app!frame(input, size), scale);
+	quads @primitives$List[_Quad] = _quads(d, scale);
 	this._windows!_prepare(quads, Bool(false));
 	this._windows!_present(quads);
 	return Unit();
@@ -161,12 +173,12 @@ Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, sca
 type Embedded = #struct {
 	_view View;
 	_windows &Windows;
-	// The pointer and the time of the last input since the view opened. Without
-	// one, `_timed` is false.
-	_pointer Point;
-	_time Float;
-	_timed Bool;
+	// Starts anew each time the view opens.
+	_session Session;
 	_size Size;
+	// Whether the view closed while a file dialog was open, whose answer the
+	// next input brings.
+	_abandoned Bool;
 }
 
 /// A view that is not open yet, and draws with the images and fonts loaded
@@ -175,10 +187,9 @@ type Embedded = #struct {
 Embedded(windows &Windows, view ^View) => init{
 	_view = view;
 	_windows = windows;
-	_pointer = Point(0, 0);
-	_time = Float(0);
-	_timed = Bool(false);
+	_session = Session();
 	_size = Size(0, 0);
+	_abandoned = Bool(false);
 }
 
 /// The window system's part of an `Embedded`.
@@ -194,6 +205,11 @@ type View = #handle{ cType = "tessera_embedded"; free = "tessera_embedded_free";
 @primitives$Bool _isOpen(this View) mut foreign "tessera_embedded_is_open";
 _Collected _update(this View) mut foreign "tessera_embedded_update";
 _RawEvent _event(this View) mut foreign "tessera_embedded_event";
+@primitives$String _pasted(this View) mut foreign "tessera_embedded_pasted";
+@primitives$String _dropped(this View) mut foreign "tessera_embedded_dropped";
+@primitives$String _picked(this View) mut foreign "tessera_embedded_picked";
+@primitives$Unit _ask(this View, action @primitives$I32, title @primitives$String, name @primitives$String, folder @primitives$String, filters @primitives$String) mut foreign "tessera_embedded_ask";
+@primitives$Unit _respond(this View, cursor @primitives$I32, copied @primitives$Bool, text @primitives$String, paste @primitives$Bool) mut foreign "tessera_embedded_respond";
 @primitives$Bool _begin(this View) mut foreign "tessera_embedded_begin";
 @primitives$String _end(this View) mut foreign "tessera_embedded_end";
 
@@ -215,8 +231,8 @@ Unit?String open(this Embedded, parent Int, size Size) mut {
 		abort failure;
 	}
 	this._size = size;
-	this._pointer = Point(0, 0);
-	this._timed = Bool(false);
+	this._abandoned = this._abandoned or this._session:isAsking();
+	this._session = Session();
 	return Unit();
 }
 
@@ -264,18 +280,26 @@ Input input(this Embedded, time Float) mut {
 	collected _Collected = this._view!_update();
 	this._size = Size(Px(Float(collected.width)), Px(Float(collected.height)));
 	events List[Event] = List(Event);
+	abandoned Bool = this._abandoned;
+	if(abandoned) {
+		events!push(Event.picked(Picked(List(String), String(""))));
+		this._abandoned = Bool(false);
+	}
 	loop(Int(I32(collected.events))) {
-		events!push(_event(this._view!_event()));
+		raw _RawEvent = this._view!_event();
+		received String = String("");
+		if(_isKind(raw, 8)) {
+			received = String(this._view!_pasted());
+		}
+		if(_isKind(raw, 10)) {
+			received = String(this._view!_dropped());
+		}
+		if(_isKind(raw, 11)) {
+			received = String(this._view!_picked());
+		}
+		events!push(_event(raw, received));
 	}
-	delta Float = Float(0);
-	if(this._timed) {
-		delta = time - this._time;
-	}
-	input Input = Input(this._pointer, events, time, delta);
-	this._pointer = input:pointer();
-	this._time = time;
-	this._timed = Bool(true);
-	return input;
+	return this._session!input(events, this._size, time);
 }
 
 /// Draws `d` into the view. Draws nothing while the view is closed or hidden,
@@ -285,6 +309,12 @@ Input input(this Embedded, time Float) mut {
 Unit?String draw(this Embedded, d Drawn) mut {
 	if(~Bool(this._view!_begin())) {
 		return Unit();
+	}
+	asked Requests = this._session!shown(d);
+	this._view!_respond(_number(asked.cursor.number), @primitives$Bool(asked.copied), asked.text, @primitives$Bool(asked.paste));
+	in(asked.files) {
+		(query);
+		this._view!_ask(_number(query.action.number), _line(query.title), _line(query.name), query.folder, _linesOf(query.filters));
 	}
 	quads @primitives$List[_Quad] = _quads(d, Float(this._view!_scale()));
 	this._windows!_prepare(quads, Bool(false));
@@ -301,11 +331,110 @@ Unit?String draw(this Embedded, d Drawn) mut {
 type _RawEvent = struct {
 	what @primitives$I32;
 	code @primitives$I32;
+	modifiers @primitives$I32;
+	count @primitives$I32;
 	x @primitives$F64;
 	y @primitives$F64;
 }
 
-Event _event(e _RawEvent) {
+Bool _isKind(e _RawEvent, what Int) => Int(I32(e.what)) == what;
+
+// The modifier keys for the set `bits` of `tessera_event`.
+Modifiers _modifiers(bits Int) => Modifiers{
+	shift = _hasBit(bits, 1);
+	control = _hasBit(bits, 2);
+	alt = _hasBit(bits, 4);
+	command = _hasBit(bits, 8);
+	shortcut = _hasBit(bits, 16);
+}
+
+// `text` without the control characters that separate the parts of a filter.
+String _line(text String) {
+	kept List[U8] = List(U8);
+	loop(text:byteCount()) {
+		(i);
+		if(~(Int(text:byteAt(i)) < 32)) {
+			kept!push(text:byteAt(i));
+		}
+	}
+	return String(kept);
+}
+
+// The filters for `tessera_ask`: a line for each, with a tab before each ending.
+String _linesOf(filters List[FileFilter]) {
+	lines String("");
+	in(filters) {
+		(filter);
+		lines = lines + _line(filter.name);
+		in(filter.endings) {
+			(ending);
+			lines = lines + "\t" + _line(ending);
+		}
+		lines = lines + "\n";
+	}
+	return lines;
+}
+
+/// The paths of the files in `uris`, a list with one URI per line, as programs
+/// hand over dragged files. A line that names no file is left out. A file on the
+/// server `host` gets the path `//host/...`, as Windows writes it.
+List[String] filesOf(uris String) {
+	files List[String] = List(String);
+	in(uris:split("\n")) {
+		(line);
+		uri String = line:trim();
+		guard(~uri:startsWith("file://"));
+		// The host's name, mostly empty, ends at the next slash.
+		rest String = uri:slice(8, uri:byteCount() - 7);
+		slash Int = rest:indexOf("/");
+		guard(slash == 0);
+		path String = _unescaped(rest:slice(slash, rest:byteCount() - slash + 1));
+		host String = rest:slice(1, slash - 1);
+		if(~(host == "") and ~(host == "localhost")) {
+			path = "//" + host + path;
+		}
+		// A path on Windows starts with a drive, as in /C:/Music.
+		if(2 < path:byteCount()) {
+			if(path:slice(3, 1) == ":") {
+				path = path:slice(2, path:byteCount() - 1);
+			}
+		}
+		files!push(path);
+	}
+	return files;
+}
+
+// `text` with each `%` and its two hexadecimal digits replaced by the byte they
+// stand for.
+String _unescaped(text String) {
+	bytes List[U8] = List(U8);
+	next Int = Int(1);
+	loop(text:byteCount()) {
+		(i);
+		guard(i < next);
+		byte U8 = text:byteAt(i);
+		next = i + 1;
+		if(Int(byte) == 37 and i + 2 <= text:byteCount()) {
+			high Int = _hexDigit(text, i + 1);
+			low Int = _hexDigit(text, i + 2);
+			if(0 <= high and 0 <= low) {
+				byte = U8.wrap(high * 16 + low);
+				next = i + 3;
+			}
+		}
+		bytes!push(byte);
+	}
+	return String(bytes);
+}
+
+// The value of the hexadecimal digit at the byte `at`, or -1.
+Int _hexDigit(text String, at Int) => String("0123456789abcdef"):indexOf(text:slice(at, 1):toLower()) - 1;
+
+Bool _hasBit(bits Int, bit Int) => math$rem(bits / bit, 2) == 1;
+
+// `received` is the clipboard's text for a paste, the files' URIs for a drop, and
+// the answer of a file dialog.
+Event _event(e _RawEvent, received String) {
 	what Int = Int(I32(e.what));
 	code Int = Int(I32(e.code));
 	at Point = Point(Px(Float(e.x)), Px(Float(e.y)));
@@ -313,10 +442,10 @@ Event _event(e _RawEvent) {
 		return Event.motion(at);
 	}
 	if(what == 2) {
-		return Event.press(Click(at, _button(code)));
+		return Event.press(Click(at, _button(code), Int(I32(e.count))));
 	}
 	if(what == 3) {
-		return Event.release(Click(at, _button(code)));
+		return Event.release(Click(at, _button(code), Int(I32(e.count))));
 	}
 	if(what == 4) {
 		return Event.wheel(at);
@@ -324,7 +453,22 @@ Event _event(e _RawEvent) {
 	if(what == 7) {
 		return Event.text(_utf8(code));
 	}
-	return Event.key(KeyPress(code, what == 5));
+	if(what == 8) {
+		return Event.paste(received);
+	}
+	if(what == 10) {
+		return Event.drop(Dropped(at, filesOf(received)));
+	}
+	if(what == 11) {
+		if(code == 1) {
+			return Event.picked(Picked(List(String), received));
+		}
+		return Event.picked(Picked(filesOf(received), String("")));
+	}
+	if(what == 9) {
+		return Event.modifiers(_modifiers(Int(I32(e.modifiers))));
+	}
+	return Event.key(KeyPress(code, what == 5, _modifiers(Int(I32(e.modifiers)))));
 }
 
 // The button for a number of `tessera_event`.

@@ -10,6 +10,9 @@ Unit?@primitives$String main(console @capabilities$Console) {
 	checks!flexes();
 	checks!stacks();
 	checks!grids();
+	checks!singles();
+	checks!wraps();
+	checks!tracks();
 	return checks:finish() ? message {
 		abort message;
 	}

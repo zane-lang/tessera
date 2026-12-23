@@ -11,7 +11,8 @@ type Danger = struct {
 
 Danger() => init{ base = gui$DefaultStyle(); }
 
-gui$TextRun text(this Danger, text String) => this.base:gui$text(text);
+gui$TextRun text(this Danger, text String, width gui$Px) => this.base:gui$text(text, width);
+gui$Color ink(this Danger, state gui$State) => this.base:gui$ink(state);
 gui$Color buttonInk(this Danger, state gui$State) => gui$Color.rgb(255, 255, 255);
 
 gui$Box button(this Danger, state gui$State) {
@@ -43,9 +44,10 @@ gui$Color toggleTrack(this Paper, state gui$State) {
 	return paper();
 }
 
-gui$TextRun text(this Paper, text String) => this.base:gui$text(text);
-gui$Color fieldInk(this Paper, state gui$State) => ink();
+gui$TextRun text(this Paper, text String, width gui$Px) => this.base:gui$text(text, width);
+gui$Color ink(this Paper, state gui$State) => ink();
 gui$Color caret(this Paper) => warm();
+gui$Color selection(this Paper) => accent();
 
 gui$Box field(this Paper, state gui$State) {
 	left gui$Px = gui$Px(Float(8));

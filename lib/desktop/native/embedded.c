@@ -224,7 +224,10 @@ tessera_collected tessera_embedded_update(tessera_embedded *e) {
     guard(e);
     puglUpdate(v->world, 0.0);
     unguard();
-    if (is_orphan(e)) tessera_embedded_close(e);
+    if (is_orphan(e))
+      tessera_embedded_close(e);
+    else
+      tessera_view_poll(v);
   }
   if (!is_open(e)) return (tessera_collected){e->width, e->height, 0};
   /* Before the window system's first report. */
@@ -235,6 +238,25 @@ tessera_collected tessera_embedded_update(tessera_embedded *e) {
 tessera_event tessera_embedded_event(tessera_embedded *e) {
   tessera_view *v = &e->view;
   return e->next_event < v->event_count ? v->events[e->next_event++] : (tessera_event){0};
+}
+
+zane_bytes tessera_embedded_pasted(tessera_embedded *e) { return tessera_view_pasted(&e->view); }
+zane_bytes tessera_embedded_dropped(tessera_embedded *e) { return tessera_view_dropped(&e->view); }
+
+zane_bytes tessera_embedded_picked(tessera_embedded *e) { return tessera_view_picked(&e->view); }
+
+void tessera_embedded_ask(tessera_embedded *e, int32_t action, zane_bytes title, zane_bytes name, zane_bytes folder, zane_bytes filters) {
+  if (!is_open(e)) return;
+  guard(e);
+  tessera_view_ask(&e->view, action, title, name, folder, filters);
+  unguard();
+}
+
+void tessera_embedded_respond(tessera_embedded *e, int32_t cursor, bool copied, zane_bytes text, bool paste) {
+  if (!is_open(e)) return;
+  guard(e);
+  tessera_view_respond(&e->view, cursor, copied, text, paste);
+  unguard();
 }
 
 /* `present` draws into this view until `tessera_embedded_end`, so no other

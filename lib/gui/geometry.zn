@@ -45,6 +45,11 @@ Point(x Px, y Px) => init{ x; y; }
 
 Point +(left Point, right Point) => Point(left.x + right.x, left.y + right.y);
 Point ~(p Point) => Point(~p.x, ~p.y);
+Point *(left Point, right Float) => Point(left.x * right, left.y * right);
+Point /(left Point, right Float) => Point(left.x / right, left.y / right);
+
+/// A side of a rectangle.
+type Edge = enum [ left, top, right, bottom ];
 
 /// A rectangle: its top-left corner and its size, in logical pixels.
 type Rect = struct {
@@ -56,6 +61,7 @@ type Rect = struct {
 
 Rect(x Px, y Px, width Px, height Px) => init{ x; y; width; height; }
 Rect(x Px, y Px, size Size) => init{ x; y; width = size.width; height = size.height; }
+Rect(origin Point, width Px, height Px) => init{ x = origin.x; y = origin.y; width; height; }
 Rect(origin Point, size Size) => init{ x = origin.x; y = origin.y; width = size.width; height = size.height; }
 
 Size size(this Rect) => Size(this.width, this.height);

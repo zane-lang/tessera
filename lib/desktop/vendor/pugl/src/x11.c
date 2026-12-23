@@ -1863,6 +1863,9 @@ retrieveSelection(const PuglWorld* const world,
 
   if (value && actualFormat == 8 && bytesAfter == 0) {
     puglSetBlob(result, value, actualNumItems);
+  } else {
+    // tessera: no data instead of the data of the transfer before
+    puglSetBlob(result, "", 0);
   }
 
   XFree(value);
