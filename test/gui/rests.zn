@@ -11,6 +11,12 @@ Float requestOf(d gui$Drawn) {
 	return session!gui$shown(d).wake;
 }
 
+Float requestFor(glide gui$Glide) {
+	d gui$Drawn();
+	d!gui$follow(glide);
+	return requestOf(d);
+}
+
 // Runs a frame that draws `d` without an event, and returns the seconds until the
 // next frame. `same` is whether the window shows its picture already.
 Float after(this gui$Session, d gui$Drawn, time Float, same Bool) mut => this!after(d, List(gui$Event), time, same);
@@ -90,9 +96,9 @@ Unit rests(this Checks) mut {
 	session = resting(still);
 	this!check(session!gui$input(none, window, Float(60)):gui$delta() == 0.2, "a long pause passes the time of one check");
 	session = resting(still);
-	this!check(nearly(session!gui$input(motion, window, Float(0.13)):gui$delta(), frameTime()), "an event after a rest passes the time of one frame");
+	this!check(nearly(session!gui$input(motion, window, Float(0.13)):gui$delta(), Float(0.1)), "an event after a rest loses no time");
 	session!gui$paced(yes, session!gui$shown(still).wake);
-	this!check(nearly(session!gui$input(motion, window, Float(0.18)):gui$delta(), Float(0.05)), "the events after it pass the whole time");
+	this!check(nearly(session!gui$input(motion, window, Float(0.18)):gui$delta(), Float(0.05)), "the next event passes its time too");
 
 	// A plugin host's timer runs a frame at each tick. A peak that holds for 1.5
 	// seconds adds up the deltas while the picture stands still.
@@ -151,7 +157,27 @@ Unit rests(this Checks) mut {
 	button gui$Button[gui$DefaultStyle] = gui$Button("Play");
 	this!check(endless(requestOf(button!gui$draw(small, at))), "a button requests nothing");
 
-	// A value that leaves its resting place after a check of 0.1 seconds.
+	// A glide, with frames of 0.1 seconds. The whole way takes 1 second.
+	glide gui$Glide = gui$Glide(Float(0.25), Float(1));
+	glide!gui$follow(Float(0.25), after(Float(0.1)));
+	this!check(glide.value == 0.25 and endless(requestFor(glide)), "a glide at its goal rests");
+	glide!gui$follow(Float(0.5), after(Float(0)));
+	this!check(glide.value == 0.25 and nearly(requestFor(glide), frameTime()), "a glide requests a frame before its first step");
+	glide!gui$follow(Float(0.5), after(Float(0.1)));
+	this!check(nearly(glide.value, 0.25 + frameTime()), "a glide leaves any resting place with the step of one frame");
+	glide!gui$follow(Float(0.5), after(Float(0.1)));
+	this!check(nearly(glide.value, 0.35 + frameTime()), "a glide on its way moves by the whole time");
+	glide!gui$follow(Float(0), after(Float(0.1)));
+	this!check(nearly(glide.value, 0.25 + frameTime()), "a glide turns around on its way without a rest");
+	glide!gui$follow(Float(0), after(Float(1)));
+	this!check(glide.value == 0.0 and nearly(requestFor(glide), frameTime()), "a glide requests the frame after its last step");
+	glide!gui$follow(Float(0), after(Float(0.1)));
+	this!check(endless(requestFor(glide)), "a glide rests at its goal");
+	glide.seconds = Float(0);
+	glide!gui$follow(Float(3), after(Float(0)));
+	this!check(glide.value == 3.0, "a glide without a time reaches its goal at once");
+
+	// A widget's value that leaves its resting place after a check of 0.1 seconds.
 	loose gui$Constraints = gui$Constraints.loose(gui$Size(300, 400));
 	collapse gui$Collapse[Rows, gui$DefaultStyle] = gui$Collapse("Envelope", Rows(), Bool(false));
 	low Float = collapse:gui$size(loose).height.value;

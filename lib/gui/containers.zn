@@ -3,34 +3,6 @@ package gui;
 import std.core$;
 import std.math;
 
-// The part of a value's way to `goal` that a frame of `delta` seconds covers,
-// where the whole way from 0 to 1 takes `seconds`. A value at 0 or 1 rests, and
-// `delta` then holds time from before the change of the goal. Its first step
-// is therefore at most that of one frame.
-Float _toward(value Float, goal Float, delta Float, seconds Float) {
-	passed Float = delta;
-	if(value == Float(0) or value == Float(1)) {
-		passed = math$min(delta, _firstStep());
-	}
-	by Float = passed / seconds;
-	if(value < goal) {
-		return math$min(goal, value + by);
-	}
-	return math$max(goal, value - by);
-}
-
-// Requests the next frame of a value that went from `before` to `now` on its way
-// to `goal`. A slow start moves the edges of a rectangle by less than a pixel, so
-// several frames may show the same picture, and without the request the runner
-// would take that for a rest. The frame after the last step shows the parent's
-// layout for the size that the widget has then.
-Unit _follow(this Drawn, before Float, now Float, goal Float) mut {
-	if(~(now == goal) or ~(now == before)) {
-		this!wake(_firstStep());
-	}
-	return Unit();
-}
-
 // A smooth start and end for a value that runs from 0 to 1.
 Float _eased(value Float) => value * value * (3.0 - 2.0 * value);
 
@@ -98,10 +70,10 @@ type Pages[P PageSet, S TrackStyle] = struct {
 	// slide between them has run, from 0 to 1.
 	_shown Int;
 	_before Int;
-	_slide Float;
+	_slide Glide;
 }
 
-Pages[P, S](content P PageSet, page Int, style S TrackStyle) => init{ content; page; style; arrows = Bool(false); dots = Bool(false); seconds = Float(0.25); changed = Bool(false); _shown = page; _before = page; _slide = Float(1); }
+Pages[P, S](content P PageSet, page Int, style S TrackStyle) => init{ content; page; style; arrows = Bool(false); dots = Bool(false); seconds = Float(0.25); changed = Bool(false); _shown = page; _before = page; _slide = Glide(Float(1), Float(0.25)); }
 Pages[P, DefaultStyle](content P PageSet, page Int) => Pages(content, page, DefaultStyle());
 
 /// The whole space, or nothing on an unbounded axis.
@@ -138,23 +110,18 @@ Drawn draw(this Pages[P PageSet, S TrackStyle], size Size, input Input) mut {
 	if(~(this.page == this._shown)) {
 		this._before = this._shown;
 		this._shown = this.page;
-		this._slide = Float(0);
+		this._slide.value = Float(0);
 	}
-	if(Float(0) < this.seconds) {
-		slide Float = _toward(this._slide, Float(1), input:delta(), this.seconds);
-		d!_follow(this._slide, slide, Float(1));
-		this._slide = slide;
-	}
-	if(~(Float(0) < this.seconds)) {
-		this._slide = Float(1);
-	}
+	this._slide.seconds = this.seconds;
+	this._slide!follow(Float(1), input);
+	d!follow(this._slide);
 	// The new page comes from the right when its number is higher.
 	way Px = size.width;
 	if(this._shown < this._before) {
 		way = ~way;
 	}
-	part Float = _eased(this._slide);
-	if(this._slide < Float(1) and 1 <= this._before and this._before <= count) {
+	part Float = _eased(this._slide.value);
+	if(this._slide.value < Float(1) and 1 <= this._before and this._before <= count) {
 		d!add(Rect(~way * part, 0, size), this.content!drawPage(this._before, size, input:_none()));
 	}
 	if(1 <= this.page and this.page <= count) {
@@ -296,11 +263,14 @@ type Collapse[W Widget, S RowStyle] = struct {
 	focused Bool;
 	_click Clickable;
 	// How far the child shows, from 0 to 1.
-	_shown Float;
+	_shown Glide;
 }
 
-Collapse[W, S](title String, content W Widget, open Bool, style S RowStyle) => init{ title; content; open; style; changed = Bool(false); focused = Bool(false); _click = Clickable(); _shown = _openness(open); }
+Collapse[W, S](title String, content W Widget, open Bool, style S RowStyle) => init{ title; content; open; style; changed = Bool(false); focused = Bool(false); _click = Clickable(); _shown = Glide(_openness(open), _openingTime()); }
 Collapse[W, DefaultStyle](title String, content W Widget, open Bool) => Collapse(title, content, open, DefaultStyle());
+
+// The seconds in which a section opens or closes.
+Float _openingTime() => Float(0.15);
 
 Float _openness(open Bool) {
 	if(open) {
@@ -313,7 +283,7 @@ Float _openness(open Bool) {
 Size size(this Collapse[W Widget, S RowStyle], c Constraints) {
 	inner Size = this.content:size(Constraints.loose(Size(c.max.width, unbounded)));
 	heading Size = _headingSize(this.title, this.style);
-	return c:fit(Size(_larger(heading.width, inner.width), heading.height + inner.height * _eased(this._shown)));
+	return c:fit(Size(_larger(heading.width, inner.width), heading.height + inner.height * _eased(this._shown.value)));
 }
 
 Drawn draw(this Collapse[W Widget, S RowStyle], size Size, input Input) mut {
@@ -327,10 +297,10 @@ Drawn draw(this Collapse[W Widget, S RowStyle], size Size, input Input) mut {
 	if(this.changed) {
 		this.open = ~this.open;
 	}
-	shown Float = _toward(this._shown, _openness(this.open), input:delta(), Float(0.15));
+	this._shown!follow(_openness(this.open), input);
+	shown Float = this._shown.value;
 	d Drawn();
-	d!_follow(this._shown, shown, _openness(this.open));
-	this._shown = shown;
+	d!follow(this._shown);
 	d!_heading(this.title, this.style, r, this.open, State{ hovered = this._click.hovered; focused; });
 	if(Float(0) < shown) {
 		inner Size = this.content:size(Constraints.loose(Size(size.width, unbounded)));
@@ -375,17 +345,17 @@ type Accordion[P SectionSet, S RowStyle] = struct {
 	style S;
 	changed Bool;
 	// How far each section shows, from 0 to 1.
-	_shown List[Float];
+	_shown List[Glide];
 }
 
 Accordion[P, S](content P SectionSet, open Int, style S RowStyle) => init{ content; open; style; changed = Bool(false); _shown = _opened(content:sectionCount(), open); }
 Accordion[P, DefaultStyle](content P SectionSet, open Int) => Accordion(content, open, DefaultStyle());
 
-List[Float] _opened(count Int, open Int) {
-	shown List[Float] = List(Float);
+List[Glide] _opened(count Int, open Int) {
+	shown List[Glide] = List(Glide);
 	loop(count) {
 		(i);
-		shown!push(_openness(i == open));
+		shown!push(Glide(_openness(i == open), _openingTime()));
 	}
 	return shown;
 }
@@ -394,17 +364,17 @@ List[Float] _opened(count Int, open Int) {
 Size size(this Accordion[P SectionSet, S RowStyle], c Constraints) {
 	width Px = c:fill().width;
 	height Px = Px(Float(0));
-	shown List[Float] = this:_parts();
+	shown List[Glide] = this:_parts();
 	loop(shown:size()) {
 		(i);
-		height = height + _headingSize(this.content:sectionTitle(i), this.style).height + this.content:sectionHeight(i, width) * _eased(shown[i]);
+		height = height + _headingSize(this.content:sectionTitle(i), this.style).height + this.content:sectionHeight(i, width) * _eased(shown[i].value);
 	}
 	return c:fit(Size(width, height));
 }
 
 // How far each section shows. After the program added or removed sections, each
 // one is open or closed at once.
-List[Float] _parts(this Accordion[P SectionSet, S RowStyle]) {
+List[Glide] _parts(this Accordion[P SectionSet, S RowStyle]) {
 	count Int = this.content:sectionCount();
 	if(this._shown:size() == count) {
 		return this._shown;
@@ -413,7 +383,7 @@ List[Float] _parts(this Accordion[P SectionSet, S RowStyle]) {
 }
 
 Drawn draw(this Accordion[P SectionSet, S RowStyle], size Size, input Input) mut {
-	parts List[Float] = this:_parts();
+	parts List[Glide] = this:_parts();
 	this._shown = parts;
 	before Int = this.open;
 	d Drawn();
@@ -430,9 +400,9 @@ Drawn draw(this Accordion[P SectionSet, S RowStyle], size Size, input Input) mut
 				this.open = i;
 			}
 		}
-		shown Float = _toward(this._shown[i], _openness(this.open == i), input:delta(), Float(0.15));
-		d!_follow(this._shown[i], shown, _openness(this.open == i));
-		this._shown[i] = shown;
+		this._shown[i]!follow(_openness(this.open == i), input);
+		shown Float = this._shown[i].value;
+		d!follow(this._shown[i]);
 		d!_heading(title, this.style, r, this.open == i, State{ hovered = input:over(r); });
 		y = y + r.height;
 		if(Float(0) < shown) {

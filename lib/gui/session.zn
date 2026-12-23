@@ -62,13 +62,12 @@ Bool isAsking(this Session) => this._asking;
 /// The input of the next frame in a window of the size `window`. `time` is the
 /// frame's time in seconds, of any clock that never runs backwards. The input's
 /// delta is the time since the previous frame, and 0 in the first frame. While the
-/// picture rests (`paced`), the delta is at most 0.2 seconds, and at most 1/60 of a
-/// second in a frame with an event, so that an animation which the event starts
-/// begins at its beginning.
+/// picture rests (`paced`), the delta is at most 0.2 seconds. `Glide` keeps an
+/// animation that starts then from jumping.
 Input input(this Session, events List[Event], window Size, time Float) mut {
 	delta Float = Float(0);
 	if(this._timed) {
-		delta = this:_passed(time - this._time, 0 < events:size());
+		delta = this:_passed(time - this._time);
 	}
 	admitted List[Event] = this!_admitted(events);
 	input Input = Input._shown(this._pointer, admitted, time, delta, this._modifiers, window, this._popups);
@@ -88,12 +87,9 @@ Input input(this Session, events List[Event], window Size, time Float) mut {
 }
 
 // The delta of a frame that begins `gap` seconds after the previous frame.
-Float _passed(this Session, gap Float, eventful Bool) {
+Float _passed(this Session, gap Float) {
 	if(this._quiet < _restAfter()) {
 		return gap;
-	}
-	if(eventful) {
-		return math$min(gap, _firstStep());
 	}
 	return math$min(gap, _longestCheck());
 }
@@ -121,7 +117,7 @@ Bool _isAnswer(e Event) => match (e) {
 
 /// Records the popups of the drawing `d`, which the user sees now, and returns
 /// the requests of its widgets. The runner passes the `wake` of the requests to
-/// `paced`, which returns the time of the next frame.
+/// `paced`, which returns the seconds until the next frame.
 Requests shown(this Session, d Drawn) mut {
 	found _Survey(this._pointer);
 	found!_walk(d, _Place.window(Float(1)));

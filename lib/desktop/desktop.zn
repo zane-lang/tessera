@@ -300,7 +300,7 @@ Size size(this Embedded) => this._size;
 /// second after the last frame while the picture stays the same, or sooner after a
 /// `gui$wake`. A program that calls `input` and `draw` only when `isDue` returns
 /// true therefore shows a change of its own state, such as a value that the host
-/// automates, after a tenth of a second at the latest. It may also call them
+/// automates, at its first call that comes a tenth of a second after the last frame. It may also call them
 /// earlier. Returns false while the view is closed or hidden.
 Bool isDue(this Embedded, time Float) mut => Bool(this._view!_isDue(@primitives$Bool(this._due <= time)));
 

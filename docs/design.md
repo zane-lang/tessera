@@ -292,7 +292,7 @@ A parent that draws a popup itself, without `overlay`, passes the widgets beneat
 
 ### 5.3 The runner keeps no widget state
 
-The runner keeps the pointer's position, the modifier keys, the number of releases of a mouse button and the last frame's popups in a `gui$Session`, and nothing that belongs to a widget. Each frame, the runner reads the clock, collects the window's events into a `gui$Input`, calls `app!frame(input, size)` with the window's size, and renders the returned `gui$Drawn`. `session!input(events, size, time)` makes the input, `session!shown(d)` records the popups of the drawing, and `session!paced(same, wake)` returns the time of the next frame (§5.4).
+The runner keeps the pointer's position, the modifier keys, the number of releases of a mouse button and the last frame's popups in a `gui$Session`, and nothing that belongs to a widget. Each frame, the runner reads the clock, collects the window's events into a `gui$Input`, calls `app!frame(input, size)` with the window's size, and renders the returned `gui$Drawn`. `session!input(events, size, time)` makes the input, `session!shown(d)` records the popups of the drawing, and `session!paced(same, wake)` returns the seconds until the next frame (§5.4).
 
 A widget sends the runner a request through its drawing, the only output of `draw`, and `shown` returns the requests:
 
@@ -318,14 +318,34 @@ The runner sets the time of the next frame after each one (`session!paced`):
 
 Some changes make the runner draw a picture although its quads are the same: a new window size, a frame that the GPU could not show, and a message of the window system that it lost a part of the picture. A hidden window runs no frames.
 
-The edges of rectangles lie on whole pixels (§7), so a slow animation may show the same picture for several frames, and the runner would take that for a rest. The library's own animations, such as `Collapse` and a `Progress` without a value, call `d!wake` with 1/60 of a second while they move, so their frames keep following each other.
+The edges of rectangles lie on whole pixels (§7), so a slow animation may show the same picture for several frames, and the runner would take that for a rest. An animation that moves edges slowly therefore calls `d!wake` with 1/60 of a second while it moves, as a `Progress` without a value does. `gui$Glide` makes this request for a widget.
 
-The runner reads a monotonic clock once per frame and stores the reading in the frame's `gui$Input`. A widget reads it with `input:time()`, the frame's timestamp, and `input:delta()`, the time since the previous frame. Both are queries over the input, like `input:pressedIn(r)`, so `input:within(r)` passes them to a child unchanged. `delta` is 0 in the first frame. Checks pass their time too, so a value that adds up the deltas while the picture stands still follows the clock, such as the 1.5 seconds for which a level meter holds a peak. Two limits apply while the picture rests:
+The runner reads a monotonic clock once per frame and stores the reading in the frame's `gui$Input`. A widget reads it with `input:time()`, the frame's timestamp, and `input:delta()`, the time since the previous frame. Both are queries over the input, like `input:pressedIn(r)`, so `input:within(r)` passes them to a child unchanged. `delta` is 0 in the first frame. Checks pass their time too, so a value that adds up the deltas while the picture stands still follows the clock, such as the 1.5 seconds for which a level meter holds a peak. While the picture rests, `delta` is at most 0.2 seconds, so a value does not jump after a window with a resting picture was hidden for an hour.
 
-- A check passes at most 0.2 seconds, so a value does not jump after a window with a resting picture was hidden for an hour.
-- A frame with an event passes at most 1/60 of a second, so an animation that the event starts begins at its beginning.
+An animation that starts after a rest would jump, because the delta of its first frame holds the time since the last check. `gui$Glide` prevents the jump. It is a number that moves to a goal at a constant speed, and the first step with which it leaves its resting place takes at most 1/60 of a second:
 
-An animation that starts at a check, without an event, would jump, because the delta of that frame holds the time since the last check. The library's own animations therefore limit the step with which a value leaves its resting place to 1/60 of a second.
+```zane
+type Lamp = struct {
+	on Bool;
+	_light Glide;
+}
+
+Lamp() => init{ on = Bool(false); _light = Glide(Float(0), Float(0.15)); }   // 0.15 seconds from 0 to 1
+
+Drawn draw(this Lamp, size Size, input Input) mut {
+	goal Float = Float(0);
+	if(this.on) {
+		goal = Float(1);
+	}
+	this._light!follow(goal, input);
+	d Drawn();
+	d!follow(this._light);
+	d!rect(Rect(0, 0, size), Color.rgb(240, 200, 80):fade(this._light.value));
+	return d;
+}
+```
+
+`d!follow(glide)` requests the next frame while the value moves. The two calls are separate because a `mut` method writes its subject alone ([`effects.md`](https://github.com/zane-lang/spec/blob/main/spec/effects.md) §4.2). `Pages`, `Collapse`, `Accordion`, `Dialog` and `Drawer` use a `Glide`.
 
 A widget measures a hold or a double-click window by storing `input:time()` at the press and comparing a later frame's `input:time()` with it. A timestamp serves those cross-frame measurements without drift: a widget that summed deltas instead would accumulate their rounding.
 
@@ -553,7 +573,7 @@ A host-format library draws the app in the host's window with an **embedded view
 | `view!input(time)`, `view:size()` | the `gui$Input` with every event since the last call, and the size that belongs to it |
 | `view!draw(d)` | draws a `gui$Drawn` into the view, and leaves the GPU alone when the view shows the same picture already. Aborts with the reason when the GPU fails |
 
-The host owns the event loop and calls the library on a timer. At each tick, the library calls `view!isDue(time)`, and calls `input`, the app's `frame` and `draw` only when the result is true. A change of the app's state without an event, such as a parameter that the host automates, shows at the next check, a tenth of a second later at the latest. A library may also make the three calls at every tick without `isDue`. The view then shows such a change at the next tick, each tick passes its time to the widgets, and `draw` still leaves the GPU alone while the picture does not change. Each view compares a drawing with its own last picture, so several open views do not affect each other. `open` waits until the GPU is ready. `draw` presents a frame without waiting for the display where the GPU offers such a mode, because several plugins share the host's main thread and each wait would hold up all of them. Where the GPU offers none, `draw` waits for the display. The desktop runner does wait, which paces its consecutive frames (§6.1).
+The host owns the event loop and calls the library on a timer. At each tick, the library calls `view!isDue(time)`, and calls `input`, the app's `frame` and `draw` only when the result is true. A change of the app's state without an event, such as a parameter that the host automates, shows at the next check: at the first tick that comes at least a tenth of a second after the last frame. A timer with longer pauses between its ticks shows the change later. A library may also make the three calls at every tick without `isDue`. The view then shows such a change at the next tick, each tick passes its time to the widgets, and `draw` still leaves the GPU alone while the picture does not change. Each view compares a drawing with its own last picture, so several open views do not affect each other. `open` waits until the GPU is ready. `draw` presents a frame without waiting for the display where the GPU offers such a mode, because several plugins share the host's main thread and each wait would hold up all of them. Where the GPU offers none, `draw` waits for the display. The desktop runner does wait, which paces its consecutive frames (§6.1).
 
 The view's C code queues pugl's events in C, and `input` reads the queue. On X11 the events arrive when `isDue` or `input` asks pugl for them, and on Windows and macOS also between two calls, when the host's loop hands them to the view. No C code calls back into Zane, so the view needs no callback context, unlike the runner's loop.
 
