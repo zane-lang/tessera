@@ -440,8 +440,10 @@ _Flat() => init{ prims = List(Primitive); popups = List(_Placed); }
 /// The primitives of `this` in the order that a renderer paints them, in
 /// physical pixels of the window, at `scale` physical pixels per logical
 /// pixel. Each clip rectangle is already cut to those of the drawings around
-/// the primitive, and the popups come last. A glyph's origin lies at a quarter
-/// of a pixel along the line and at a pixel's edge across it.
+/// the primitive, and the popups come last. The edges of a rectangle and of an
+/// image lie at pixel edges, unless they are less than a pixel apart. A glyph's
+/// origin lies at a quarter of a pixel along the line and at a pixel's edge
+/// across it.
 List[Primitive] primitives(this Drawn, scale Float) {
 	out List[Primitive] = List(Primitive);
 	in(this:_flatten()) {
