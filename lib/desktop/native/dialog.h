@@ -1,6 +1,6 @@
 /* The system's dialog for opening or saving a file. It runs beside the frames
    of a view: `tessera_dialog_new` returns at once, and the view polls for the
-   answer. */
+   answer (`tessera_view_poll`). */
 #ifndef TESSERA_DIALOG_H
 #define TESSERA_DIALOG_H
 

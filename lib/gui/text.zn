@@ -54,48 +54,89 @@ TextRun(text String, font Font, fontSize Px) => TextRun(text, font, fontSize, un
 /// inside a word that is wider than a whole line. The spaces at a break may
 /// reach past the width.
 TextRun(text String, font Font, fontSize Px, width Px) {
-	setting _Setting(font, fontSize, width);
-	offset Int = Int(0);
+	height Px = font:lineHeight(fontSize);
+	ascent Px = fontSize * (font.ascent + font.lineGap / 2.0);
+	// The lists are locals, so the run takes them without a copy.
+	glyphs List[Glyph] = List(Glyph);
+	stops List[_Stop] = List(_Stop);
+	lines List[_TextLine] = List(_TextLine);
+	line _OpenLine(Int(1), Int(1));
+	pen Point = Point(0, 0);
+	next Int = Int(0);
 	loop(text:byteCount()) {
 		(i);
 		// The bytes inside a character start no glyph of their own.
-		guard(i <= offset);
-		c _Character = _decode(text, offset);
-		setting!_put(c.code, offset, font);
-		offset = offset + c.length;
+		guard(i <= next);
+		c _Character = _decode(text, next);
+		offset Int = next;
+		next = offset + c.length;
+		if(c.code == 10) {
+			stops!push(_Stop(offset, pen));
+			lines!push(line:ended(line.inked));
+			line = _OpenLine(glyphs:size() + 1, stops:size() + 1);
+			pen = Point(Px(Float(0)), pen.y + height);
+		}
+		guard(c.code == 10);
+		glyph _FontGlyph = font:_glyph(c.code);
+		advance Px = fontSize * glyph.advance;
+		// The word moves to a new line, and breaks there when the line is still too
+		// short for it. A width that is not a number breaks no line.
+		loop(2) {
+			guard(c.code == 32 or ~(width < pen.x + advance) or ~(Px(Float(0)) < pen.x));
+			breaks Bool = line.breaks;
+			if(breaks) {
+				// The part of the line after its last space moves down.
+				by Point = Point(~line.breakX, height);
+				loop(line.breakGlyph, glyphs:size()) {
+					(g);
+					origin Point = glyphs[g].origin + by;
+					glyphs[g].origin = origin;
+				}
+				loop(line.breakStop, stops:size()) {
+					(n);
+					at Point = stops[n].at + by;
+					stops[n].at = at;
+				}
+				pen = pen + by;
+				lines!push(line:ended(line.breakWidth));
+				moved _OpenLine = _OpenLine(line.breakGlyph, line.breakStop);
+				moved.inked = _larger(Px(Float(0)), line.inked - line.breakX);
+				line = moved;
+			}
+			if(~breaks) {
+				// The cursor may stand at the end of the line too.
+				stops!push(_Stop(offset, pen));
+				lines!push(line:ended(line.inked));
+				line = _OpenLine(glyphs:size() + 1, stops:size() + 1);
+				pen = Point(Px(Float(0)), pen.y + height);
+			}
+		}
+		stops!push(_Stop(offset, pen));
+		glyphs!push(Glyph(glyph.glyph, Point(pen.x, pen.y + ascent)));
+		pen = Point(pen.x + advance, pen.y);
+		if(c.code == 32) {
+			line!breakAfter(glyphs:size(), stops:size(), pen.x);
+		}
+		if(~(c.code == 32)) {
+			line.inked = pen.x;
+		}
 	}
-	setting.stops!push(_Stop(offset, setting.pen));
-	setting!_endLine();
+	stops!push(_Stop(next, pen));
+	lines!push(line:ended(line.inked));
 	widest Px = Px(Float(0));
-	in(setting.lines) {
-		(line);
-		widest = _larger(widest, line.width);
+	in(lines) {
+		(l);
+		widest = _larger(widest, l.width);
 	}
-	return init{
-		font = font.id;
-		fontSize;
-		glyphs = setting.glyphs;
-		size = Size(widest, setting.pen.y + setting.height);
-		lineHeight = setting.height;
-		_stops = setting.stops;
-		_lines = setting.lines;
-	}
+	return init{ font = font.id; fontSize; glyphs; size = Size(widest, pen.y + height); lineHeight = height; _stops = stops; _lines = lines; }
 }
 
-// The state while a text is laid out.
-type _Setting = struct {
-	glyphs List[Glyph];
-	stops List[_Stop];
-	lines List[_TextLine];
-	pen Point;
-	height Px;
-	ascent Px;
-	fontSize Px;
-	room Px;
+// The line that grows while a text is laid out.
+type _OpenLine = struct {
 	// The first glyph and stop of the line, and its width without the spaces at
 	// its end.
-	lineGlyph Int;
-	lineStop Int;
+	glyph Int;
+	stop Int;
 	inked Px;
 	// The place after the last space of the line: its glyph, its stop, its
 	// distance from the start, and the line's width before that space.
@@ -106,95 +147,27 @@ type _Setting = struct {
 	breakWidth Px;
 }
 
-_Setting(font Font, fontSize Px, room Px) => init{
-	glyphs = List(Glyph);
-	stops = List(_Stop);
-	lines = List(_TextLine);
-	pen = Point(0, 0);
-	height = font:lineHeight(fontSize);
-	ascent = fontSize * (font.ascent + font.lineGap / 2.0);
-	fontSize;
-	room;
-	lineGlyph = Int(1);
-	lineStop = Int(1);
+_OpenLine(glyph Int, stop Int) => init{
+	glyph;
+	stop;
 	inked = Px(Float(0));
 	breaks = Bool(false);
-	breakGlyph = Int(1);
-	breakStop = Int(1);
+	breakGlyph = glyph;
+	breakStop = stop;
 	breakX = Px(Float(0));
 	breakWidth = Px(Float(0));
 }
 
-// Adds the character `code`, which starts at the byte `offset`.
-Unit _put(this _Setting, code Int, offset Int, font Font) mut {
-	if(code == 10) {
-		this.stops!push(_Stop(offset, this.pen));
-		this!_endLine();
-		this.pen = Point(Px(Float(0)), this.pen.y + this.height);
-		return Unit();
-	}
-	glyph _FontGlyph = font:_glyph(code);
-	advance Px = this.fontSize * glyph.advance;
-	// The word moves to a new line, and breaks there when the line is still too
-	// short for it.
-	loop(2) {
-		if(~(code == 32) and this.room < this.pen.x + advance and Px(Float(0)) < this.pen.x) {
-			this!_wrap(offset);
-		}
-	}
-	this.stops!push(_Stop(offset, this.pen));
-	this.glyphs!push(Glyph(glyph.glyph, Point(this.pen.x, this.pen.y + this.ascent)));
-	this.pen = Point(this.pen.x + advance, this.pen.y);
-	if(code == 32) {
-		this.breaks = Bool(true);
-		this.breakGlyph = this.glyphs:size() + 1;
-		this.breakStop = this.stops:size() + 1;
-		this.breakX = this.pen.x;
-		this.breakWidth = this.inked;
-	}
-	if(~(code == 32)) {
-		this.inked = this.pen.x;
-	}
-	return Unit();
-}
+_TextLine ended(this _OpenLine, width Px) => _TextLine(this.glyph, this.stop, width);
 
-Unit _endLine(this _Setting) mut {
-	this.lines!push(_TextLine(this.lineGlyph, this.lineStop, this.inked));
-	this.lineGlyph = this.glyphs:size() + 1;
-	this.lineStop = this.stops:size() + 1;
-	this.inked = Px(Float(0));
-	this.breaks = Bool(false);
-	return Unit();
-}
-
-// Starts a new line before the character at the byte `offset`, and moves the part
-// of the line after its last space there.
-Unit _wrap(this _Setting, offset Int) mut {
-	if(~this.breaks) {
-		// The cursor may stand at the end of the line too.
-		this.stops!push(_Stop(offset, this.pen));
-		this!_endLine();
-		this.pen = Point(Px(Float(0)), this.pen.y + this.height);
-		return Unit();
-	}
-	by Point = Point(~this.breakX, this.height);
-	inked Px = _larger(Px(Float(0)), this.inked - this.breakX);
-	loop(this.breakGlyph, this.glyphs:size()) {
-		(i);
-		origin Point = this.glyphs[i].origin + by;
-		this.glyphs[i].origin = origin;
-	}
-	loop(this.breakStop, this.stops:size()) {
-		(i);
-		at Point = this.stops[i].at + by;
-		this.stops[i].at = at;
-	}
-	this.pen = this.pen + by;
-	this.lines!push(_TextLine(this.lineGlyph, this.lineStop, this.breakWidth));
-	this.lineGlyph = this.breakGlyph;
-	this.lineStop = this.breakStop;
-	this.inked = inked;
-	this.breaks = Bool(false);
+// Lets the line break after a space: the glyph number `glyph` and the stop number
+// `stop`, which ends `x` from the start of the line.
+Unit breakAfter(this _OpenLine, glyph Int, stop Int, x Px) mut {
+	this.breaks = Bool(true);
+	this.breakGlyph = glyph + 1;
+	this.breakStop = stop + 1;
+	this.breakX = x;
+	this.breakWidth = this.inked;
 	return Unit();
 }
 

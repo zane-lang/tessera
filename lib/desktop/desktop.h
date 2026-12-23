@@ -48,11 +48,12 @@ int32_t tessera_load_image(tessera_windows *windows, int32_t width, int32_t heig
 int32_t tessera_load_font(tessera_windows *windows, zane_bytes file);
 
 /* Opens a window of `width` by `height` logical pixels and calls `on_frame`
-   once per frame with `app`, the frame's events, the window's size in
-   logical pixels, its physical pixels per logical pixel and the time in
-   seconds, until the user closes the window. `on_frame` draws through
-   `tessera_present`. The result is empty, or why the window could not
-   be opened or drawn. */
+   for each frame: after events, after a change of the window, and at the time that
+   the app requested (`tessera_respond`). It passes `app`, the frame's events,
+   the window's size in logical pixels, its physical pixels per logical pixel and
+   the time in seconds. It returns when the user closes the window. `on_frame`
+   draws through `tessera_present`. The result is empty, or why the window could
+   not be opened or drawn. */
 zane_bytes tessera_run(void *app, zane_bytes title, double width, double height,
                        void (*on_frame)(void *app, zane_span events, double width, double height, double scale, double time));
 
@@ -75,8 +76,9 @@ void tessera_ask(tessera_windows *windows, int32_t action, zane_bytes title, zan
 
 /* Answers the requests that a frame made of the running window: the
    pointer's shape, a number of `Cursor`; `text` for the clipboard when
-   `copied`; and the clipboard's text, as a later event, when `paste`. */
-void tessera_respond(tessera_windows *windows, int32_t cursor, bool copied, zane_bytes text, bool paste);
+   `copied`; and the clipboard's text, as a later event, when `paste`. The next
+   frame begins after `wake` seconds, or sooner when an event arrives. */
+void tessera_respond(tessera_windows *windows, int32_t cursor, bool copied, zane_bytes text, bool paste, double wake);
 
 /* A view inside a window that a host owns. The host runs the event loop, and
    all of these functions run on the thread that runs the host's windows. Only
@@ -120,8 +122,15 @@ tessera_collected tessera_embedded_update(tessera_embedded *view);
 /* The next event collected. */
 tessera_event tessera_embedded_event(tessera_embedded *view);
 
+/* Returns true when the view needs a frame: when the last frame `asked` for one
+   by now, when the view has an event that `tessera_embedded_event` has not
+   returned, or when it does not show the last frame at its size. Returns false
+   while the view is closed or hidden. */
+bool tessera_embedded_is_due(tessera_embedded *view, bool asked);
+
 /* `tessera_pasted`, `tessera_dropped`, `tessera_picked`, `tessera_ask` and
-   `tessera_respond` for an embedded view. */
+   `tessera_respond` for an embedded view, whose host keeps the time of the next
+   frame. */
 zane_bytes tessera_embedded_pasted(tessera_embedded *view);
 zane_bytes tessera_embedded_dropped(tessera_embedded *view);
 zane_bytes tessera_embedded_picked(tessera_embedded *view);

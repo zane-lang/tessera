@@ -98,6 +98,15 @@ Px lineHeight(this Font, size Px) => size * (this.ascent + this.descent + this.l
 
 // The glyph that draws the code point `code`: glyph 0 when the font has none.
 _FontGlyph _glyph(this Font, code Int) {
+	// Most text is ASCII, and most fonts map every character from the space, 32,
+	// on, so the character's place in the list is known.
+	guess Int = code - 31;
+	if(0 < guess and guess <= this._glyphs:size()) {
+		near _FontGlyph = this._glyphs[guess];
+		if(near.code == code) {
+			return near;
+		}
+	}
 	low Int = Int(1);
 	high Int = this._glyphs:size();
 	// Each run halves the range, and 21 halvings cover every code point.

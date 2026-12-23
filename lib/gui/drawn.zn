@@ -19,9 +19,11 @@ Image(id Int, width Px, height Px) => init{ id; width; height; }
 /// and that order determines what paints on top.
 type Drawn = struct {
 	_items List[_Item];
+	// Whether the drawing or a child in it shows a popup.
+	_pops Bool;
 }
 
-Drawn() => init{ _items = List(_Item); }
+Drawn() => init{ _items = List(_Item); _pops = Bool(false); }
 
 // One entry of a draw list: a primitive, a child's drawing placed at a
 // rectangle, a popup, or a request to the runner. `_Child.drawn` leads back to
@@ -37,6 +39,8 @@ type _Item = variant {
 	copy String;
 	paste Unit;
 	files FileQuery;
+	// The seconds until the app has to draw again.
+	wake Float;
 }
 
 type _Child = struct {
@@ -420,6 +424,7 @@ Unit add(this Drawn, r Rect, child Drawn, opacity Float, scale Float) mut {
 	if(~r:isFinite() or ~_finite(scale) or ~(Float(0) < scale)) {
 		return Unit();
 	}
+	this._pops = this._pops or child._pops;
 	this._items!push(_Item.child(_Child(r, child, opacity, scale)));
 	return Unit();
 }
@@ -444,6 +449,7 @@ Unit _over(this Drawn, r Rect, child Drawn, modal Bool, opacity Float, opened Fl
 	if(~r:isFinite()) {
 		return Unit();
 	}
+	this._pops = Bool(true);
 	this._items!push(_Item.overlay(_Over(_Child(r, child, opacity, Float(1)), modal, opened)));
 	return Unit();
 }
@@ -485,6 +491,19 @@ Unit askForFiles(this Drawn, query FileQuery) mut {
 	return Unit();
 }
 
+/// Asks for another frame as soon as the display can show one. A widget calls it
+/// in every frame of an animation, because the runner draws only after an event
+/// or a request (design §5.4).
+Unit animate(this Drawn) mut => this!wake(Float(0));
+
+/// Asks for another frame after `seconds`, or sooner after an event or an earlier
+/// request. A widget that waits for a time to pass calls it in every frame of the
+/// wait. An infinite time requests no frame.
+Unit wake(this Drawn, seconds Float) mut {
+	this._items!push(_Item.wake(seconds));
+	return Unit();
+}
+
 /// Whether a widget in this drawing uses the wheel at the point `p`.
 Bool scrollsAt(this Drawn, p Point) {
 	found Bool = Bool(false);
@@ -493,61 +512,51 @@ Bool scrollsAt(this Drawn, p Point) {
 		found = found or match (item) {
 			r scrolling => r:contains(p);
 			c child => c.rect:contains(p) and c.drawn:scrollsAt((p + ~c.rect:origin()) / c.scale);
-			[prim, overlay, pointing, copy, paste, files] => Bool(false);
+			[prim, overlay, pointing, copy, paste, files, wake] => Bool(false);
 		}
 	}
 	return found;
 }
 
-// Flattening walks the tree once and gives every primitive in window
-// coordinates, its clip rectangle intersected with every ancestor's.
-type _Flat = struct {
-	prims List[Primitive];
-	popups List[_Placed];
-}
-
-_Flat() => init{ prims = List(Primitive); popups = List(_Placed); }
-
 /// The primitives of `this` in the order that a renderer paints them, in
 /// physical pixels of the window, at `scale` physical pixels per logical
 /// pixel. Each clip rectangle is already cut to those of the drawings around
-/// the primitive, and the popups come last. The edges of a rectangle and of an
-/// image lie at pixel edges, unless they are less than a pixel apart. A glyph's
-/// origin lies at a quarter of a pixel along the line and at a pixel's edge
-/// across it, or at a quarter of a pixel on both axes when the line is slanted.
+/// the primitive, a primitive whose clip rectangle is empty is left out, and the
+/// popups come last. The edges of a rectangle and of an image lie at pixel edges,
+/// unless they are less than a pixel apart. A glyph's origin lies at a quarter of
+/// a pixel along the line and at a pixel's edge across it, or at a quarter of a
+/// pixel on both axes when the line is slanted.
 List[Primitive] primitives(this Drawn, scale Float) {
-	out List[Primitive] = List(Primitive);
-	in(this:_flatten()) {
-		(p);
-		out!push(_snapped(_scaled(p, scale)));
+	// The walks append to these lists themselves, because a list that leaves the
+	// field of a struct is copied.
+	prims List[Primitive] = List(Primitive);
+	prims!_flatten(this, _Place.window(scale));
+	if(this._pops) {
+		popups List[_Placed] = List(_Placed);
+		popups!_gather(this, _Place.window(scale));
+		prims!_flattenAll(popups);
 	}
-	return out;
+	return prims;
 }
 
-List[Primitive] _flatten(this Drawn) {
-	out _Flat();
-	out!_walk(this, _Place.window());
-	out!_popupsFrom(Int(1));
-	return out.prims;
-}
-
-// Adds the popups from number `first`, in the order they were found. A popup
-// inside one of them joins the end of the list, and the next round adds it.
-Unit _popupsFrom(this _Flat, first Int) mut {
-	last Int = this.popups:size();
-	if(last < first) {
-		return Unit();
+// Appends the primitives of the popups, in the order they were found. The
+// popups inside them come after all of them, at every level.
+Unit _flattenAll(this List[Primitive], popups List[_Placed]) mut {
+	inner List[_Placed] = List(_Placed);
+	in(popups) {
+		(popup);
+		this!_flatten(popup.drawn, popup.at);
+		inner!_gather(popup.drawn, popup.at);
 	}
-	loop(first, last) {
-		(i);
-		popup _Placed = this.popups[i];
-		this!_walk(popup.drawn, popup.at);
+	if(0 < inner:size()) {
+		this!_flattenAll(inner);
 	}
-	return this!_popupsFrom(last + 1);
+	return Unit();
 }
 
 // Where a drawing lies in the window: its origin, its scale, the rectangle that
-// clips it, and its opacity.
+// clips it, and its opacity. The lengths are in physical pixels for a renderer,
+// and in logical pixels for `_Survey`, which passes the scale 1.
 type _Place = struct {
 	x Float;
 	y Float;
@@ -559,7 +568,7 @@ type _Place = struct {
 	opacity Float;
 }
 
-_Place.window() => init{ x = Float(0); y = Float(0); scale = Float(1); cx0 = ~_infinity(); cy0 = ~_infinity(); cx1 = _infinity(); cy1 = _infinity(); opacity = Float(1); }
+_Place.window(scale Float) => init{ x = Float(0); y = Float(0); scale; cx0 = ~_infinity(); cy0 = ~_infinity(); cx1 = _infinity(); cy1 = _infinity(); opacity = Float(1); }
 
 // The place of a child, clipped to its rectangle and to its parent's clip.
 _Place _inside(this _Place, c _Child) {
@@ -577,10 +586,9 @@ _Place _inside(this _Place, c _Child) {
 
 // The place of a popup, which nothing clips.
 _Place _above(this _Place, c _Child) {
-	open _Place = _Place.window();
+	open _Place = _Place.window(this.scale);
 	open.x = this.x + c.rect.x.value * this.scale;
 	open.y = this.y + c.rect.y.value * this.scale;
-	open.scale = this.scale;
 	open.opacity = this.opacity * c.opacity;
 	return open;
 }
@@ -602,23 +610,47 @@ _Placed _popup(at _Place, o _Over) {
 	return _Placed(c.drawn, place, Rect(Px(place.x), Px(place.y), c.rect.width * at.scale, c.rect.height * at.scale), o.modal, o.opened);
 }
 
-Unit _walk(this _Flat, d Drawn, at _Place) mut {
+// Appends the primitives of `d`, which lies at `at`, without its popups. One
+// walk takes every primitive to physical pixels of the window and cuts its clip
+// rectangle to those around it.
+Unit _flatten(this List[Primitive], d Drawn, at _Place) mut {
 	in(d._items) {
 		(item);
 		done Unit = match (item) {
 			p prim {
-				this.prims!push(_moved(p, at));
+				q Primitive = _moved(p, at);
+				if(q.cx0 < q.cx1 and q.cy0 < q.cy1) {
+					this!push(q);
+				}
 				return Unit();
 			}
 			c child {
-				this!_walk(c.drawn, at:_inside(c));
+				this!_flatten(c.drawn, at:_inside(c));
+				return Unit();
+			}
+			[overlay, pointing, scrolling, copy, paste, files, wake] => Unit();
+		}
+	}
+	return Unit();
+}
+
+// Appends the popups of `d`, which lies at `at`, but not those inside a popup.
+Unit _gather(this List[_Placed], d Drawn, at _Place) mut {
+	if(~d._pops) {
+		return Unit();
+	}
+	in(d._items) {
+		(item);
+		done Unit = match (item) {
+			c child {
+				this!_gather(c.drawn, at:_inside(c));
 				return Unit();
 			}
 			o overlay {
-				this.popups!push(_popup(at, o));
+				this!push(_popup(at, o));
 				return Unit();
 			}
-			[pointing, scrolling, copy, paste, files] => Unit();
+			[prim, pointing, scrolling, copy, paste, files, wake] => Unit();
 		}
 	}
 	return Unit();
@@ -641,5 +673,5 @@ Primitive _moved(from Primitive, at _Place) {
 	q.cy1 = math$min(p.cy1 + at.y, at.cy1);
 	q.first = p.first:fade(at.opacity);
 	q.last = p.last:fade(at.opacity);
-	return q;
+	return _snapped(q);
 }

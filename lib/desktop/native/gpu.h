@@ -47,4 +47,8 @@ void tessera_gpu_resize(tessera_gpu *gpu, uint32_t width, uint32_t height);
 /* Draws `quads` into the window's surface. */
 void tessera_gpu_present(tessera_gpu *gpu, zane_span quads);
 
+/* The seconds until the caller has to draw again because the window does not show
+   the last frame, or infinity when it does. */
+double tessera_gpu_retry(const tessera_gpu *gpu);
+
 #endif

@@ -130,6 +130,40 @@ Bool shows(this Editor, size gui$Size, scale Float, width Int, height Int) mut {
 	return Bool(false);
 }
 
+/// Draws `d` from the time `from` whenever the view needs a frame, until it needs
+/// none for a tenth of a second, or for three seconds.
+Bool settles(this Editor, d gui$Drawn, from Float) mut {
+	rested Int = Int(0);
+	loop(300) {
+		(i);
+		if(rested < 10) {
+			time Float = from + Float(i) * 0.01;
+			rested = rested + 1;
+			if(this.view!desktop$isDue(time)) {
+				rested = Int(0);
+				this.view!desktop$input(time);
+				if(~this!draw(d)) {
+					return Bool(false);
+				}
+			}
+			this._host!_wait();
+		}
+	}
+	return rested == 10;
+}
+
+/// Whether the view needs a frame at `time` within three seconds.
+Bool becomesDue(this Editor, time Float) mut {
+	loop(300) {
+		(i);
+		if(this.view!desktop$isDue(time)) {
+			return Bool(true);
+		}
+		this._host!_wait();
+	}
+	return Bool(false);
+}
+
 Bool near(a List[U8], b List[U8]) {
 	if(~(a:size() == b:size())) {
 		return Bool(false);

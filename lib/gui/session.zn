@@ -1,6 +1,7 @@
 package gui;
 
 import std.core$;
+import std.math;
 
 /// What a runner keeps from one frame to the next: the pointer, the modifier
 /// keys, the number of releases of a mouse button, the time, and the popups that the last frame showed. A runner makes
@@ -17,9 +18,19 @@ type Session = struct {
 	_popups List[_Popup];
 	// Whether the user has a file dialog open.
 	_asking Bool;
+	// The window's size in the last frame.
+	_window Size;
+	// Whether the last input held an event or a new window size, which one more
+	// frame follows.
+	_stirred Bool;
+	// Whether the last frame needed another frame within `_restAfter()`.
+	_moving Bool;
 }
 
-Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _releases = _Releases(); _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); }
+// A rest begins after a frame that needs no other frame within this many seconds.
+Float _restAfter() => Float(0.1);
+
+Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _releases = _Releases(); _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); _window = Size(0, 0); _stirred = Bool(true); _moving = Bool(true); }
 
 /// A new session for the same widgets, as for a window that closed and opens
 /// again. A press that a widget still holds from the old window ends.
@@ -36,10 +47,12 @@ Bool isAsking(this Session) => this._asking;
 
 /// The input of the next frame in a window of the size `window`. `time` is the
 /// frame's time in seconds, of any clock that never runs backwards. The first
-/// frame has a delta of 0.
+/// frame has a delta of 0, and so has a frame that ends a rest: a time in which
+/// the runner drew nothing, because the frame before needed no other within a
+/// tenth of a second.
 Input input(this Session, events List[Event], window Size, time Float) mut {
 	delta Float = Float(0);
-	if(this._timed) {
+	if(this._timed and this._moving) {
 		delta = time - this._time;
 	}
 	admitted List[Event] = this!_admitted(events);
@@ -53,6 +66,8 @@ Input input(this Session, events List[Event], window Size, time Float) mut {
 	this._pointer = input:pointer();
 	this._modifiers = input:modifiers();
 	this._time = time;
+	this._stirred = 0 < events:size() or ~this._timed or ~(this._window.width == window.width and this._window.height == window.height);
+	this._window = window;
 	this._timed = Bool(true);
 	return input;
 }
@@ -79,23 +94,46 @@ Bool _isAnswer(e Event) => match (e) {
 }
 
 /// Records the popups of the drawing `d`, which the user sees now, and returns
-/// the requests of its widgets.
+/// the requests of its widgets. One more frame follows a frame with an event, a
+/// new window size or a change of the popups, because a widget that drew before
+/// the change shows it only then.
 Requests shown(this Session, d Drawn) mut {
 	found _Survey(this._pointer);
-	found!_walk(d, _Place.window());
+	found!_walk(d, _Place.window(Float(1)));
 	found!_popupsFrom(Int(1));
-	this._popups = List(_Popup);
+	popups List[_Popup] = List(_Popup);
 	in(found.popups) {
 		(popup);
-		this._popups!push(_Popup(popup.rect, popup.modal, popup.opened));
+		popups!push(_Popup(popup.rect, popup.modal, popup.opened));
 	}
 	asked Requests = found.asked;
+	if(this._stirred or ~_samePopups(popups, this._popups)) {
+		asked.wake = Float(0);
+	}
+	this._moving = asked.wake <= _restAfter();
+	this._popups = popups;
 	asking Bool = this._asking;
 	if(asking) {
 		asked.files = List(FileQuery);
 	}
 	this._asking = asking or 0 < asked.files:size();
 	return asked;
+}
+
+Bool _samePopups(a List[_Popup], b List[_Popup]) {
+	if(~(a:size() == b:size())) {
+		return Bool(false);
+	}
+	loop(a:size()) {
+		(i);
+		one Rect = a[i].rect;
+		other Rect = b[i].rect;
+		same Bool = one.x == other.x and one.y == other.y and one.width == other.width and one.height == other.height;
+		if(~same or ~(a[i].opened == b[i].opened) or a[i].modal and ~b[i].modal or b[i].modal and ~a[i].modal) {
+			return Bool(false);
+		}
+	}
+	return Bool(true);
 }
 
 /// The requests that the widgets of a frame make of the runner.
@@ -109,9 +147,12 @@ type Requests = struct {
 	paste Bool;
 	// The question for a file dialog, or an empty list.
 	files List[FileQuery];
+	// The most seconds until the next frame: 0 for a frame as soon as the display
+	// can show one, and infinity when only an event needs one.
+	wake Float;
 }
 
-Requests() => init{ cursor = Cursor.arrow; copied = Bool(false); text = String(""); paste = Bool(false); files = List(FileQuery); }
+Requests() => init{ cursor = Cursor.arrow; copied = Bool(false); text = String(""); paste = Bool(false); files = List(FileQuery); wake = _infinity(); }
 
 // Collects the popups and the requests of a drawing.
 type _Survey = struct {
@@ -154,13 +195,19 @@ Unit _walk(this _Survey, d Drawn, at _Place) mut {
 				this.asked.files = List([query]);
 				return Unit();
 			}
+			seconds wake {
+				if(seconds < this.asked.wake) {
+					this.asked.wake = math$max(seconds, Float(0));
+				}
+				return Unit();
+			}
 			[prim, scrolling] => Unit();
 		}
 	}
 	return Unit();
 }
 
-// Collects from the popups from number `first`, as `_Flat` adds them. A popup
+// Collects from the popups from number `first`, as `_flattenAll` adds them. A popup
 // covers the pointer shapes beneath it.
 Unit _popupsFrom(this _Survey, first Int) mut {
 	last Int = this.popups:size();
