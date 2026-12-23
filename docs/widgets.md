@@ -25,9 +25,9 @@ Zane has no dynamic dispatch, so no container can hold a list of children of dif
 
 - A **layout** has no state. It takes the children's sizes and returns one rectangle per child, as `layout$Row` does.
 - A **frame** draws a decoration around one child and returns the child's rectangle. `Box` is a frame.
-- A **stateful container** also handles input and keeps state, such as a scroll offset or the number of the open page. It returns the rectangles of the visible children, and the parent draws the children there.
+- A **stateful container** also handles input and keeps state, such as a scroll offset or the number of the open page. It holds one child, whose type is its type argument, as in `Scroll[TrackList]`, and draws it through a kind that requires `size` and `draw`.
 
-In all three kinds, the parent's own code draws each child.
+The parent's own code draws the children of a layout and of a frame.
 
 ## 3. Tessera: layouts
 
@@ -89,11 +89,11 @@ In all three kinds, the parent's own code draws each child.
 
 | Widget | Purpose | Stage |
 | --- | --- | --- |
-| `Clickable` | The hover, hold and click state of a rectangle; it draws nothing, and `Button` will build on it | 1 |
-| `Draggable` | The drag state of a rectangle; it draws nothing, and sliders, scroll bars, dividers and knobs build on it | 1 |
-| `Button` | A caption in a `Box`; its click state is to move into `Clickable` | exists, to be extended |
+| `Clickable` | The hover, hold and click state of a rectangle; it draws nothing, and `Button` builds on it | exists |
+| `Draggable` | The drag state of a rectangle; it draws nothing, and sliders, scroll bars, dividers and knobs build on it | exists |
+| `Button` | A caption in a `Box` | exists |
 | `Toggle` | An on-off switch | exists |
-| `TextField` | One line of text to edit; it gains selection and the clipboard | exists, to be extended |
+| `TextField` | One line of text to edit, with selection and the clipboard | exists |
 | `Checkbox` | A box with a check mark, and a third state for a mixed selection | 1 |
 | `Radio` | A group of options of which one is chosen | 1 |
 | `Slider` | A value on a line, horizontal or vertical | 1 |
@@ -166,14 +166,7 @@ A password field is a `TextField` that draws a dot for each character, and a sea
 
 | Missing feature | Needed by |
 | --- | --- |
-| Modifier keys in `gui$Input`; pugl reports them, and `gui` drops them | Fine drags, selection in text, selection of several rows |
-| A click count, or the time of each event | Reset by double-click, selecting a word |
-| The clipboard; pugl offers it | `TextField`, `TextArea`, `ValueBox` |
-| The shape of the mouse pointer; pugl offers it | Text fields, `Split`, `Link`, drags |
-| A method of `gui$Input` that removes a wheel event after a child has used it | A `Scroll` inside a `Scroll`, a knob inside a `Scroll` |
 | Line wrapping in `gui$TextRun` | `Text`, `TextArea`, `Tooltip` |
-| Drawing outside a widget's rectangle | `Select`, `Menu`, `Combo`, `Tooltip`, `Popover` |
-| Opacity for a whole child drawing | Fades in `Dialog`, `Toast`, disabled controls |
 | A rule for moving the keyboard focus | Tab in forms, control by keyboard |
 | A filled path | `Waveform`, `Spectrum`, `Envelope`, `Icon` |
 | Gesture events in `clap`, which mark a drag's start and end; design §7.2 of `clap` defers them | Every control tied to a parameter |
@@ -181,21 +174,16 @@ A password field is a `TextField` that draws a dot for each character, and a sea
 | The OS's dialog for opening and saving a file | `PresetBar`, samplers |
 | Values from the audio thread to the GUI; `ParamsKind` carries parameters alone | Every display in §8 |
 
-**Popups use an overlay list.** This part is decided. `gui$Drawn` gains a list of overlays, and a widget adds one with a command such as `d!overlay(r, child)`, where `r` is in the widget's own coordinates and may lie outside the widget. `d!add` moves a child's overlays with the child and does not clip them. The renderer paints the overlays after everything else, in the order in which the widgets added them, so a submenu covers its menu. A popup ends at the window's edge, so a popup widget needs the window's rectangle to choose a side with enough space.
-
-**Clicks on a popup.** This part is a proposal. A widget drawn before the popup's owner has already read the frame's input, so the owner cannot mask the input for that widget. The runner can: it keeps the rectangles of the overlays it painted last, and puts them into the next frame's `gui$Input`. The user clicked on what the last frame showed, so those rectangles match what the user aimed at. `input:within` shifts them like every other position, and the queries ignore a press, a wheel event or the pointer inside them. The owner reads the popup's events through a separate query. A prototype has to settle how that query recognizes the owner's overlay when two popups overlap.
-
 One part still needs a design decision before the displays of `clap` start:
 
 - **Audio data for displays.** The audio thread must hand levels and samples to the GUI without waiting. `clap` needs a new requirement for it beside `params` and `show`.
 
 ## 11. Order of work
 
-1. Give clap's `Knob` a style, and add `Clickable`, `Draggable` and `Text`.
-2. Add modifier keys, click counts, wheel handling and the pointer's shape to the input, and add the overlay list to `gui$Drawn`.
-3. Add the other stage 1 widgets of tessera.
-4. Add gestures and audio data to `clap`, then its stage 1 widgets.
-5. Add stage 2 by demand, and stage 3 when a program needs it.
+1. Add line wrapping, `Text` and the other stage 1 widgets of tessera.
+2. Add the widgets of stages 2 and 3 to tessera, each after the feature of §10 that it needs.
+3. Give clap's `Knob` a style, and add gestures and audio data to `clap`.
+4. Add the widgets of `clap`, in the order of their stages.
 
 ## 12. Research
 

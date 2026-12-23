@@ -44,6 +44,8 @@ kind FieldStyle = Type;
 Box field(this FieldStyle, state State);
 Color fieldInk(this FieldStyle, state State);
 Color caret(this FieldStyle);
+/// The colour behind the selected text.
+Color selection(this FieldStyle);
 /// Lays out the field's line of text, and so chooses its font and size.
 TextRun text(this FieldStyle, text String);
 
@@ -118,3 +120,4 @@ Box field(this DefaultStyle, state State) {
 
 Color fieldInk(this DefaultStyle, state State) => this.theme.ink;
 Color caret(this DefaultStyle) => this.theme.accent;
+Color selection(this DefaultStyle) => this.theme.accent:fade(Float(0.35));

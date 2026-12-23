@@ -45,14 +45,19 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	host!move(first, 30, 45);
 	host!button(first, 30, 45, Bool(true));
 	host!button(first, 60, 45, Bool(false));
+	host!button(first, 30, 45, Bool(true));
+	host!button(first, 30, 45, Bool(false));
+	host!button(first, 30, 45, Bool(true));
 	host!key(first);
+	host!control(first, Bool(true));
+	host!control(first, Bool(false));
 	log String = String("");
 	input gui$Input = editor.view!desktop$input(Float(2.5));
 	in(input.events) {
 		(e);
 		log = log + told(e) + " ";
 	}
-	checks!check(log == "motion 20,30 press 20,30 release 40,30 key 97 text a ", "the events arrive in order and in logical pixels, not " + log);
+	checks!check(log == "motion 20,30 press 20,30 1 release 40,30 1 press 20,30 2 release 20,30 2 press 20,30 3 key 97 text a control key 1114144 none key 1114144 ", "the events arrive in order and in logical pixels, not " + log);
 	checks!check(input:gui$delta() == 0.5, "the delta is the time since the last input");
 	checks!check(input:gui$pointer().x.value == 20.0, "the pointer follows the motions");
 	checks!check(editor.view!desktop$input(Float(3)).events:size() == 0, "each event arrives once");
@@ -64,6 +69,28 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	second.view!desktop$setScale(Float(1));
 	checks!check(second!open(large), "a second view opens beside the first");
 	checks!check(second!shows(large, Float(1), 180, 120), "the second view shows its drawing");
+
+	// One view copies a text, and the other pastes it.
+	copying gui$Drawn = scene(small);
+	copying!gui$copy("Größe 1");
+	checks!check(editor!draw(copying), "a view that copies draws");
+	asking gui$Drawn = scene(large);
+	asking!gui$paste();
+	second!draw(asking);
+	text String = String("");
+	// The view that copied the text hands it out while it handles its events.
+	loop(100) {
+		(i);
+		if(text == "") {
+			editor.view!desktop$input(Float(4));
+			text = pastedIn(second.view!desktop$input(Float(4)));
+			host!_wait();
+		}
+	}
+	checks!check(text == "Größe 1", "a copied text arrives in the other view, not '" + text + "'");
+	pointing gui$Drawn = scene(small);
+	pointing!gui$cursor(gui$Rect(0, 0, small), gui$Cursor.text);
+	checks!check(editor!draw(pointing), "a view that sets the pointer's shape draws");
 	host!raise(editor.parent);
 	checks!check(editor!shows(small, Float(1.5), 150, 120), "the first view still draws");
 
@@ -72,7 +99,7 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	host!_wait();
 	checks!check(~host!visible(first), "a view hides without another frame");
 	checks!check(editor!draw(scene(small)), "a hidden view does not fail to draw");
-	editor.view!desktop$input(Float(4));
+	editor.view!desktop$input(Float(4.5));
 	checks!check(editor.view!desktop$isOpen(), "a hidden view stays open");
 	editor.view!desktop$setHidden(Bool(false));
 	editor.view!desktop$input(Float(5));

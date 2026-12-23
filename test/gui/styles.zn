@@ -46,6 +46,7 @@ gui$Color toggleTrack(this Paper, state gui$State) {
 gui$TextRun text(this Paper, text String) => this.base:gui$text(text);
 gui$Color fieldInk(this Paper, state gui$State) => ink();
 gui$Color caret(this Paper) => warm();
+gui$Color selection(this Paper) => accent();
 
 gui$Box field(this Paper, state gui$State) {
 	left gui$Px = gui$Px(Float(8));

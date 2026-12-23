@@ -14,6 +14,7 @@ type Host = #extern{ cType = "test_host"; global = "test_windows"; }
 @primitives$Unit _move(this Host, view @primitives$I64, x @primitives$I32, y @primitives$I32) mut foreign "test_move";
 @primitives$Unit _button(this Host, view @primitives$I64, x @primitives$I32, y @primitives$I32, down @primitives$Bool) mut foreign "test_button";
 @primitives$Unit _key(this Host, view @primitives$I64) mut foreign "test_key";
+@primitives$Unit _control(this Host, view @primitives$I64, down @primitives$Bool) mut foreign "test_control";
 @primitives$Bool _visible(this Host, view @primitives$I64) mut foreign "test_visible";
 @primitives$I32 _width(this Host, view @primitives$I64) mut foreign "test_width";
 @primitives$String _pixels(this Host, window @primitives$I64, width @primitives$I32, height @primitives$I32) mut foreign "test_pixels";
@@ -41,6 +42,10 @@ Unit button(this Host, view Int, x Int, y Int, down Bool) mut {
 }
 Unit key(this Host, view Int) mut {
 	this!_key(view);
+	return Unit();
+}
+Unit control(this Host, view Int, down Bool) mut {
+	this!_control(view, down);
 	return Unit();
 }
 Bool visible(this Host, view Int) mut => Bool(this!_visible(view));
@@ -124,13 +129,35 @@ Bool near(a List[U8], b List[U8]) {
 	return Bool(true);
 }
 
+/// The text of the clipboard that `input` brings.
+String pastedIn(input gui$Input) {
+	all String = String("");
+	in(input.events) {
+		(e);
+		all = all + match (e) {
+			t paste => t;
+			[motion, press, release, wheel, key, text, modifiers] => String("");
+		}
+	}
+	return all;
+}
+
 String told(e gui$Event) => match (e) {
 	p motion => "motion " + _at(p);
-	c press => "press " + _at(c.at);
-	c release => "release " + _at(c.at);
+	c press => "press " + _at(c.at) + " " + String(c.count);
+	c release => "release " + _at(c.at) + " " + String(c.count);
 	p wheel => "wheel " + _at(p);
 	k key => "key " + String(k.code);
 	t text => "text " + t;
+	t paste => "paste " + t;
+	m modifiers => _held(m);
+}
+
+String _held(m gui$Modifiers) {
+	if(m.control and m.shortcut and ~m.shift) {
+		return String("control");
+	}
+	return String("none");
 }
 
 String _at(p gui$Point) => String(Int.truncate(p.x.value)) + "," + String(Int.truncate(p.y.value));

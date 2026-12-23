@@ -88,6 +88,7 @@ static void run(window *w, tessera_windows *windows, const char *title, double w
   puglSetViewString(v->view, PUGL_WINDOW_TITLE, title);
   if (!tessera_view_open(v, windows, width, height, true, error)) return;
   windows->window = v->gpu;
+  windows->view = v;
   puglShow(v->view, PUGL_SHOW_RAISE);
   /* Each update draws one frame, which waits for the display when it
      presents. `wait` paces the loop where nothing else does. */
@@ -99,6 +100,7 @@ static void run(window *w, tessera_windows *windows, const char *title, double w
     wait = !w->drew ? FRAME_PERIOD : left > 0.0 ? fmax(left, SHORTEST_WAIT) + EARLY_RETURN : 0.0;
   }
   windows->window = NULL;
+  windows->view = NULL;
   const char *reported = tessera_gpu_error(v->gpu);
   if (reported != NULL) snprintf(error, TESSERA_ERROR, "%s", reported);
 }
@@ -117,4 +119,10 @@ zane_bytes tessera_run(void *app, zane_bytes title, double width, double height,
   tessera_view_close(&w.view);
   free(name);
   return tessera_reason(error);
+}
+
+zane_bytes tessera_pasted(tessera_windows *windows) { return windows->view != NULL ? tessera_view_pasted(windows->view) : tessera_reason(""); }
+
+void tessera_respond(tessera_windows *windows, int32_t cursor, bool copied, zane_bytes text, bool paste) {
+  if (windows->view != NULL) tessera_view_respond(windows->view, cursor, copied, text, paste);
 }

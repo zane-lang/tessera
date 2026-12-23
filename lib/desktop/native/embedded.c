@@ -237,6 +237,15 @@ tessera_event tessera_embedded_event(tessera_embedded *e) {
   return e->next_event < v->event_count ? v->events[e->next_event++] : (tessera_event){0};
 }
 
+zane_bytes tessera_embedded_pasted(tessera_embedded *e) { return tessera_view_pasted(&e->view); }
+
+void tessera_embedded_respond(tessera_embedded *e, int32_t cursor, bool copied, zane_bytes text, bool paste) {
+  if (!is_open(e)) return;
+  guard(e);
+  tessera_view_respond(&e->view, cursor, copied, text, paste);
+  unguard();
+}
+
 /* `present` draws into this view until `tessera_embedded_end`, so no other
    view of the same `tessera_windows` may begin before then. */
 bool tessera_embedded_begin(tessera_embedded *e) {

@@ -24,6 +24,9 @@ void test_button(test_host *host, int64_t view, int32_t x, int32_t y, bool down)
 /* Sends `view` the press of the key that types `a` without a modifier. */
 void test_key(test_host *host, int64_t view);
 
+/* Sends `view` the press or the release of the left Control key. */
+void test_control(test_host *host, int64_t view, bool down);
+
 bool test_visible(test_host *host, int64_t view);
 int32_t test_width(test_host *host, int64_t view);
 

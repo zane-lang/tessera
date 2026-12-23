@@ -24,7 +24,15 @@ void *tessera_metal_layer(const PuglView *view);
 #define LINE_HEIGHT 48.0
 
 /* `kind` of `tessera_event`. */
-enum { MOTION = 1, PRESS, RELEASE, WHEEL, KEY_DOWN, KEY_UP, TEXT };
+enum { MOTION = 1, PRESS, RELEASE, WHEEL, KEY_DOWN, KEY_UP, TEXT, PASTE, MODIFIERS };
+
+/* `modifiers` of `tessera_event`. */
+enum { SHIFT = 1, CONTROL = 2, ALT = 4, COMMAND = 8, SHORTCUT = 16 };
+
+/* A press this many seconds after the press before it, and this many logical pixels
+   from it, counts as one more click. */
+#define CLICK_TIME 0.5
+#define CLICK_DISTANCE 4.0
 
 static void add_event(tessera_view *v, int32_t kind, int32_t code, double x, double y) {
   if (v->event_count == v->event_capacity) {
@@ -33,7 +41,94 @@ static void add_event(tessera_view *v, int32_t kind, int32_t code, double x, dou
     if (grown == NULL) abort();
     v->events = grown;
   }
-  v->events[v->event_count++] = (tessera_event){kind, code, x, y};
+  int32_t count = kind == PRESS || kind == RELEASE ? v->clicks : 0;
+  v->events[v->event_count++] = (tessera_event){kind, code, v->modifiers, count, x, y};
+}
+
+/* Records the modifier keys of `state`, a set of `PuglMod`, and adds an event
+   when they changed. */
+static void set_modifiers(tessera_view *v, uint32_t state) {
+#if defined(__APPLE__)
+  const uint32_t shortcut = PUGL_MOD_SUPER;
+#else
+  const uint32_t shortcut = PUGL_MOD_CTRL;
+#endif
+  int32_t now = (state & PUGL_MOD_SHIFT ? SHIFT : 0) | (state & PUGL_MOD_CTRL ? CONTROL : 0) | (state & PUGL_MOD_ALT ? ALT : 0) |
+                (state & PUGL_MOD_SUPER ? COMMAND : 0) | (state & shortcut ? SHORTCUT : 0);
+  if (now == v->modifiers) return;
+  v->modifiers = now;
+  add_event(v, MODIFIERS, 0, 0, 0);
+}
+
+/* The state after a key event. X11 reports the state before the event, so
+   the event of a modifier key itself lacks its own change. */
+static uint32_t state_after(const PuglKeyEvent *event) {
+  uint32_t own = 0;
+  if (event->key == PUGL_KEY_SHIFT_L || event->key == PUGL_KEY_SHIFT_R) own = PUGL_MOD_SHIFT;
+  if (event->key == PUGL_KEY_CTRL_L || event->key == PUGL_KEY_CTRL_R) own = PUGL_MOD_CTRL;
+  if (event->key == PUGL_KEY_ALT_L || event->key == PUGL_KEY_ALT_R) own = PUGL_MOD_ALT;
+  if (event->key == PUGL_KEY_SUPER_L || event->key == PUGL_KEY_SUPER_R) own = PUGL_MOD_SUPER;
+  return event->type == PUGL_KEY_PRESS ? event->state | own : event->state & ~own;
+}
+
+static void count_click(tessera_view *v, int32_t button, double x, double y, double time) {
+  bool again = button == v->pressed_button && time - v->pressed_at <= CLICK_TIME && fabs(x - v->pressed_x) <= CLICK_DISTANCE &&
+               fabs(y - v->pressed_y) <= CLICK_DISTANCE;
+  v->clicks = again ? v->clicks + 1 : 1;
+  v->pressed_button = button;
+  v->pressed_at = time;
+  v->pressed_x = x;
+  v->pressed_y = y;
+}
+
+/* Accepts plain text from the clipboard. */
+static void accept_text(tessera_view *v, const PuglDataOfferEvent *offer) {
+  uint32_t count = puglGetNumClipboardTypes(v->view, offer->clipboard);
+  for (uint32_t i = 0; i < count; i++) {
+    const char *type = puglGetClipboardType(v->view, offer->clipboard, i);
+    if (type == NULL || strcmp(type, "text/plain") != 0) continue;
+    puglAcceptOffer(v->view, offer, i, PUGL_DATA_ACTION_COPY, 0, 0, 0, 0);
+    return;
+  }
+}
+
+static void take_text(tessera_view *v, const PuglDataEvent *data) {
+  if (data->clipboard != PUGL_CLIPBOARD_GENERAL) return;
+  size_t size = 0;
+  const char *text = puglGetClipboard(v->view, data->clipboard, data->typeIndex, &size);
+  /* Some systems count the 0 that ends the text. */
+  while (text != NULL && size > 0 && text[size - 1] == 0) size--;
+  if (text == NULL || size == 0) return;
+  char *copy = realloc(v->pasted, size);
+  if (copy == NULL) abort();
+  memcpy(copy, text, size);
+  v->pasted = copy;
+  v->pasted_size = size;
+  add_event(v, PASTE, 0, 0, 0);
+}
+
+static zane_bytes copy_bytes(const char *text, size_t size) {
+  zane_bytes out = {0, size};
+  if (size == 0) return out;
+  uint8_t *bytes = zane_bytes_alloc(size);
+  memcpy(bytes, text, size);
+  out.data = bytes;
+  return out;
+}
+
+zane_bytes tessera_view_pasted(const tessera_view *v) { return copy_bytes(v->pasted, v->pasted_size); }
+
+void tessera_view_respond(tessera_view *v, int32_t cursor, bool copied, zane_bytes text, bool paste) {
+  /* The numbers of `Cursor`. */
+  static const PuglCursor shapes[] = {PUGL_CURSOR_ARROW, PUGL_CURSOR_CARET,      PUGL_CURSOR_CROSSHAIR, PUGL_CURSOR_HAND,
+                                      PUGL_CURSOR_NO,    PUGL_CURSOR_LEFT_RIGHT, PUGL_CURSOR_UP_DOWN,   PUGL_CURSOR_ALL_SCROLL};
+  if (v->view == NULL) return;
+  if (cursor != v->cursor && cursor >= 0 && (size_t)cursor < sizeof shapes / sizeof *shapes) {
+    puglSetCursor(v->view, shapes[cursor]);
+    v->cursor = cursor;
+  }
+  if (copied) puglSetClipboard(v->view, PUGL_CLIPBOARD_GENERAL, "text/plain", text.size > 0 ? (const void *)text.data : "", text.size);
+  if (paste) puglPaste(v->view);
 }
 
 /* The code of a pugl key in `KeyPress`. A key that types a character has the
@@ -61,26 +156,42 @@ void tessera_view_event(tessera_view *v, const PuglEvent *event) {
       v->height = event->configure.height;
       break;
     case PUGL_MOTION:
+      set_modifiers(v, event->motion.state);
       add_event(v, MOTION, 0, event->motion.x / v->scale, event->motion.y / v->scale);
       break;
     case PUGL_BUTTON_PRESS:
     case PUGL_BUTTON_RELEASE:
       if (event->type == PUGL_BUTTON_PRESS) puglGrabFocus(v->view);
+      set_modifiers(v, event->button.state);
+      if (event->type == PUGL_BUTTON_PRESS)
+        count_click(v, button_number(event->button.button), event->button.x / v->scale, event->button.y / v->scale, event->button.time);
       if (button_number(event->button.button) != 0)
         add_event(v, event->type == PUGL_BUTTON_PRESS ? PRESS : RELEASE, button_number(event->button.button), event->button.x / v->scale,
                   event->button.y / v->scale);
       break;
     case PUGL_SCROLL:
+      set_modifiers(v, event->scroll.state);
       /* pugl counts up as positive, and `Event.wheel` down. */
       add_event(v, WHEEL, 0, event->scroll.dx * LINE_HEIGHT, -event->scroll.dy * LINE_HEIGHT);
       break;
     case PUGL_KEY_PRESS:
     case PUGL_KEY_RELEASE:
+      set_modifiers(v, state_after(&event->key));
       if (event->key.key != 0) add_event(v, event->type == PUGL_KEY_PRESS ? KEY_DOWN : KEY_UP, key_code(event->key.key), 0, 0);
       break;
     case PUGL_TEXT:
       /* Enter, Backspace and other control characters are keys, not text. */
       if (event->text.character >= 32 && event->text.character != 127) add_event(v, TEXT, (int32_t)event->text.character, 0, 0);
+      break;
+    case PUGL_FOCUS_OUT:
+      /* The keys the user lets go of now reach another window. */
+      set_modifiers(v, 0);
+      break;
+    case PUGL_DATA_OFFER:
+      if (event->offer.clipboard == PUGL_CLIPBOARD_GENERAL) accept_text(v, &event->offer);
+      break;
+    case PUGL_DATA:
+      take_text(v, &event->data);
       break;
     default:
       break;
@@ -156,14 +267,8 @@ void tessera_view_close(tessera_view *v) {
   if (v->view != NULL) puglFreeView(v->view);
   if (v->world != NULL) puglFreeWorld(v->world);
   free(v->events);
+  free(v->pasted);
   *v = (tessera_view){.scale = 1.0, .host_scale = v->host_scale};
 }
 
-zane_bytes tessera_reason(const char *text) {
-  zane_bytes out = {0, strlen(text)};
-  if (out.size == 0) return out;
-  uint8_t *bytes = zane_bytes_alloc(out.size);
-  memcpy(bytes, text, out.size);
-  out.data = bytes;
-  return out;
-}
+zane_bytes tessera_reason(const char *text) { return copy_bytes(text, strlen(text)); }

@@ -20,6 +20,16 @@ typedef struct tessera_view {
   double scale;
   /* The scale the host set, or 0 for the window system's. */
   double host_scale;
+  /* The modifier keys the user holds, as in `tessera_event`. */
+  int32_t modifiers;
+  /* The last press: when, where, of which button, and the clicks so far. */
+  double pressed_at, pressed_x, pressed_y;
+  int32_t pressed_button, clicks;
+  /* The clipboard's text of the last paste. */
+  char *pasted;
+  size_t pasted_size;
+  /* The pointer's shape. */
+  int32_t cursor;
 } tessera_view;
 
 /* Connects to the window system and makes a view, not open yet, whose events
@@ -35,6 +45,12 @@ bool tessera_view_open(tessera_view *v, tessera_windows *windows, double width, 
 /* Handles the events that a window and an embedded view share: a new size,
    and the pointer, wheel, key and text events. */
 void tessera_view_event(tessera_view *v, const PuglEvent *event);
+
+/* The text of the last paste, which Zane releases. */
+zane_bytes tessera_view_pasted(const tessera_view *v);
+
+/* Answers the requests of a frame (`tessera_respond`). */
+void tessera_view_respond(tessera_view *v, int32_t cursor, bool copied, zane_bytes text, bool paste);
 
 /* Closes the view and releases what it holds. */
 void tessera_view_close(tessera_view *v);

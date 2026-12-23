@@ -68,7 +68,7 @@ Unit inputs(this Checks) mut {
 	passed gui$Input = mixed:gui$within(r):gui$outside(gui$Rect(0, 0, 10, 10));
 	code Int = match (passed.events[1]) {
 		k key => k.code;
-		[motion, press, release, wheel, text] => Int(0);
+		[motion, press, release, wheel, text, paste, modifiers] => Int(0);
 	}
 	this!check(passed.events:size() == 2 and code == 97, "a key event reaches a child beneath a popup");
 	return Unit();

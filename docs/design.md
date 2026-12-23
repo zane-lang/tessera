@@ -266,11 +266,42 @@ A widget is free to define whatever methods it needs beyond `size` and `draw`. A
 
 ### 5.2 Overlapping widgets
 
-The parent that opens a popup has the popup's rectangle before anything draws, because sizes come first. The parent passes the widgets beneath the popup a masked input, `input:outside(popupRect)`, so they never see clicks meant for the popup. `outside` leaves out the presses and the scrolling inside the rectangle, and `over` answers false while the pointer is inside it. Releases and motions stay, so a drag that began beneath the popup still ends when the user releases the button over it. Keys and typed text stay too: a press inside the popup is no click for the text field beneath it, so the field keeps its focus, as an editor with a completion list needs. A parent whose popup takes the keys sets the field's `focused` to false when it opens the popup.
+A popup, such as a menu, lies in front of the other widgets and may reach past its owner's rectangle. A widget shows one with `d!overlay(r, child)`, where `r` is in the widget's own coordinates. No parent clips a popup, and the popups paint after everything else: in the order of the tree, with a popup inside a popup after it.
+
+A popup takes the events over it. The user aims at what the last frame showed, so the runner keeps the rectangles of that frame's popups and leaves the presses and the scrolling inside them out of the next frame's input. `over` answers false while the pointer is inside one. Releases and motions stay, so a drag that began beneath a popup still ends when the user releases the button over it.
+
+Keys and typed text stay too: a press inside the popup is no click for the text field beneath it, so the field keeps its focus, as an editor with a completion list needs. A popup shown as `modal` takes the keys, the typed text and the pasted text as well.
+
+The popup's owner holds a `gui$Overlay`, which returns the events that belong to the popup:
+
+```zane
+if(this.open) {
+    r Rect = input:popup(Rect(0, 0, size), this.list:size(c));
+    content Input = this._layer!input(input, r);
+    d!overlay(r, this.list!draw(r:size(), content));
+}
+```
+
+- **`input:popup(anchor, size)`** returns a rectangle below `anchor`, or above it when only the space above is large enough, inside the window.
+- **`this._layer!input(input, r)`** returns the popup's input in the popup's coordinates. A press outside the popup is part of it, so the owner can close the popup on one.
+- **The frame that opens a popup** passes it no press, scrolling or key, because the user aimed those at what the window showed before.
+- **`this._layer!close()`** forgets the popup's place, and the owner calls it when the popup closes.
+
+A parent that draws a popup itself, without `overlay`, passes the widgets beneath it `input:outside(r)`, which leaves out the same events.
 
 ### 5.3 The runner keeps no widget state
 
-Each frame, the runner reads the clock, collects the window's events into a `gui$Input`, calls `app!frame(input, size)` with the window's size, and renders the returned `gui$Drawn`.
+The runner keeps the pointer's position, the modifier keys and the last frame's popups in a `gui$Session`, and nothing that belongs to a widget. Each frame, the runner reads the clock, collects the window's events into a `gui$Input`, calls `app!frame(input, size)` with the window's size, and renders the returned `gui$Drawn`. `session!input(events, size, time)` makes the input, and `session!shown(d)` records the popups of the drawing.
+
+A widget sends the runner a request through its drawing, the only output of `draw`, and `shown` returns the requests:
+
+| Command | Request |
+| --- | --- |
+| `d!cursor(r, shape)` | the pointer's shape while it is over `r`, such as `gui$Cursor.text`; the last command in the drawing that covers the pointer wins |
+| `d!copy(text)` | the clipboard holds `text` |
+| `d!paste()` | the clipboard's text arrives in a later frame, as the event `paste` |
+
+`d!scrolls(r)` is a mark for a scrolling parent, not for the runner: the widget uses the wheel over `r`. A parent draws its child first, and leaves the wheel to the child when `child:scrollsAt(p)` is true at the pointer.
 
 ### 5.4 The frame's time arrives in the input
 
@@ -284,11 +315,13 @@ The runner reads the clock where it already runs C. The desktop runner reads pug
 
 ### 5.5 The queries of `gui$Input`
 
-A runner or a test builds the input with `gui$Input(pointer, events, time, delta)`: the pointer's position when the frame began, the frame's `gui$Event` values in order, and the frame's time in seconds. A key event holds a `gui$KeyPress`: whether the key went down, and its `code`, which is the Unicode code point the key types without modifiers, or a constant such as `gui$KeyPress.backspace`, `gui$KeyPress.enter` or `gui$KeyPress.left` for a key that types none. Widgets read the `events` field directly or use the queries:
+A test builds the input with `gui$Input(pointer, events, time, delta)`, and a runner with a `gui$Session` (§5.3): the pointer's position when the frame began, the frame's `gui$Event` values in order, and the frame's time in seconds. A key event holds a `gui$KeyPress`: whether the key went down, and its `code`, which is the Unicode code point the key types without modifiers, or a constant such as `gui$KeyPress.backspace`, `gui$KeyPress.enter` or `gui$KeyPress.left` for a key that types none. Widgets read the `events` field directly or use the queries:
 
 | Member | Result |
 | --- | --- |
-| `events` | the raw events: `motion`, `press`, `release`, `wheel`, `key` and `text` |
+| `events` | the raw events: `motion`, `press`, `release`, `wheel`, `key`, `text`, `paste` and `modifiers` |
+| `modifiers()` | the modifier keys that the user holds: `shift`, `control`, `alt`, `command`, and `shortcut`, which is Command on macOS and Control elsewhere |
+| `window()` | the window's rectangle in the widget's coordinates |
 | `within(r)` | the input for a child at `r` (§4.1) |
 | `outside(r)` | the input for the widgets beneath a popup at `r` (§5.2) |
 | `pointer()`, `over(r)` | the pointer's position when the frame ended, and whether it is inside `r` with no popup above it |
@@ -302,7 +335,9 @@ A runner or a test builds the input with `gui$Input(pointer, events, time, delta
 
 ### 5.6 The widgets `gui` ships
 
-`gui$Button`, `gui$Toggle` and `gui$TextField` draw with the commands of `gui$Drawn` and read the public fields and queries of `gui$Input`, so a program can write its own with the same power. A widget reports its value and its clicks through its fields: a parent reads `this.mute.on` after drawing the toggle, and `this.ok.clicked` is true after the frame in which the user releases the left button over the widget, having pressed it there. `draw` sets the field, so a parent that skips drawing the button in a frame does not read `clicked` in that frame. Each widget also holds its `style` (§5.7). A text field holds its `text` and whether it is `focused`; it edits one line, so it draws a line feed as a space and leaves the control characters out of typed text. Selections come later.
+`gui$Button`, `gui$Toggle` and `gui$TextField` draw with the commands of `gui$Drawn` and read the public fields and queries of `gui$Input`, so a program can write its own with the same power. A widget reports its value and its clicks through its fields: a parent reads `this.mute.on` after drawing the toggle, and `this.ok.clicked` is true after the frame in which the user releases the left button over the widget, having pressed it there. `draw` sets the field, so a parent that skips drawing the button in a frame does not read `clicked` in that frame. Each widget also holds its `style` (§5.7). A text field holds its `text` and whether it is `focused`; it edits one line, so it draws a line feed as a space and leaves the control characters out of typed text. A text field also selects text with the pointer or with Shift, and copies, cuts and pastes it.
+
+`gui$Clickable` and `gui$Draggable` hold the state of a click and of a drag. They draw nothing: a widget holds one, calls `update(r, input)` once per frame, and reads its fields, such as `clicked`, `held` and `moved`. `gui$Click` counts the clicks in a row, so a widget finds a double-click in `count`.
 
 `gui` ships the widgets that programs of every kind use. Controls for audio, such as knobs, live in the `widgets` package of [`clap`](https://github.com/zane-lang/clap). The knobs in this document's examples are widgets that the example's own program defines.
 
@@ -314,7 +349,7 @@ A widget's look comes from its style, a value that the widget holds in its publi
 | --- | --- |
 | `gui$ButtonStyle` | `button(state)`, the `gui$Box` around the caption; `buttonInk(state)`, the caption's colour; `text(text)`, the caption laid out |
 | `gui$ToggleStyle` | `toggleSize()`; `toggleTrack(state)` and `toggleThumb(state)`, the two colours |
-| `gui$FieldStyle` | `field(state)`, the box around the text; `fieldInk(state)`; `caret()`, the cursor's colour; `text(text)`, the line laid out |
+| `gui$FieldStyle` | `field(state)`, the box around the text; `fieldInk(state)`; `caret()`, the cursor's colour; `selection()`, the colour behind the selected text; `text(text)`, the line laid out |
 
 `gui$State` holds the widget's interaction state: `hovered`, `held`, `focused` and `on`. The widget's `size` method asks for the box in the default state, so the padding of the other states does not change the widget's natural size.
 

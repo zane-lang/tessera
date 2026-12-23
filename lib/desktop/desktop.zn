@@ -18,6 +18,8 @@ type Windows = #extern{ cType = "tessera_windows"; global = "tessera_desktop"; }
 @primitives$String _fontFile(this Windows, number @primitives$I32) foreign "tessera_font_file";
 @primitives$String _render(this Windows, quads @primitives$List[_Quad], width @primitives$I32, height @primitives$I32) mut foreign "tessera_render";
 @primitives$String _failure(this Windows) foreign "tessera_failure";
+@primitives$String _pasted(this Windows) mut foreign "tessera_pasted";
+@primitives$Unit _respond(this Windows, cursor @primitives$I32, copied @primitives$Bool, text @primitives$String, paste @primitives$Bool) mut foreign "tessera_respond";
 
 /// Runs apps in windows and draws on the GPU, with the images and fonts that
 /// the program loaded into the capability's tables. A desktop program's `main`
@@ -118,13 +120,10 @@ Unit?String run(this Desktop, app A App, title String, size Size) mut {
 type Running[A App] = #struct {
 	_app A;
 	_windows &Windows;
-	// The pointer and the time of the last frame; `_time` is negative before
-	// the first frame.
-	_pointer Point;
-	_time Float;
+	_session Session;
 }
 
-Running[A](app A App, windows &Windows) => init{ _app = app; _windows = windows; _pointer = Point(0, 0); _time = ~Float(1); }
+Running[A](app A App, windows &Windows) => init{ _app = app; _windows = windows; _session = Session(); }
 
 @primitives$String _loop(
 	this Running[A App],
@@ -139,16 +138,16 @@ Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, sca
 	events List[Event] = List(Event);
 	loop(Int(raw:size())) {
 		(i);
-		events!push(_event(raw[i]));
+		pasted String = String("");
+		if(_isPaste(raw[i])) {
+			pasted = String(this._windows!_pasted());
+		}
+		events!push(_event(raw[i], pasted));
 	}
-	delta Float = Float(0);
-	if(~(this._time < Float(0))) {
-		delta = time - this._time;
-	}
-	input Input = Input(this._pointer, events, time, delta);
-	this._pointer = input:pointer();
-	this._time = time;
-	quads @primitives$List[_Quad] = _quads(this._app!frame(input, size), scale);
+	d Drawn = this._app!frame(this._session!input(events, size, time), size);
+	asked Requests = this._session!shown(d);
+	this._windows!_respond(_number(asked.cursor.number), @primitives$Bool(asked.copied), asked.text, @primitives$Bool(asked.paste));
+	quads @primitives$List[_Quad] = _quads(d, scale);
 	this._windows!_prepare(quads, Bool(false));
 	this._windows!_present(quads);
 	return Unit();
@@ -161,11 +160,8 @@ Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, sca
 type Embedded = #struct {
 	_view View;
 	_windows &Windows;
-	// The pointer and the time of the last input since the view opened. Without
-	// one, `_timed` is false.
-	_pointer Point;
-	_time Float;
-	_timed Bool;
+	// Starts anew each time the view opens.
+	_session Session;
 	_size Size;
 }
 
@@ -175,9 +171,7 @@ type Embedded = #struct {
 Embedded(windows &Windows, view ^View) => init{
 	_view = view;
 	_windows = windows;
-	_pointer = Point(0, 0);
-	_time = Float(0);
-	_timed = Bool(false);
+	_session = Session();
 	_size = Size(0, 0);
 }
 
@@ -194,6 +188,8 @@ type View = #handle{ cType = "tessera_embedded"; free = "tessera_embedded_free";
 @primitives$Bool _isOpen(this View) mut foreign "tessera_embedded_is_open";
 _Collected _update(this View) mut foreign "tessera_embedded_update";
 _RawEvent _event(this View) mut foreign "tessera_embedded_event";
+@primitives$String _pasted(this View) mut foreign "tessera_embedded_pasted";
+@primitives$Unit _respond(this View, cursor @primitives$I32, copied @primitives$Bool, text @primitives$String, paste @primitives$Bool) mut foreign "tessera_embedded_respond";
 @primitives$Bool _begin(this View) mut foreign "tessera_embedded_begin";
 @primitives$String _end(this View) mut foreign "tessera_embedded_end";
 
@@ -215,8 +211,7 @@ Unit?String open(this Embedded, parent Int, size Size) mut {
 		abort failure;
 	}
 	this._size = size;
-	this._pointer = Point(0, 0);
-	this._timed = Bool(false);
+	this._session = Session();
 	return Unit();
 }
 
@@ -265,17 +260,14 @@ Input input(this Embedded, time Float) mut {
 	this._size = Size(Px(Float(collected.width)), Px(Float(collected.height)));
 	events List[Event] = List(Event);
 	loop(Int(I32(collected.events))) {
-		events!push(_event(this._view!_event()));
+		raw _RawEvent = this._view!_event();
+		pasted String = String("");
+		if(_isPaste(raw)) {
+			pasted = String(this._view!_pasted());
+		}
+		events!push(_event(raw, pasted));
 	}
-	delta Float = Float(0);
-	if(this._timed) {
-		delta = time - this._time;
-	}
-	input Input = Input(this._pointer, events, time, delta);
-	this._pointer = input:pointer();
-	this._time = time;
-	this._timed = Bool(true);
-	return input;
+	return this._session!input(events, this._size, time);
 }
 
 /// Draws `d` into the view. Draws nothing while the view is closed or hidden,
@@ -286,6 +278,8 @@ Unit?String draw(this Embedded, d Drawn) mut {
 	if(~Bool(this._view!_begin())) {
 		return Unit();
 	}
+	asked Requests = this._session!shown(d);
+	this._view!_respond(_number(asked.cursor.number), @primitives$Bool(asked.copied), asked.text, @primitives$Bool(asked.paste));
 	quads @primitives$List[_Quad] = _quads(d, Float(this._view!_scale()));
 	this._windows!_prepare(quads, Bool(false));
 	this._windows!_present(quads);
@@ -301,11 +295,27 @@ Unit?String draw(this Embedded, d Drawn) mut {
 type _RawEvent = struct {
 	what @primitives$I32;
 	code @primitives$I32;
+	modifiers @primitives$I32;
+	count @primitives$I32;
 	x @primitives$F64;
 	y @primitives$F64;
 }
 
-Event _event(e _RawEvent) {
+Bool _isPaste(e _RawEvent) => Int(I32(e.what)) == 8;
+
+// The modifier keys for the set `bits` of `tessera_event`.
+Modifiers _modifiers(bits Int) => Modifiers{
+	shift = _hasBit(bits, 1);
+	control = _hasBit(bits, 2);
+	alt = _hasBit(bits, 4);
+	command = _hasBit(bits, 8);
+	shortcut = _hasBit(bits, 16);
+}
+
+Bool _hasBit(bits Int, bit Int) => math$rem(bits / bit, 2) == 1;
+
+// `pasted` is the clipboard's text for the event that brings one.
+Event _event(e _RawEvent, pasted String) {
 	what Int = Int(I32(e.what));
 	code Int = Int(I32(e.code));
 	at Point = Point(Px(Float(e.x)), Px(Float(e.y)));
@@ -313,10 +323,10 @@ Event _event(e _RawEvent) {
 		return Event.motion(at);
 	}
 	if(what == 2) {
-		return Event.press(Click(at, _button(code)));
+		return Event.press(Click(at, _button(code), Int(I32(e.count))));
 	}
 	if(what == 3) {
-		return Event.release(Click(at, _button(code)));
+		return Event.release(Click(at, _button(code), Int(I32(e.count))));
 	}
 	if(what == 4) {
 		return Event.wheel(at);
@@ -324,7 +334,13 @@ Event _event(e _RawEvent) {
 	if(what == 7) {
 		return Event.text(_utf8(code));
 	}
-	return Event.key(KeyPress(code, what == 5));
+	if(what == 8) {
+		return Event.paste(pasted);
+	}
+	if(what == 9) {
+		return Event.modifiers(_modifiers(Int(I32(e.modifiers))));
+	}
+	return Event.key(KeyPress(code, what == 5, _modifiers(Int(I32(e.modifiers)))));
 }
 
 // The button for a number of `tessera_event`.

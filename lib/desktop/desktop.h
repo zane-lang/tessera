@@ -24,10 +24,14 @@ typedef struct tessera_quad {
 /* One event of the window. Positions and distances are logical pixels.
    `kind` is 1 for a motion to (x, y), 2 for a press and 3 for a release of
    the button `code` at (x, y), 4 for scrolling by (x, y), 5 for the key
-   `code` going down and 6 for its going up, and 7 for the typed character
-   `code`. */
+   `code` going down and 6 for its going up, 7 for the typed character `code`,
+   8 for the clipboard's text, which `tessera_pasted` returns, and 9 for a
+   change of the modifier keys. `modifiers` holds the keys the user holds after
+   the event: 1 for Shift, 2 for Control, 4 for Alt, 8 for Command or the
+   Windows key, and 16 for the key of shortcuts. `count` is the number of
+   clicks in a row, for a press or a release. */
 typedef struct tessera_event {
-  int32_t kind, code;
+  int32_t kind, code, modifiers, count;
   double x, y;
 } tessera_event;
 
@@ -48,6 +52,14 @@ int32_t tessera_load_font(tessera_windows *windows, zane_bytes file);
    be opened or drawn. */
 zane_bytes tessera_run(void *app, zane_bytes title, double width, double height,
                        void (*on_frame)(void *app, zane_span events, double width, double height, double scale, double time));
+
+/* The text of the last event of kind 8 in the running window. */
+zane_bytes tessera_pasted(tessera_windows *windows);
+
+/* Answers the requests that a frame made of the running window: the
+   pointer's shape, a number of `Cursor`; `text` for the clipboard when
+   `copied`; and the clipboard's text, as a later event, when `paste`. */
+void tessera_respond(tessera_windows *windows, int32_t cursor, bool copied, zane_bytes text, bool paste);
 
 /* A view inside a window that a host owns. The host runs the event loop, and
    all of these functions run on the thread that runs the host's windows. Only
@@ -90,6 +102,10 @@ tessera_collected tessera_embedded_update(tessera_embedded *view);
 
 /* The next event collected. */
 tessera_event tessera_embedded_event(tessera_embedded *view);
+
+/* `tessera_pasted` and `tessera_respond` for an embedded view. */
+zane_bytes tessera_embedded_pasted(tessera_embedded *view);
+void tessera_embedded_respond(tessera_embedded *view, int32_t cursor, bool copied, zane_bytes text, bool paste);
 
 /* `tessera_embedded_begin` makes `tessera_present` draw into the view until
    `tessera_embedded_end`, and returns false, with nothing to end, when the

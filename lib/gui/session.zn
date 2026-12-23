@@ -1,0 +1,219 @@
+package gui;
+
+import std.core$;
+
+/// What a runner keeps from one frame to the next: the pointer, the modifier
+/// keys, the time, and the popups that the last frame showed. A runner makes
+/// each frame's input with `input`, and calls `shown` with the frame's drawing.
+type Session = struct {
+	_pointer Point;
+	_modifiers Modifiers;
+	_time Float;
+	// Whether a frame has run, so `_time` holds its time.
+	_timed Bool;
+	_popups List[_Popup];
+}
+
+Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _time = Float(0); _timed = Bool(false); _popups = List(_Popup); }
+
+/// The input of the next frame in a window of the size `window`. `time` is the
+/// frame's time in seconds, of any clock that never runs backwards. The first
+/// frame has a delta of 0.
+Input input(this Session, events List[Event], window Size, time Float) mut {
+	delta Float = Float(0);
+	if(this._timed) {
+		delta = time - this._time;
+	}
+	input Input = Input._shown(this._pointer, events, time, delta, this._modifiers, window, this._popups);
+	this._pointer = input:pointer();
+	this._modifiers = input:modifiers();
+	this._time = time;
+	this._timed = Bool(true);
+	return input;
+}
+
+/// Records the popups of the drawing `d`, which the user sees now, and returns
+/// the requests of its widgets.
+Requests shown(this Session, d Drawn) mut {
+	found _Survey(this._pointer);
+	found!_walk(d, _Place.window());
+	found!_popupsFrom(Int(1));
+	this._popups = List(_Popup);
+	in(found.popups) {
+		(popup);
+		this._popups!push(_Popup(popup.rect, popup.modal));
+	}
+	return found.asked;
+}
+
+/// The requests that the widgets of a frame make of the runner.
+type Requests = struct {
+	// The pointer's shape.
+	cursor Cursor;
+	// Whether a widget copied `text` to the clipboard.
+	copied Bool;
+	text String;
+	// Whether a widget called `d!paste()`.
+	paste Bool;
+}
+
+Requests() => init{ cursor = Cursor.arrow; copied = Bool(false); text = String(""); paste = Bool(false); }
+
+// Collects the popups and the requests of a drawing.
+type _Survey = struct {
+	pointer Point;
+	popups List[_Placed];
+	asked Requests;
+}
+
+_Survey(pointer Point) => init{ pointer; popups = List(_Placed); asked = Requests(); }
+
+Unit _walk(this _Survey, d Drawn, at _Place) mut {
+	in(d._items) {
+		(item);
+		done Unit = match (item) {
+			c child {
+				this!_walk(c.drawn, at:_inside(c));
+				return Unit();
+			}
+			o overlay {
+				this.popups!push(_popup(at, o));
+				return Unit();
+			}
+			p pointing {
+				local Point = this.pointer + ~Point(Px(at.x), Px(at.y));
+				if(p.rect:contains(local) and at:_shows(this.pointer)) {
+					this.asked.cursor = p.shape;
+				}
+				return Unit();
+			}
+			text copy {
+				this.asked.copied = Bool(true);
+				this.asked.text = text;
+				return Unit();
+			}
+			paste {
+				this.asked.paste = Bool(true);
+				return Unit();
+			}
+			[prim, scrolling] => Unit();
+		}
+	}
+	return Unit();
+}
+
+// Collects from the popups from number `first`, as `_Flat` adds them. A popup
+// covers the pointer shapes beneath it.
+Unit _popupsFrom(this _Survey, first Int) mut {
+	last Int = this.popups:size();
+	if(last < first) {
+		return Unit();
+	}
+	loop(first, last) {
+		(i);
+		popup _Placed = this.popups[i];
+		if(popup.rect:contains(this.pointer)) {
+			this.asked.cursor = Cursor.arrow;
+		}
+		this!_walk(popup.drawn, popup.at);
+	}
+	return this!_popupsFrom(last + 1);
+}
+
+// Whether the clip rectangle leaves the point `p` of the window visible.
+Bool _shows(this _Place, p Point) =>
+	this.cx0 <= p.x.value and this.cy0 <= p.y.value and p.x.value < this.cx1 and p.y.value < this.cy1;
+
+/// The events of a popup. A widget that shows a popup holds one, draws the
+/// popup's content with the input that `input` returns, and shows the content
+/// with `d!overlay` at the same rectangle (design §5.2).
+type Overlay = struct {
+	// Where the last frame showed the popup, in the window's coordinates.
+	_last Rect;
+	_open Bool;
+}
+
+Overlay() => init{ _last = Rect(0, 0, 0, 0); _open = Bool(false); }
+
+/// The input for the content of the popup at `r`, in the content's
+/// coordinates. It holds the events that no later popup covers, among them
+/// presses outside `r`, on which a popup may close. In the frame that opens the
+/// popup it holds no press, wheel or key event, since the user aimed those at
+/// what the window showed before.
+Input input(this Overlay, input Input, r Rect) mut {
+	number Int = Int(0);
+	if(this._open) {
+		number = input:_numberOf(this._last);
+	}
+	this._last = Rect(input._origin + r:origin(), r:size());
+	this._open = Bool(true);
+	own Input = input;
+	own.events = input._all;
+	own._from = input._from + input._origin;
+	own._to = input._to + input._origin;
+	own._origin = Point(0, 0);
+	own._covered = Bool(false);
+	if(number == 0) {
+		own.events = List(Event);
+		in(input._all) {
+			(e);
+			if(_isPassive(e)) {
+				own.events!push(e);
+			}
+		}
+	}
+	if(0 < number) {
+		own = own:_beneath(number);
+	}
+	return own:within(this._last);
+}
+
+/// Forgets the popup's place. A widget calls it when the popup closes.
+Unit close(this Overlay) mut {
+	this._open = Bool(false);
+	return Unit();
+}
+
+Bool _isPassive(e Event) => match (e) {
+	[motion, release, modifiers] => Bool(true);
+	[press, wheel, key, text, paste] => Bool(false);
+}
+
+// The number of the popup that the last frame showed at `r`, or 0. When the
+// owner moved in between, the nearest popup of the same size counts.
+Int _numberOf(this Input, r Rect) {
+	best Int = Int(0);
+	distance Float = _infinity();
+	loop(this._popups:size()) {
+		(i);
+		p Rect = this._popups[i].rect;
+		by Float = _apart(p.x, r.x) + _apart(p.y, r.y);
+		if(_apart(p.width, r.width) + _apart(p.height, r.height) < Float(0.01) and by < distance) {
+			best = i;
+			distance = by;
+		}
+	}
+	return best;
+}
+
+Float _apart(a Px, b Px) {
+	by Float = a.value - b.value;
+	if(by < Float(0)) {
+		return ~by;
+	}
+	return by;
+}
+
+/// Where a popup of the size `size` fits next to `anchor`: below it, or above
+/// it when only the space above is large enough, and moved sideways to stay in
+/// the window. All rectangles are in the widget's coordinates.
+Rect popup(this Input, anchor Rect, size Size) {
+	window Rect = this:window();
+	x Px = _larger(window.x, _smaller(anchor.x, window.x + window.width - size.width));
+	below Px = anchor.y + anchor.height;
+	above Px = anchor.y - size.height;
+	if(window.y + window.height < below + size.height and window.y <= above) {
+		return Rect(x, above, size);
+	}
+	return Rect(x, below, size);
+}

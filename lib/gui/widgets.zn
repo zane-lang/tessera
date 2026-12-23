@@ -1,6 +1,7 @@
 package gui;
 
 import std.core$;
+import std.math;
 
 // The widgets the package ships. Each draws with the commands of `Drawn` and
 // reads the public fields and queries of `Input`, so a program can write its own
@@ -14,10 +15,10 @@ type Button[S ButtonStyle] = struct {
 	caption String;
 	style S;
 	clicked Bool;
-	_held Bool;
+	_click Clickable;
 }
 
-Button[S](caption String, style S ButtonStyle) => init{ caption; style; clicked = Bool(false); _held = Bool(false); }
+Button[S](caption String, style S ButtonStyle) => init{ caption; style; clicked = Bool(false); _click = Clickable(); }
 
 /// A button in the default style.
 Button[DefaultStyle](caption String) => Button(caption, DefaultStyle());
@@ -27,16 +28,10 @@ Size size(this Button[S ButtonStyle], c Constraints) => c:fit(this.style:button(
 
 Drawn draw(this Button[S ButtonStyle], size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
-	over Bool = input:over(r);
-	if(input:pressedIn(r)) {
-		this._held = Bool(true);
-	}
-	this.clicked = this._held and input:releasedIn(r);
-	if(input:released()) {
-		this._held = Bool(false);
-	}
+	this._click!update(r, input);
+	this.clicked = this._click.clicked;
 	d Drawn();
-	state State{ hovered = over; held = this._held and over; }
+	state State{ hovered = this._click.hovered; held = this._click.held; }
 	box Box = this.style:button(state);
 	d!box(r, box);
 	run TextRun = this.style:text(this.caption);
@@ -83,19 +78,28 @@ Drawn draw(this Toggle[S ToggleStyle], size Size, input Input) mut {
 }
 
 /// A line of text the user edits. A click inside the field focuses it and
-/// places the cursor, and a click elsewhere drops the focus. The focused
-/// field takes the typed text, without its control characters, and the keys
-/// that move the cursor or delete. It draws a line feed in `text` as a space.
+/// places the cursor, and a click elsewhere drops the focus. A drag selects
+/// text, a double-click selects a word, and a triple-click the whole text. The
+/// focused field takes the typed text, without its control characters, the
+/// keys that move the cursor or delete, and the shortcuts that select all,
+/// copy, cut and paste. Shift extends the selection. A line feed in `text`
+/// shows as a space.
 type TextField[S FieldStyle] = struct {
 	text String;
 	style S;
 	focused Bool;
-	// The cursor's byte offset, and how far the text has scrolled left.
+	// The cursor's byte offset, the other end of the selection, and how far the
+	// text has scrolled left. Without a selection, both offsets are equal.
 	_cursor Int;
+	_anchor Int;
 	_scroll Px;
+	// The pointer selects text.
+	_selecting Bool;
+	// The clipboard requests of this frame.
+	_asks Drawn;
 }
 
-TextField[S](text String, style S FieldStyle) => init{ text; style; focused = Bool(false); _cursor = text:byteCount(); _scroll = Px(Float(0)); }
+TextField[S](text String, style S FieldStyle) => init{ text; style; focused = Bool(false); _cursor = text:byteCount(); _anchor = text:byteCount(); _scroll = Px(Float(0)); _selecting = Bool(false); _asks = Drawn(); }
 
 /// A field in the default style.
 TextField[DefaultStyle](text String) => TextField(text, DefaultStyle());
@@ -103,12 +107,32 @@ TextField[DefaultStyle](text String) => TextField(text, DefaultStyle());
 /// The cursor's position, a byte offset into the text. After the parent
 /// replaces `text`, it is the start of the character the old position falls
 /// in, or the end of a shorter text.
-Int cursor(this TextField[S FieldStyle]) {
-	if(this.text:byteCount() <= this._cursor) {
-		return this.text:byteCount();
+Int cursor(this TextField[S FieldStyle]) => _nearCursor(this.text, this._cursor);
+
+// The cursor position at `offset` in `text`, or before it.
+Int _nearCursor(text String, offset Int) {
+	if(text:byteCount() <= offset) {
+		return text:byteCount();
 	}
-	return previousCursor(this.text, this._cursor + 1);
+	return previousCursor(text, offset + 1);
 }
+
+/// The selected text, or an empty text.
+String selection(this TextField[S FieldStyle]) {
+	from Int = this:_first();
+	return this.text:slice(from + 1, this:_last() - from);
+}
+
+/// Selects the bytes from the offset `from` up to `to`, where the cursor goes.
+Unit select(this TextField[S FieldStyle], from Int, to Int) mut {
+	this._anchor = _nearCursor(this.text, from);
+	this._cursor = _nearCursor(this.text, to);
+	return Unit();
+}
+
+// The start and the end of the selection.
+Int _first(this TextField[S FieldStyle]) => math$min(this:cursor(), _nearCursor(this.text, this._anchor));
+Int _last(this TextField[S FieldStyle]) => math$max(this:cursor(), _nearCursor(this.text, this._anchor));
 
 /// 160 logical pixels wide and one line high with the style's padding, where
 /// the constraints allow it.
@@ -121,6 +145,8 @@ Drawn draw(this TextField[S FieldStyle], size Size, input Input) mut {
 	padding Px = this.style:field(State{ hovered = input:over(r); focused = this.focused; }).padding.left;
 	// The parent may have replaced the text since the last frame.
 	this._cursor = this:cursor();
+	this._anchor = _nearCursor(this.text, this._anchor);
+	this._asks = Drawn();
 	in(input.events) {
 		(e);
 		this!_edit(e, r, padding);
@@ -138,11 +164,17 @@ Drawn draw(this TextField[S FieldStyle], size Size, input Input) mut {
 	this._scroll = _larger(Px(Float(0)), _larger(caret - room, kept));
 	line Drawn();
 	top Px = _centered(run.size, box, size).y;
+	if(this.focused and this:_first() < this:_last()) {
+		from Px = run:cursor(this:_first()).x;
+		line!rect(Rect(from - this._scroll, top, run:cursor(this:_last()).x - from, run.lineHeight), this.style:selection());
+	}
 	line!text(run, Point(~this._scroll, top), this.style:fieldInk(state));
 	if(this.focused) {
 		line!rect(Rect(caret - this._scroll, top, 1, run.lineHeight), this.style:caret());
 	}
-	d Drawn();
+	d Drawn = this._asks;
+	this._asks = Drawn();
+	d!cursor(r, Cursor.text);
 	d!box(r, box);
 	d!add(inner, line);
 	return d;
@@ -153,29 +185,106 @@ Drawn draw(this TextField[S FieldStyle], size Size, input Input) mut {
 Unit _edit(this TextField[S FieldStyle], e Event, r Rect, padding Px) mut => match (e) {
 	c press {
 		if(c.button == MouseButton.left) {
-			this.focused = r:contains(c.at);
-			if(r:contains(c.at)) {
-				run TextRun = this.style:text(_oneLine(this.text));
-				this._cursor = run:offsetAt(Point(c.at.x - padding + this._scroll, 0));
+			hit Bool = r:contains(c.at);
+			this.focused = hit;
+			this._selecting = hit;
+			if(hit) {
+				at Int = this:_offsetAt(c.at, padding);
+				this!_pressAt(at, c.count);
 			}
 		}
 		return Unit();
 	}
-	t text {
-		if(~this.focused) {
-			return Unit();
+	p motion {
+		if(this._selecting) {
+			this._cursor = this:_offsetAt(p, padding);
 		}
-		at Int = this._cursor;
-		this!_replace(at, at, _printable(t));
 		return Unit();
 	}
+	c release {
+		if(c.button == MouseButton.left) {
+			this._selecting = Bool(false);
+		}
+		return Unit();
+	}
+	t text => this!_type(t);
+	t paste => this!_type(_oneLine(t));
 	k key {
 		if(k.down and this.focused) {
-			this!_press(k.code);
+			this!_press(k);
 		}
 		return Unit();
 	}
-	[motion, release, wheel] => Unit();
+	[wheel, modifiers] => Unit();
+}
+
+Int _offsetAt(this TextField[S FieldStyle], p Point, padding Px) {
+	run TextRun = this.style:text(_oneLine(this.text));
+	return run:offsetAt(Point(p.x - padding + this._scroll, 0));
+}
+
+// The press number `count` in a row, at the byte offset `at`.
+Unit _pressAt(this TextField[S FieldStyle], at Int, count Int) mut {
+	this._cursor = at;
+	this._anchor = at;
+	if(count == 2) {
+		this._anchor = _wordStart(this.text, at);
+		this._cursor = _wordEnd(this.text, at);
+		this._selecting = Bool(false);
+	}
+	if(2 < count) {
+		this._selecting = Bool(false);
+		return this!select(Int(0), this.text:byteCount());
+	}
+	return Unit();
+}
+
+// Puts `text` in place of the selection.
+Unit _type(this TextField[S FieldStyle], text String) mut {
+	if(~this.focused) {
+		return Unit();
+	}
+	return this!_replace(this:_first(), this:_last(), _printable(text));
+}
+
+// Whether the character after `offset` belongs to a word. A character outside
+// ASCII counts as a letter.
+Bool _inWord(text String, offset Int) {
+	if(text:byteCount() <= offset) {
+		return Bool(false);
+	}
+	byte Int = Int(text:byteAt(offset + 1));
+	digit Bool = 48 <= byte and byte < 58;
+	letter Bool = 65 <= byte and byte < 91 or 97 <= byte and byte < 123;
+	return digit or letter or byte == 95 or 128 <= byte;
+}
+
+// The start of the word at `offset` or before it.
+Int _wordStart(text String, offset Int) {
+	start Int = Int(0);
+	before Bool = Bool(false);
+	loop(offset) {
+		(i);
+		inside Bool = _inWord(text, i - 1);
+		if(inside and ~before) {
+			start = i - 1;
+		}
+		before = inside;
+	}
+	return start;
+}
+
+// The end of the word at `offset` or after it.
+Int _wordEnd(text String, offset Int) {
+	inside Bool = Bool(false);
+	loop(offset, text:byteCount()) {
+		(i);
+		if(inside and ~_inWord(text, i)) {
+			return i;
+		}
+		inside = inside or _inWord(text, i);
+	}
+	return text:byteCount();
 }
 
 // The text for one line: each line feed becomes a space, which keeps every
@@ -206,27 +315,63 @@ String _printable(text String) {
 	return String(bytes);
 }
 
-Unit _press(this TextField[S FieldStyle], code Int) mut {
+Unit _press(this TextField[S FieldStyle], k KeyPress) mut {
 	at Int = this._cursor;
+	selected Bool = this:_first() < this:_last();
+	if(k:isShortcut(Int(97))) {
+		return this!select(Int(0), this.text:byteCount());
+	}
+	if(k:isShortcut(Int(118))) {
+		this._asks!paste();
+		return Unit();
+	}
+	if(selected and (k:isShortcut(Int(99)) or k:isShortcut(Int(120)))) {
+		this._asks!copy(this:selection());
+	}
+	if(k:isShortcut(Int(120)) or selected and (k.code == KeyPress.backspace or k.code == KeyPress.delete)) {
+		return this!_replace(this:_first(), this:_last(), String(""));
+	}
+	// Control moves by words, and on macOS Alt does.
+	words Bool = k.modifiers.control or k.modifiers.alt;
 	before Int = previousCursor(this.text, at);
 	after Int = nextCursor(this.text, at);
-	if(code == KeyPress.backspace) {
+	if(words) {
+		before = _wordStart(this.text, at);
+		after = _wordEnd(this.text, at);
+	}
+	if(k.code == KeyPress.backspace) {
 		return this!_replace(before, at, String(""));
 	}
-	if(code == KeyPress.delete) {
+	if(k.code == KeyPress.delete) {
 		return this!_replace(at, after, String(""));
 	}
-	if(code == KeyPress.left) {
-		this._cursor = before;
+	// An arrow key without Shift goes to the end of the selection on its side.
+	leaves Bool = selected and ~k.modifiers.shift;
+	if(leaves and ~words) {
+		before = this:_first();
+		after = this:_last();
 	}
-	if(code == KeyPress.right) {
-		this._cursor = after;
+	if(k.code == KeyPress.left) {
+		return this!_moveTo(before, k);
 	}
-	if(code == KeyPress.home) {
-		this._cursor = Int(0);
+	if(k.code == KeyPress.right) {
+		return this!_moveTo(after, k);
 	}
-	if(code == KeyPress.end) {
-		this._cursor = this.text:byteCount();
+	if(k.code == KeyPress.home) {
+		return this!_moveTo(Int(0), k);
+	}
+	if(k.code == KeyPress.end) {
+		return this!_moveTo(this.text:byteCount(), k);
+	}
+	return Unit();
+}
+
+// Moves the cursor to `offset`, and the other end of the selection with it
+// unless the user holds Shift.
+Unit _moveTo(this TextField[S FieldStyle], offset Int, k KeyPress) mut {
+	this._cursor = offset;
+	if(~k.modifiers.shift) {
+		this._anchor = offset;
 	}
 	return Unit();
 }
@@ -236,5 +381,6 @@ Unit _replace(this TextField[S FieldStyle], from Int, to Int, with String) mut {
 	count Int = this.text:byteCount();
 	this.text = this.text:slice(Int(1), from) + with + this.text:slice(to + 1, count - to);
 	this._cursor = from + with:byteCount();
+	this._anchor = this._cursor;
 	return Unit();
 }

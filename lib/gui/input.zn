@@ -13,26 +13,55 @@ MouseButton._number Int {
 
 Bool ==(left MouseButton, right MouseButton) => left._number == right._number;
 
+/// The modifier keys that the user holds. `command` is the Command key of
+/// macOS and the Windows key elsewhere. `shortcut` is the key that marks a
+/// shortcut such as copying: Command on macOS, and Control elsewhere.
+type Modifiers = struct {
+	shift Bool;
+	control Bool;
+	alt Bool;
+	command Bool;
+	shortcut Bool;
+}
+
+Modifiers{
+	shift Bool(false);
+	control Bool(false);
+	alt Bool(false);
+	command Bool(false);
+	shortcut Bool(false);
+} => init{ shift; control; alt; command; shortcut; }
+
 /// A mouse button that went down or up, and the pointer's position then.
+/// `count` is 1 for a single click, 2 for the second click of a double-click,
+/// and so on; a release has the count of its press.
 type Click = struct {
 	at Point;
 	button MouseButton;
+	count Int;
 	// Whether a widget above covers the position (`outside`).
 	_covered Bool;
 }
 
-Click(at Point, button MouseButton) => init{ at; button; _covered = Bool(false); }
-Click._made(at Point, button MouseButton, covered Bool) => init{ at; button; _covered = covered; }
+Click(at Point, button MouseButton) => Click(at, button, 1);
+Click(at Point, button MouseButton, count Int) => init{ at; button; count; _covered = Bool(false); }
+Click._made(at Point, button MouseButton, count Int, covered Bool) => init{ at; button; count; _covered = covered; }
 
 /// A key that went down or up. `code` is the Unicode code point the key
 /// types without modifiers, or one of the constants below for a key that
-/// types none.
+/// types none. A key that the user holds goes down again and again.
 type KeyPress = struct {
 	code Int;
 	down Bool;
+	modifiers Modifiers;
 }
 
-KeyPress(code Int, down Bool) => init{ code; down; }
+KeyPress(code Int, down Bool) => KeyPress(code, down, Modifiers{});
+KeyPress(code Int, down Bool, modifiers Modifiers) => init{ code; down; modifiers; }
+
+/// Whether the user pressed the shortcut of the letter with the code point
+/// `letter`, such as 99 for Control and C, or Command and C on macOS.
+Bool isShortcut(this KeyPress, letter Int) => this.down and this.modifiers.shortcut and this.code == letter;
 
 KeyPress.backspace Int(8);
 KeyPress.tab Int(9);
@@ -60,6 +89,10 @@ type Event = variant {
 	key KeyPress;
 	// The user typed text, after the OS applied the keyboard layout.
 	text String;
+	// The text of the clipboard, after a widget asked for it with `d!paste()`.
+	paste String;
+	// The user pressed or let go of a modifier key.
+	modifiers Modifiers;
 }
 
 /// The events of one frame, the pointer's position and the frame's time
@@ -67,6 +100,8 @@ type Event = variant {
 /// receives the input. The queries only read the events, and `Input`
 /// stores no widget state.
 type Input = struct {
+	// The events that reach the widget: those that a popup covers are left
+	// out (design §5.2).
 	events List[Event];
 	// The pointer when the frame began and when it ended.
 	_from Point;
@@ -75,24 +110,90 @@ type Input = struct {
 	_covered Bool;
 	_time Float;
 	_delta Float;
+	// The modifier keys when the frame ended.
+	_modifiers Modifiers;
+	// The widget's origin in the window, and the window's size.
+	_origin Point;
+	_window Size;
+	// What a popup needs to receive its own events: every event of the frame in
+	// the window's coordinates, and the popups that the last frame showed.
+	_all List[Event];
+	_popups List[_Popup];
 }
 
-/// A frame's input. `pointer` is the pointer's position when the frame
-/// began, and the motions in `events` move it from there. `time` is the
-/// frame's timestamp and `delta` the time since the previous frame, both in
-/// seconds.
-Input(pointer Point, events List[Event], time Float, delta Float) {
+// A popup that the last frame showed, in the window's coordinates. Later
+// popups lie above earlier ones.
+type _Popup = struct {
+	rect Rect;
+	// Whether the keys reach only this popup and those above it.
+	modal Bool;
+}
+
+_Popup(rect Rect, modal Bool) => init{ rect; modal; }
+
+/// A frame's input without popups, in a window without bounds, as for a test.
+/// `pointer` is the pointer's position when the frame began, and the motions
+/// in `events` move it from there. `time` is the frame's timestamp and `delta`
+/// the time since the previous frame, both in seconds. A runner makes its
+/// inputs with a `Session`.
+Input(pointer Point, events List[Event], time Float, delta Float) =>
+	Input._shown(pointer, events, time, delta, Modifiers{}, Size(unbounded, unbounded), List(_Popup));
+
+// The input of the widgets beneath every popup of `popups`.
+Input._shown(pointer Point, events List[Event], time Float, delta Float, modifiers Modifiers, window Size, popups List[_Popup]) {
 	to Point = pointer;
+	held Modifiers = modifiers;
 	in(events) {
 		(e);
 		to = _after(e, to);
+		held = _heldAfter(e, held);
 	}
-	return init{ events; _from = pointer; _to = to; _covered = Bool(false); _time = time; _delta = delta; }
+	all Input = Input._made(events, pointer, to, Bool(false), time, delta, held, Point(0, 0), window, events, popups);
+	return all:_beneath(Int(0));
+}
+
+Input._made(events List[Event], from Point, to Point, covered Bool, time Float, delta Float, modifiers Modifiers, origin Point, window Size, all List[Event], popups List[_Popup]) =>
+	init{ events; _from = from; _to = to; _covered = covered; _time = time; _delta = delta; _modifiers = modifiers; _origin = origin; _window = window; _all = all; _popups = popups; }
+
+// The input that the popups after number `last` leave to the widgets beneath
+// them. `this` is in the window's coordinates.
+Input _beneath(this Input, last Int) {
+	left Input = this;
+	loop(this._popups:size() - last) {
+		(i);
+		popup _Popup = this._popups[last + i];
+		left = left:outside(popup.rect);
+		if(popup.modal) {
+			left.events = _withoutKeys(left.events);
+		}
+	}
+	return left;
+}
+
+List[Event] _withoutKeys(events List[Event]) {
+	kept List[Event] = List(Event);
+	in(events) {
+		(e);
+		if(~_isKey(e)) {
+			kept!push(e);
+		}
+	}
+	return kept;
+}
+
+Bool _isKey(e Event) => match (e) {
+	[key, text, paste] => Bool(true);
+	[motion, press, release, wheel, modifiers] => Bool(false);
 }
 
 Point _after(e Event, at Point) => match (e) {
 	p motion => p;
-	[press, release, wheel, key, text] => at;
+	[press, release, wheel, key, text, paste, modifiers] => at;
+}
+
+Modifiers _heldAfter(e Event, held Modifiers) => match (e) {
+	m modifiers => m;
+	[motion, press, release, wheel, key, text, paste] => held;
 }
 
 /// The input for a child at `r`: every position shifted by the top-left
@@ -100,18 +201,28 @@ Point _after(e Event, at Point) => match (e) {
 /// keeps reaching it.
 Input within(this Input, r Rect) {
 	by Point = ~r:origin();
-	events List[Event] = List(Event);
-	in(this.events) {
-		(e);
-		events!push(_shifted(e, by));
-	}
-	return Input._made(events, this._from + by, this._to + by, this._covered, this._time, this._delta);
+	inner Input = this;
+	inner.events = _shiftedAll(this.events, by);
+	inner._from = this._from + by;
+	inner._to = this._to + by;
+	inner._origin = this._origin + r:origin();
+	return inner;
 }
 
-/// The input for the widgets beneath a popup at `r`. It leaves out presses
-/// and scrolling inside `r`, and the pointer is over no widget while it is
-/// inside `r`. Releases and motions stay, so a drag that began beneath the
-/// popup still ends.
+List[Event] _shiftedAll(events List[Event], by Point) {
+	shifted List[Event] = List(Event);
+	in(events) {
+		(e);
+		shifted!push(_shifted(e, by));
+	}
+	return shifted;
+}
+
+/// The input for the widgets beneath a popup at `r` that a parent draws
+/// itself. It leaves out presses and scrolling inside `r`, and the pointer is
+/// over no widget while it is inside `r`. Releases and motions stay, so a drag
+/// that began beneath the popup still ends. A runner does the same for the
+/// popups that widgets add with `d!overlay`.
 Input outside(this Input, r Rect) {
 	events List[Event] = List(Event);
 	at Point = this._from;
@@ -122,33 +233,39 @@ Input outside(this Input, r Rect) {
 			events!push(_coveredBy(e, r));
 		}
 	}
-	covered Bool = this._covered or r:contains(this._to);
-	return Input._made(events, this._from, this._to, covered, this._time, this._delta);
+	beneath Input = this;
+	beneath.events = events;
+	beneath._covered = this._covered or r:contains(this._to);
+	return beneath;
 }
-
-Input._made(events List[Event], from Point, to Point, covered Bool, time Float, delta Float) =>
-	init{ events; _from = from; _to = to; _covered = covered; _time = time; _delta = delta; }
 
 Event _shifted(e Event, by Point) => match (e) {
 	p motion => Event.motion(p + by);
-	c press => Event.press(Click._made(c.at + by, c.button, c._covered));
-	c release => Event.release(Click._made(c.at + by, c.button, c._covered));
-	[wheel, key, text] => e;
+	c press => Event.press(Click._made(c.at + by, c.button, c.count, c._covered));
+	c release => Event.release(Click._made(c.at + by, c.button, c.count, c._covered));
+	[wheel, key, text, paste, modifiers] => e;
 }
 
 // `e` as the widgets beneath a popup at `r` see it: a release inside `r` is
 // covered, so `releasedIn` does not count it.
 Event _coveredBy(e Event, r Rect) => match (e) {
-	c release => Event.release(Click._made(c.at, c.button, c._covered or r:contains(c.at)));
-	[motion, press, wheel, key, text] => e;
+	c release => Event.release(Click._made(c.at, c.button, c.count, c._covered or r:contains(c.at)));
+	[motion, press, wheel, key, text, paste, modifiers] => e;
 }
 
 // Whether `outside(r)` leaves `e` out; `at` is the pointer's position at `e`.
 Bool _blocked(e Event, at Point, r Rect) => match (e) {
 	c press => r:contains(c.at);
 	wheel => r:contains(at);
-	[motion, release, key, text] => Bool(false);
+	[motion, release, key, text, paste, modifiers] => Bool(false);
 }
+
+/// The window in the widget's coordinates. Its sides are infinite in an input
+/// that no window made.
+Rect window(this Input) => Rect(~this._origin, this._window);
+
+/// The modifier keys that the user holds at the end of the frame.
+Modifiers modifiers(this Input) => this._modifiers;
 
 /// The pointer's position at the end of the frame.
 Point pointer(this Input) => this._to;
@@ -163,7 +280,7 @@ Bool pressed(this Input) {
 		(e);
 		found = found or match (e) {
 			c press => c.button == MouseButton.left;
-			[motion, release, wheel, key, text] => Bool(false);
+			[motion, release, wheel, key, text, paste, modifiers] => Bool(false);
 		}
 	}
 	return found;
@@ -179,7 +296,7 @@ Bool pressedIn(this Input, r Rect, button MouseButton) {
 		(e);
 		found = found or match (e) {
 			c press => c.button == button and r:contains(c.at);
-			[motion, release, wheel, key, text] => Bool(false);
+			[motion, release, wheel, key, text, paste, modifiers] => Bool(false);
 		}
 	}
 	return found;
@@ -195,7 +312,7 @@ Bool released(this Input, button MouseButton) {
 		(e);
 		found = found or match (e) {
 			c release => c.button == button;
-			[motion, press, wheel, key, text] => Bool(false);
+			[motion, press, wheel, key, text, paste, modifiers] => Bool(false);
 		}
 	}
 	return found;
@@ -208,7 +325,7 @@ Bool releasedIn(this Input, r Rect) {
 		(e);
 		found = found or match (e) {
 			c release => c.button == MouseButton.left and ~c._covered and r:contains(c.at);
-			[motion, press, wheel, key, text] => Bool(false);
+			[motion, press, wheel, key, text, paste, modifiers] => Bool(false);
 		}
 	}
 	return found;
@@ -224,7 +341,7 @@ Point scrolled(this Input) {
 		(e);
 		total = total + match (e) {
 			by wheel => by;
-			[motion, press, release, key, text] => Point(0, 0);
+			[motion, press, release, key, text, paste, modifiers] => Point(0, 0);
 		}
 	}
 	return total;
@@ -237,7 +354,7 @@ String typed(this Input) {
 		(e);
 		all = all + match (e) {
 			t text => t;
-			[motion, press, release, wheel, key] => String("");
+			[motion, press, release, wheel, key, paste, modifiers] => String("");
 		}
 	}
 	return all;

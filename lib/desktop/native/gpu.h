@@ -23,6 +23,8 @@ struct tessera_windows {
   size_t font_count;
   /* The renderer of the window or the embedded view whose frame is running. */
   tessera_gpu *window;
+  /* The view of the desktop runner's window, while it runs. */
+  struct tessera_view *view;
   /* The renderer that draws into images, made by its first use. */
   tessera_gpu *offscreen;
   /* Why the last draw into an image failed. */
