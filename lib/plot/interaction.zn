@@ -1,0 +1,485 @@
+package plot;
+
+import std.core$;
+import std.math;
+import gui$;
+
+// What the user does with a plot. The events of a frame refer to the places that the
+// last frame drew.
+
+Unit _react(this Plot[S PlotStyle], size Size, input Input) mut {
+	this.selected = Bool(false);
+	this.dragged = Int(0);
+	this.edited = Int(0);
+	this.point = Int(0);
+	field Rect = this._field;
+	this.hovered = input:over(field);
+	if(~(_none() < field.width) or ~(_none() < field.height)) {
+		return Unit();
+	}
+	at Point = this:_inField(input:pointer());
+	if(this.hovered) {
+		this.cursor = this.x:value(at.x / field.width);
+	}
+	pressed Bool = Bool(false);
+	in(this._names) {
+		(name);
+		if(input:pressedIn(name.rect)) {
+			this.series[name.number].shown = ~this.series[name.number].shown;
+			pressed = Bool(true);
+		}
+	}
+	this._drag!update(Rect(0, 0, size), input);
+	if(this._drag.started and ~pressed) {
+		this!_grab(this:_inField(this._drag.at + ~this._drag.moved));
+	}
+	if(pressed) {
+		this._mode = _Mode.idle;
+	}
+	if(this._drag.started or this._drag.dragging or this._drag.ended) {
+		this!_drag(this:_inField(this._drag.at));
+	}
+	if(this._drag.ended) {
+		this._mode = _Mode.idle;
+	}
+	turned Float = input:scrolled().y.value;
+	if(this.movable and input:over(Rect(0, 0, size)) and ~(turned == Float(0))) {
+		// The same speed as the wheel over a `gui$Zoom`.
+		factor Float = math$exp(turned / 48.0 * 0.18);
+		mode _Mode = this:_modeAt(at);
+		if(mode == _Mode.moving or mode == _Mode.movingX) {
+			this.x!_zoom(at.x / field.width, factor);
+		}
+		if(mode == _Mode.moving or mode == _Mode.movingY) {
+			this.y!_zoom(Float(1) - at.y / field.height, factor);
+		}
+		if(mode == _Mode.moving or mode == _Mode.movingRight) {
+			this.right!_zoom(Float(1) - at.y / field.height, factor);
+		}
+	}
+	return Unit();
+}
+
+Point _inField(this Plot[S PlotStyle], p Point) => p + ~this._field:origin();
+
+// Which axes a drag or the wheel at `p` moves: those of the plot area, or the one
+// whose numbers lie there.
+_Mode _modeAt(this Plot[S PlotStyle], p Point) {
+	field Rect = this._field;
+	inside Bool = ~(p.x < _none()) and p.x < field.width;
+	beside Bool = ~(p.y < _none()) and p.y < field.height;
+	if(inside and beside) {
+		return _Mode.moving;
+	}
+	if(inside and ~(p.y < field.height)) {
+		return _Mode.movingX;
+	}
+	if(beside and p.x < _none()) {
+		return _Mode.movingY;
+	}
+	if(beside) {
+		return _Mode.movingRight;
+	}
+	return _Mode.idle;
+}
+
+// The number of the annotation at `p` that the user may move, or 0.
+Int _annotationAt(this Plot[S PlotStyle], p Point) {
+	found Int = Int(0);
+	loop(this.annotations:size()) {
+		(i);
+		if(this.annotations[i].draggable and this.annotations[i]:_touches(p, this.x, this:_axisOf(this.annotations[i].right), this._field:size())) {
+			found = i;
+		}
+	}
+	return found;
+}
+
+// A point of a series, and its distance from the pointer.
+type _Hit = struct {
+	series Int;
+	point Int;
+	distance Float;
+}
+
+_Hit(series Int, point Int, distance Float) => init{ series; point; distance; }
+
+// The nearest point at most `reach` pixels from `p`, of the series that the user may
+// edit, or of those that draw markers without a line.
+_Hit _hitAt(this Plot[S PlotStyle], p Point, reach Float, edits Bool) {
+	best _Hit(Int(0), Int(0), reach);
+	loop(this.series:size()) {
+		(i);
+		looks Bool = this.series[i].draggable;
+		if(~edits) {
+			looks = ~this.series[i].line and ~(this.series[i].marker == Marker.none);
+		}
+		guard(~looks or ~this.series[i].shown or ~(this.series[i]._kind == _Kind.curve));
+		y Axis = this:_axisOf(this.series[i].right);
+		range List[Int] = this.series[i]:_span(this.x);
+		loop(range[1], range[2]) {
+			(k);
+			by Point = _place(this.x, y, this._field:size(), this.series[i]:x(k), this.series[i]:y(k)) + ~p;
+			distance Float = math$hypot(by.x.value, by.y.value);
+			if(distance < best.distance) {
+				best = _Hit(i, k, distance);
+			}
+		}
+	}
+	return best;
+}
+
+Bool _isGrabbable(this Plot[S PlotStyle], p Point) {
+	if(~this.hovered) {
+		return Bool(false);
+	}
+	return 0 < this:_annotationAt(p) or 0 < this:_hitAt(p, Float(10), Bool(true)).series;
+}
+
+// Begins a drag at `p`.
+Unit _grab(this Plot[S PlotStyle], p Point) mut {
+	mode _Mode = this:_modeAt(p);
+	this._mode = mode;
+	if(this._drag.count == 2 and this.movable) {
+		this._mode = _Mode.idle;
+		if(mode == _Mode.moving or mode == _Mode.movingX) {
+			this.x!_release();
+		}
+		if(mode == _Mode.moving or mode == _Mode.movingY) {
+			this.y!_release();
+		}
+		if(mode == _Mode.moving or mode == _Mode.movingRight) {
+			this.right!_release();
+		}
+		return Unit();
+	}
+	if(~(mode == _Mode.moving)) {
+		return Unit();
+	}
+	if(~(this.selecting == Selecting.none)) {
+		this._mode = _Mode.choosing;
+		this._fromX = this.x:value(_clamp(p.x / this._field.width));
+		this._fromY = this.y:value(_clamp(Float(1) - p.y / this._field.height));
+	}
+	hit _Hit = this:_hitAt(p, Float(10), Bool(true));
+	if(0 < hit.series) {
+		this._mode = _Mode.point;
+		this._held = hit.series;
+		this._heldPoint = hit.point;
+	}
+	annotation Int = this:_annotationAt(p);
+	if(0 < annotation) {
+		this._mode = _Mode.annotation;
+		this._held = annotation;
+	}
+	return Unit();
+}
+
+// Lets the range follow the data again.
+Unit _release(this Axis) mut {
+	if(~this.locked) {
+		this.fits = Bool(true);
+	}
+	return Unit();
+}
+
+// Continues a drag, whose pointer is at `p`.
+Unit _drag(this Plot[S PlotStyle], p Point) mut {
+	field Rect = this._field;
+	mode _Mode = this._mode;
+	byX Float = this._drag.moved.x / field.width;
+	byY Float = ~(this._drag.moved.y / field.height);
+	across Float = p.x / field.width;
+	up Float = Float(1) - p.y / field.height;
+	moves Bool = ~(byX == Float(0)) or ~(byY == Float(0));
+	if(mode == _Mode.choosing) {
+		return this!_choose(p);
+	}
+	if(~moves) {
+		return Unit();
+	}
+	if(mode == _Mode.annotation and this._held <= this.annotations:size()) {
+		held Int = this._held;
+		y Axis = this:_axisOf(this.annotations[held].right);
+		this.annotations[held]!_moveTo(this.x:value(across), y:value(up));
+		this.dragged = held;
+		return Unit();
+	}
+	if(mode == _Mode.point and this._held <= this.series:size()) {
+		held Int = this._held;
+		if(this._heldPoint <= this.series[held]:count()) {
+			y Axis = this:_axisOf(this.series[held].right);
+			this.series[held]!move(this._heldPoint, this.x:value(across), y:value(up));
+			this.edited = held;
+			this.point = this._heldPoint;
+		}
+		return Unit();
+	}
+	if(~this.movable) {
+		return Unit();
+	}
+	if((mode == _Mode.moving or mode == _Mode.movingX) and ~(byX == Float(0))) {
+		this.x!_pan(byX);
+	}
+	if((mode == _Mode.moving or mode == _Mode.movingY) and ~(byY == Float(0))) {
+		this.y!_pan(byY);
+	}
+	if((mode == _Mode.moving or mode == _Mode.movingRight) and ~(byY == Float(0))) {
+		this.right!_pan(byY);
+	}
+	return Unit();
+}
+
+// Sets the selection between the start of the drag and `p`.
+Unit _choose(this Plot[S PlotStyle], p Point) mut {
+	size Size = this._field:size();
+	x Float = this.x:value(_clamp(p.x / size.width));
+	y Float = this.y:value(_clamp(Float(1) - p.y / size.height));
+	from Point = _place(this.x, this.y, size, this._fromX, this._fromY);
+	chosen Selection();
+	chosen.x = Range(math$min(x, this._fromX), math$max(x, this._fromX));
+	chosen.y = this.y.range;
+	// A click moves the pointer by a pixel or two.
+	chosen.active = 3.0 < math$abs((p.x - from.x).value);
+	if(this.selecting == Selecting.box) {
+		chosen.y = Range(math$min(y, this._fromY), math$max(y, this._fromY));
+		chosen.active = chosen.active and 3.0 < math$abs((p.y - from.y).value);
+	}
+	this.selection = chosen;
+	this.selected = this._drag.ended;
+	return Unit();
+}
+
+// One line of the readout: the number of the series, and the text of its value. The
+// dot marks the value in the plot area.
+type _Reading = struct {
+	series Int;
+	text String;
+	dot Point;
+	dots Bool;
+	color Color;
+}
+
+_Reading(series Int, text String, color Color) => init{ series; text; dot = Point(0, 0); dots = Bool(false); color; }
+_Reading(series Int, text String, dot Point, color Color) => init{ series; text; dot; dots = Bool(true); color; }
+
+// The number of the point of an ordered series that is nearest to `x`, or 0.
+Int _nearest(this Series, x Axis, at Float) {
+	count Int = this:count();
+	if(count == 0) {
+		return Int(0);
+	}
+	low Int = _within(this:_before(at), Int(1), count);
+	high Int = math$min(low + 1, count);
+	place Float = x:position(at);
+	if(math$abs(x:position(this:x(high)) - place) < math$abs(x:position(this:x(low)) - place)) {
+		return high;
+	}
+	return low;
+}
+
+// Whether the readout looks for the point of the series that is nearest along the
+// x-axis.
+Bool _readsAlong(this Series) {
+	if(this._kind == _Kind.cells or this._kind == _Kind.function) {
+		return Bool(false);
+	}
+	return this:_isOrdered() and (this.line or ~(this._kind == _Kind.curve));
+}
+
+// The values under the pointer at `pointer`, with a line at their x coordinate.
+Drawn _readout(this Plot[S PlotStyle], size Size, pointer Point) {
+	d Drawn();
+	field Rect = this._field;
+	p Point = this:_inField(pointer);
+	at Float = this.cursor;
+	if(~this.hovered) {
+		at = this._shared;
+	}
+	readings List[_Reading] = List(_Reading);
+	heading String("");
+	if(this.hovered) {
+		hit _Hit = this:_hitAt(p, Float(12), Bool(false));
+		if(0 < hit.series) {
+			x Float = this.series[hit.series]:x(hit.point);
+			y Axis = this:_axisOf(this.series[hit.series].right);
+			value Float = this.series[hit.series]:y(hit.point);
+			heading = this.x:text(x);
+			readings!push(_Reading(hit.series, y:text(value), _place(this.x, y, field:size(), x, value), this:_colorOf(hit.series)));
+		}
+		loop(this.series:size()) {
+			(i);
+			guard(0 < hit.series or ~this.series[i].shown or ~(this.series[i]._kind == _Kind.cells));
+			cell Int = this.series[i]:_cellUnder(at, this:_axisOf(this.series[i].right):value(Float(1) - p.y / field.height));
+			guard(cell == 0);
+			heading = this.x:text(this.series[i]:x(cell)) + ", " + this:_axisOf(this.series[i].right):text(this.series[i]:_row(cell));
+			map ColorMap = this:_mapOf(i);
+			value Float = this.series[i]:y(cell);
+			levels Range = this.series[i]:_levels();
+			readings!push(_Reading(i, _valueText(value, levels), map:at(_part(value, levels))));
+		}
+	}
+	lined Bool = readings:isEmpty();
+	if(lined) {
+		at = this:_snapped(at);
+		heading = this.x:text(at);
+		loop(this.series:size()) {
+			(i);
+			guard(~this.series[i].shown);
+			readings = readings + this:_readingAt(i, at);
+		}
+	}
+	place Px = field.width * this.x:position(at);
+	if(readings:isEmpty() or ~_finite(place.value) or place < _none() or field.width < place) {
+		return d;
+	}
+	marks Drawn();
+	// The line would hide in the middle of a bar.
+	along Bool = Bool(false);
+	in(readings) {
+		(r);
+		along = along or ~(this.series[r.series]._kind == _Kind.bars or this.series[r.series]._kind == _Kind.boxes);
+	}
+	if(lined and along) {
+		marks!rect(Rect(place - Px(Float(0.5)), 0, 1, field.height), this.style:ink(State{}):fade(Float(0.5)));
+	}
+	in(readings) {
+		(r);
+		if(r.dots and _finite(r.dot)) {
+			marks!circle(r.dot, 5.5, this.style:ink(State{}));
+			marks!circle(r.dot, 4, r.color);
+		}
+	}
+	d!add(field, marks);
+	anchor Point = pointer;
+	if(~this.hovered) {
+		anchor = Point(field.x + place, field.y);
+	}
+	panel Drawn = this:_panel(heading, readings);
+	extent Size = this:_panelSize(heading, readings);
+	x Px = anchor.x + Px(Float(14));
+	if(size.width < x + extent.width) {
+		x = _larger(_none(), anchor.x - Px(Float(14)) - extent.width);
+	}
+	y Px = _larger(_none(), _smaller(anchor.y + Px(Float(10)), size.height - extent.height));
+	box Box = this.style:note();
+	d!box(Rect(Point(x, y), extent), box);
+	d!add(Rect(Point(x, y), extent), panel);
+	return d;
+}
+
+String _valueText(v Float, range Range) {
+	if(~_finite(v)) {
+		return String("-");
+	}
+	step Float = _power(_magnitude(math$max(range:span() / 500.0, _power(~Int(300)))));
+	return _trimmed(_number(v, step, math$abs(v)));
+}
+
+// The number of the cell at the values `x` and `y`, or 0.
+Int _cellUnder(this Series, x Float, y Float) {
+	if(~this._known.x:contains(x) or ~this._known.y:contains(y)) {
+		return Int(0);
+	}
+	rows Int = (this:count() + this._columns - 1) / this._columns;
+	cell Int = (_cellAt(y, this._step, this._tall, rows) - 1) * this._columns + _cellAt(x, this._from, this._wide, this._columns);
+	if(this:count() < cell) {
+		return Int(0);
+	}
+	return cell;
+}
+
+// The x coordinate of the nearest point to `at` among the series, or `at` when only
+// functions show.
+Float _snapped(this Plot[S PlotStyle], at Float) {
+	best Float = Float(1) / Float(0);
+	found Float = at;
+	loop(this.series:size()) {
+		(i);
+		guard(~this.series[i].shown or ~this.series[i]:_readsAlong());
+		near Int = this.series[i]:_nearest(this.x, at);
+		guard(near == 0);
+		x Float = this.series[i]:x(near);
+		distance Float = math$abs(this.x:position(x) - this.x:position(at));
+		if(distance < best and this.x.range:contains(x)) {
+			best = distance;
+			found = x;
+		}
+	}
+	return found;
+}
+
+// What the series `number` has at the x coordinate `at`: one reading, or none.
+List[_Reading] _readingAt(this Plot[S PlotStyle], number Int, at Float) {
+	nothing List[_Reading] = List(_Reading);
+	y Axis = this:_axisOf(this.series[number].right);
+	size Size = this._field:size();
+	color Color = this:_colorOf(number);
+	if(this.series[number]._kind == _Kind.function) {
+		value Float = this.series[number]:at(at);
+		if(~_finite(value)) {
+			return nothing;
+		}
+		return List([_Reading(number, y:text(value), _place(this.x, y, size, at, value), color)]);
+	}
+	if(~this.series[number]:_readsAlong()) {
+		return nothing;
+	}
+	i Int = this.series[number]:_nearest(this.x, at);
+	if(i == 0) {
+		return nothing;
+	}
+	x Float = this.series[number]:x(i);
+	value Float = this.series[number]:y(i);
+	apart Float = math$abs(this.x:position(x) - this.x:position(at)) * size.width.value;
+	near Bool = apart < 6.0;
+	wide Bool = this.series[number]._kind == _Kind.bars or this.series[number]._kind == _Kind.boxes;
+	if(wide) {
+		near = ~(this.series[number]._wide * 0.51 < math$abs(x - at));
+	}
+	if(~near or ~_finite(value)) {
+		return nothing;
+	}
+	if(this.series[number]._kind == _Kind.bars) {
+		return List([_Reading(number, y:text(value), color)]);
+	}
+	if(this.series[number]._kind == _Kind.curve) {
+		return List([_Reading(number, y:text(value), _place(this.x, y, size, x, value), color)]);
+	}
+	between String = y:text(this.series[number]._lows[i]) + " to " + y:text(this.series[number]._highs[i]);
+	if(this.series[number]._kind == _Kind.band) {
+		return List([_Reading(number, between, color)]);
+	}
+	return List([_Reading(number, y:text(value) + " (" + between + ")", color)]);
+}
+
+Size _panelSize(this Plot[S PlotStyle], heading String, readings List[_Reading]) {
+	run TextRun = this.style:text(heading, unbounded);
+	content Size = Size(run.size.width, run.lineHeight);
+	in(readings) {
+		(r);
+		width Px = Px(Float(32)) + this.style:text(this.series[r.series].name, unbounded).size.width + this.style:text(r.text, unbounded).size.width;
+		content = Size(_larger(content.width, width), content.height + run.lineHeight + Px(Float(2)));
+	}
+	return this.style:note():size(content);
+}
+
+// The content of the readout: the x coordinate, and a line for each series with its
+// name at the left and its value at the right.
+Drawn _panel(this Plot[S PlotStyle], heading String, readings List[_Reading]) {
+	d Drawn();
+	inner Rect = this.style:note():inner(this:_panelSize(heading, readings));
+	run TextRun = this.style:text(heading, unbounded);
+	ink Color = this.style:ink(State{});
+	d!text(run, inner:origin(), ink:fade(Float(0.75)));
+	y Px = inner.y + run.lineHeight + Px(Float(2));
+	in(readings) {
+		(r);
+		d!_swatch(this.series[r.series], Rect(inner.x, y + run.lineHeight / Float(2) - Px(Float(5)), 14, 10), r.color);
+		d!text(this.style:text(this.series[r.series].name, unbounded), Point(inner.x + Px(Float(20)), y), ink:fade(Float(0.75)));
+		value TextRun = this.style:text(r.text, unbounded);
+		d!text(value, Point(inner.x + inner.width - value.size.width, y), ink);
+		y = y + run.lineHeight + Px(Float(2));
+	}
+	return d;
+}

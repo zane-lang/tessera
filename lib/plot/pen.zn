@@ -1,0 +1,229 @@
+package plot;
+
+import std.core$;
+import std.math;
+import gui$;
+
+// Collects a line as the parts that lie inside a rectangle around the plot area.
+// A plot that shows a small part of its data has points millions of pixels away,
+// which the 32-bit floats of the GPU cannot place, so every line ends at the
+// rectangle's edge.
+type _Pen = struct {
+	parts List[List[Point]];
+	_low Point;
+	_high Point;
+	_last Point;
+	_down Bool;
+}
+
+// A pen for a plot area of `size`, with `margin` around it.
+_Pen(size Size, margin Px) => init{
+	parts = List(List[Point]);
+	_low = Point(~margin, ~margin);
+	_high = Point(size.width + margin, size.height + margin);
+	_last = Point(0, 0);
+	_down = Bool(false);
+}
+
+// Ends the line, so the next point starts a new one.
+Unit lift(this _Pen) mut {
+	this._down = Bool(false);
+	return Unit();
+}
+
+// Continues the line to `p`. A point that is not finite leaves a gap.
+Unit to(this _Pen, p Point) mut {
+	if(~_finite(p)) {
+		return this!lift();
+	}
+	if(~this._down) {
+		this._down = Bool(true);
+		this._last = p;
+		this.parts!push(List([p]));
+		return Unit();
+	}
+	from Point = this._last;
+	by Point = p + ~from;
+	// The part of the segment inside the rectangle runs from `enter` to `leave`.
+	enter Float = Float(0);
+	leave Float = Float(1);
+	in(List([
+		Point(Px(~by.x.value), from.x - this._low.x),
+		Point(by.x, this._high.x - from.x),
+		Point(Px(~by.y.value), from.y - this._low.y),
+		Point(by.y, this._high.y - from.y)
+	])) {
+		(side);
+		// `x` is the speed towards this side and `y` the distance to it.
+		if(side.x.value == Float(0) and side.y.value < Float(0)) {
+			leave = ~Float(1);
+		}
+		if(side.x.value < Float(0)) {
+			enter = math$max(enter, side.y / side.x);
+		}
+		if(Float(0) < side.x.value) {
+			leave = math$min(leave, side.y / side.x);
+		}
+	}
+	this._last = p;
+	if(leave < enter) {
+		this.parts!push(List([p]));
+		return Unit();
+	}
+	if(Float(0) < enter) {
+		this.parts!push(List([from + by * enter]));
+	}
+	number Int = this.parts:size();
+	if(leave < Float(1)) {
+		this.parts[number]!push(from + by * leave);
+		this.parts!push(List([p]));
+		return Unit();
+	}
+	this.parts[number]!push(p);
+	return Unit();
+}
+
+// The line without the points that lie within a tenth of a pixel of the line between
+// their neighbours. The segments of a line overlap where they meet, so a curve of
+// many short segments would have a heavier edge than a straight line.
+List[Point] _straightened(points List[Point]) {
+	count Int = points:size();
+	if(count < 3) {
+		return points;
+	}
+	out List[Point] = List([points[1]]);
+	anchor Point = points[1];
+	last Point = points[1];
+	reached Float = Float(0);
+	// The directions from the anchor that pass every skipped point within the
+	// tolerance lie between `left` and `right`.
+	left Point = Point(0, 0);
+	right Point = Point(0, 0);
+	bounded Bool = Bool(false);
+	loop(2, count) {
+		(i);
+		p Point = points[i];
+		by Point = p + ~anchor;
+		distance Float = math$hypot(by.x.value, by.y.value);
+		outside Bool = distance < reached;
+		if(bounded) {
+			outside = outside or _turn(left, by) < Float(0) or Float(0) < _turn(right, by);
+		}
+		if(outside) {
+			out!push(last);
+			anchor = last;
+			bounded = Bool(false);
+			by = p + ~anchor;
+			distance = math$hypot(by.x.value, by.y.value);
+		}
+		last = p;
+		reached = distance;
+		if(0.1 < distance) {
+			// The point, moved to either side by the tolerance.
+			side Point = Point(Px(~by.y.value), by.x) * (0.1 / distance);
+			a Point = by + ~side;
+			b Point = by + side;
+			if(~bounded or Float(0) < _turn(left, a)) {
+				left = a;
+			}
+			if(~bounded or _turn(right, b) < Float(0)) {
+				right = b;
+			}
+			bounded = Bool(true);
+		}
+	}
+	out!push(last);
+	return out;
+}
+
+// Above 0 when a turn from `a` to `b` goes from the x-axis towards the y-axis.
+Float _turn(a Point, b Point) => a.x.value * b.y.value - a.y.value * b.x.value;
+
+// Collects the space between two lines over the same x coordinates, cut to the
+// height of the plot area. An area whose line leaves the plot at the top still
+// covers the space below it, so the lines move to the edge instead of ending.
+type _Fill = struct {
+	parts List[_Area];
+	_low Float;
+	_high Float;
+	_left Float;
+	_right Float;
+	_x Float;
+	_a Float;
+	_b Float;
+	_down Bool;
+}
+
+// Part of a filled area: a line, and the y coordinates of the line under it.
+type _Area = struct {
+	points List[Point];
+	others List[Px];
+}
+
+_Fill(size Size) => init{
+	parts = List(_Area);
+	_low = ~Float(2);
+	_high = size.height.value + 2.0;
+	_left = ~Float(2);
+	_right = size.width.value + 2.0;
+	_x = Float(0);
+	_a = Float(0);
+	_b = Float(0);
+	_down = Bool(false);
+}
+
+_Area() => init{ points = List(Point); others = List(Px); }
+
+Unit lift(this _Fill) mut {
+	this._down = Bool(false);
+	return Unit();
+}
+
+// Continues the area to `x`, where it lies between `a` and `b`.
+Unit to(this _Fill, x Float, a Float, b Float) mut {
+	if(~_finite(x) or ~_finite(a) or ~_finite(b)) {
+		return this!lift();
+	}
+	if(~this._down) {
+		this._down = Bool(true);
+		this.parts!push(_Area());
+		this!_put(x, a, b);
+	}
+	fromX Float = this._x;
+	fromA Float = this._a;
+	fromB Float = this._b;
+	if(fromX < x) {
+		// The places where a line crosses an edge, as parts of the way.
+		cuts List[Float] = List([Float(1)]);
+		in(List([(this._left - fromX) / (x - fromX), (this._right - fromX) / (x - fromX), (this._low - fromA) / (a - fromA), (this._high - fromA) / (a - fromA), (this._low - fromB) / (b - fromB), (this._high - fromB) / (b - fromB)])) {
+			(t);
+			if(Float(0) < t and t < Float(1)) {
+				cuts!push(t);
+			}
+		}
+		in(_sorted(cuts)) {
+			(t);
+			this!_put(fromX + (x - fromX) * t, fromA + (a - fromA) * t, fromB + (b - fromB) * t);
+		}
+	}
+	if(~(fromX < x)) {
+		this!_put(x, a, b);
+	}
+	this._x = x;
+	this._a = a;
+	this._b = b;
+	return Unit();
+}
+
+Unit _put(this _Fill, x Float, a Float, b Float) mut {
+	this._x = x;
+	this._a = a;
+	this._b = b;
+	number Int = this.parts:size();
+	if(x < this._left - 0.001 or this._right + 0.001 < x) {
+		return Unit();
+	}
+	this.parts[number].points!push(Point(Px(x), Px(math$min(math$max(a, this._low), this._high))));
+	this.parts[number].others!push(Px(math$min(math$max(b, this._low), this._high)));
+	return Unit();
+}

@@ -4,6 +4,7 @@ import std.core$;
 import std.math;
 import desktop;
 import gui;
+import plot;
 
 /// Draws scenes on the GPU and on the CPU and compares the pixels. The `gui`
 /// tests compare the CPU renderer with golden images. The tests need a Vulkan
@@ -127,6 +128,16 @@ Unit shapes(this Scenes) mut {
 	d!gui$fill(ring, accent());
 	d!gui$dashed(List([gui$Point(4, 60), gui$Point(58, 58), gui$Point(60, 4)]), 2, 5, 4, warm());
 	this!same("paths and dashes", d, size);
+
+	wide gui$Size = gui$Size(240, 160);
+	chart plot$Plot[plot$ChartStyle] = plot$Plot(List([
+		plot$Series.samples(List([Float(1), Float(4), Float(2), Float(6)])):plot$filledTo(Float(0)),
+		plot$Series.bars(List([Float(2), Float(1), Float(3), Float(5)])),
+		plot$Series.function(Float(x Float) => x * x / 3.0):plot$dashedLine()
+	]));
+	chart.y.title = String("height");
+	d = chart!plot$draw(wide, gui$Input(gui$Point(120, 80), List(gui$Event), Float(0), Float(0)));
+	this!same("a plot", d, wide);
 	return Unit();
 }
 

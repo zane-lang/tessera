@@ -1,0 +1,83 @@
+package plot;
+
+import std.core$;
+import std.math;
+
+// A moment as a date and a time of day. A time axis counts the seconds since the
+// start of 1970 in UTC, without leap seconds.
+type _Moment = struct {
+	year Int;
+	month Int;
+	day Int;
+	// The seconds since midnight.
+	second Float;
+}
+
+_Moment(seconds Float) {
+	day Int = Int.truncate(math$floor(seconds / 86400.0));
+	// The count of days starts on 1 March of the year 0, so a leap day ends a year,
+	// and an era is the 400 years after which the calendar repeats.
+	shifted Int = day + 719468;
+	era Int = _quotient(shifted, Int(146097));
+	inEra Int = shifted - era * 146097;
+	years Int = (inEra - inEra / 1460 + inEra / 36524 - inEra / 146096) / 365;
+	inYear Int = inEra - (365 * years + years / 4 - years / 100);
+	from Int = (5 * inYear + 2) / 153;
+	month Int = from + 3;
+	year Int = years + era * 400;
+	if(12 < month) {
+		month = month - 12;
+		year = year + 1;
+	}
+	return init{ year; month; day = inYear - (153 * from + 2) / 5 + 1; second = seconds - Float(day) * 86400.0; }
+}
+
+// The seconds from the start of 1970 to the start of the month with the number
+// `count`, where 0 is January of the year 0.
+Float _monthStart(count Int) {
+	year Int = _quotient(count, Int(12));
+	month Int = count - year * 12 + 1;
+	from Int = month - 3;
+	if(month <= 2) {
+		year = year - 1;
+		from = month + 9;
+	}
+	era Int = _quotient(year, Int(400));
+	years Int = year - era * 400;
+	inEra Int = years * 365 + years / 4 - years / 100 + (153 * from + 2) / 5;
+	return Float(era * 146097 + inEra - 719468) * 86400.0;
+}
+
+// `a / b` rounded down.
+Int _quotient(a Int, b Int) {
+	q Int = a / b;
+	if(a < q * b) {
+		return q - 1;
+	}
+	return q;
+}
+
+_months List([String("Jan"), String("Feb"), String("Mar"), String("Apr"), String("May"), String("Jun"), String("Jul"), String("Aug"), String("Sep"), String("Oct"), String("Nov"), String("Dec")]);
+
+String _two(v Int) {
+	if(v < 10) {
+		return "0" + String(v);
+	}
+	return String(v);
+}
+
+// The time of day in steps of `step` seconds.
+String _clock(this _Moment, step Float) {
+	whole Int = Int.truncate(this.second);
+	text String = _two(whole / 3600) + ":" + _two(math$mod(whole / 60, 60));
+	if(step < 60.0) {
+		text = text + ":" + _two(math$mod(whole, 60));
+	}
+	if(step < 1.0) {
+		fraction String = _decimal(this.second - Float(whole), math$max(Int(1), ~_magnitude(step)));
+		text = text + fraction:slice(2, fraction:byteCount() - 1);
+	}
+	return text;
+}
+
+String _date(this _Moment) => String(this.year) + "-" + _two(this.month) + "-" + _two(this.day);

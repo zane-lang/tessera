@@ -1,0 +1,101 @@
+package plot;
+
+import std.core$;
+import gui$;
+
+type _Mark = enum [ vertical, horizontal, columns, rows, note ];
+
+_Mark.number Int {
+	vertical = 1;
+	horizontal = 2;
+	columns = 3;
+	rows = 4;
+	note = 5;
+}
+
+Bool ==(left _Mark, right _Mark) => left.number == right.number;
+
+/// A line, a range or a text at a value of a plot's axes.
+type Annotation = struct {
+	text String;
+	// The value of a line, the start of a range, or the x coordinate of a text.
+	at Float;
+	// The end of a range, or the y coordinate of a text.
+	to Float;
+	// The values belong to the y-axis on the right.
+	right Bool;
+	dashed Bool;
+	// The user moves the line or the text with the pointer.
+	draggable Bool;
+	_color Color;
+	_colored Bool;
+	_mark _Mark;
+}
+
+Annotation._made(mark _Mark, at Float, to Float, text String) => init{ text; at; to; right = Bool(false); dashed = Bool(true); draggable = Bool(false); _color = Color.clear; _colored = Bool(false); _mark = mark; }
+
+/// A vertical line at the value `x`.
+Annotation.vertical(x Float, text String) => Annotation._made(_Mark.vertical, x, x, text);
+/// A horizontal line at the value `y`.
+Annotation.horizontal(y Float, text String) => Annotation._made(_Mark.horizontal, y, y, text);
+/// A coloured range of the x-axis.
+Annotation.columns(x Range, text String) => Annotation._made(_Mark.columns, x.from, x.to, text);
+/// A coloured range of the y-axis.
+Annotation.rows(y Range, text String) => Annotation._made(_Mark.rows, y.from, y.to, text);
+/// A text beside a dot at the point `(x, y)`.
+Annotation.note(x Float, y Float, text String) => Annotation._made(_Mark.note, x, y, text);
+
+/// The annotation in a colour of its own instead of the colour of text.
+Annotation colored(this Annotation, color Color) {
+	changed Annotation = this;
+	changed._color = color;
+	changed._colored = Bool(true);
+	return changed;
+}
+
+/// The annotation as one that the user moves.
+Annotation movedByUser(this Annotation) {
+	changed Annotation = this;
+	changed.draggable = Bool(true);
+	return changed;
+}
+
+Color _colorOr(this Annotation, other Color) {
+	if(this._colored) {
+		return this._color;
+	}
+	return other;
+}
+
+// Whether the pointer at `p`, in the coordinates of the plot area, touches the
+// annotation.
+Bool _touches(this Annotation, p Point, x Axis, y Axis, size Size) {
+	at Point = _place(x, y, size, this.at, this.to);
+	near Bool = _near(p.x, at.x);
+	if(this._mark == _Mark.vertical) {
+		return near;
+	}
+	if(this._mark == _Mark.horizontal) {
+		return _near(p.y, at.y);
+	}
+	return this._mark == _Mark.note and near and _near(p.y, at.y);
+}
+
+Bool _near(a Px, b Px) => a - b < Px(Float(6)) and b - a < Px(Float(6));
+
+// Moves the annotation by a drag to the values `x` and `y`.
+Unit _moveTo(this Annotation, x Float, y Float) mut {
+	if(this._mark == _Mark.vertical) {
+		this.at = x;
+		this.to = x;
+	}
+	if(this._mark == _Mark.horizontal) {
+		this.at = y;
+		this.to = y;
+	}
+	if(this._mark == _Mark.note) {
+		this.at = x;
+		this.to = y;
+	}
+	return Unit();
+}

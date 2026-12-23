@@ -1,0 +1,106 @@
+package plot;
+
+import std.core$;
+import std.math;
+import gui$;
+
+/// Colours for the values of a range: `stops` lie at even distances, the first at
+/// the lowest value and the last at the highest.
+type ColorMap = struct {
+	stops List[Color];
+}
+
+ColorMap(stops List[Color]) => init{ stops; }
+
+/// One hue from light to dark, for amounts on a light background.
+ColorMap.light ColorMap(List([Color.rgb(204, 227, 253), Color.rgb(132, 185, 243), Color.rgb(51, 140, 237), Color.rgb(27, 100, 190), Color.rgb(14, 61, 126)]));
+/// One hue from dark to light, for amounts on a dark background.
+ColorMap.dark ColorMap(List([Color.rgb(17, 45, 88), Color.rgb(23, 87, 172), Color.rgb(51, 140, 237), Color.rgb(132, 185, 243), Color.rgb(204, 227, 253)]));
+/// Blue below the middle, grey at it and red above it, for values on both sides of
+/// a centre. The method `centered` of a `Series` puts the middle at a value.
+ColorMap.diverging ColorMap(List([Color.rgb(23, 87, 172), Color.rgb(106, 171, 241), Color.rgb(222, 222, 222), Color.rgb(240, 137, 126), Color.rgb(190, 38, 44)]));
+
+/// The colour at `part`, from 0 for the first stop to 1 for the last.
+Color at(this ColorMap, part Float) {
+	count Int = this.stops:size();
+	if(count == 0 or ~_finite(part)) {
+		return Color.clear;
+	}
+	if(count == 1) {
+		return this.stops[1];
+	}
+	at Float = _clamp(part) * Float(count - 1);
+	i Int = math$min(Int.truncate(at) + 1, count - 1);
+	t Float = at - Float(i - 1);
+	a Color = this.stops[i];
+	b Color = this.stops[i + 1];
+	return Color(a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t, a.blue + (b.blue - a.blue) * t, a.alpha + (b.alpha - a.alpha) * t);
+}
+
+/// What a `Plot`, a `Sparkline`, a `ColorBar` and a `Pie` draw with. `grid` and
+/// `curve` have the names and the meaning of the methods that the displays of the
+/// `clap` library use, so one type can style both.
+kind PlotStyle = TextStyle;
+/// The box around the whole plot, with its title, its axes and its legend.
+Box chart(this PlotStyle);
+/// The box of a small panel, such as the readout.
+Box note(this PlotStyle);
+/// The colour of the lines at the ticks.
+Color grid(this PlotStyle);
+/// The colour of the series with this number, counted from 1.
+Color curve(this PlotStyle, number Int);
+/// The colour behind a selected range.
+Color selection(this PlotStyle);
+/// The colours of a heatmap that names none.
+ColorMap heat(this PlotStyle);
+
+/// The style of the widgets that name none. It draws from a `gui$Theme`. Its
+/// colours for series are eight hues that also differ for people with a colour
+/// vision deficiency when two neighbours in the order meet.
+type ChartStyle = struct {
+	base DefaultStyle;
+}
+
+ChartStyle(theme Theme) => init{ base = DefaultStyle(theme); }
+ChartStyle() => init{ base = DefaultStyle(); }
+
+TextRun text(this ChartStyle, text String, width Px) => TextRun(text, standardFont, this.base.theme.fontSize * Float(0.9), width);
+Color ink(this ChartStyle, state State) => this.base:ink(state);
+Box note(this ChartStyle) => this.base:note();
+Color selection(this ChartStyle) => this.base:selection();
+Color grid(this ChartStyle) => this.base.theme.raised:fade(Float(0.7));
+
+Box chart(this ChartStyle) {
+	fill Color = Color.rgb(24, 27, 34);
+	if(~this:_isDark()) {
+		fill = Color.rgb(255, 255, 255);
+	}
+	return Box{ padding = Insets(12); fill = Paint(fill); radii = Radii(this.base.theme.radius); }
+}
+
+// Whether the theme has light text, and so a dark background.
+Bool _isDark(this ChartStyle) => 0.5 < _lightness(this.base.theme.ink);
+
+Float _lightness(c Color) => c.red * 0.3 + c.green * 0.59 + c.blue * 0.11;
+
+_lightCurves List([Color.rgb(37, 125, 224), Color.rgb(244, 114, 48), Color.rgb(0, 184, 148), Color.rgb(242, 166, 0), Color.rgb(238, 127, 172), Color.rgb(0, 138, 23), Color.rgb(106, 76, 226), Color.rgb(236, 70, 71)]);
+_darkCurves List([Color.rgb(51, 140, 237), Color.rgb(231, 102, 36), Color.rgb(0, 168, 136), Color.rgb(210, 142, 5), Color.rgb(226, 77, 139), Color.rgb(10, 172, 35), Color.rgb(152, 135, 239), Color.rgb(235, 98, 99)]);
+
+/// One of eight colours. A series after the eighth is grey, because a repeated
+/// colour would name two series.
+Color curve(this ChartStyle, number Int) {
+	if(number < 1 or 8 < number) {
+		return this.base.theme.ink:fade(Float(0.5));
+	}
+	if(this:_isDark()) {
+		return _darkCurves[number];
+	}
+	return _lightCurves[number];
+}
+
+ColorMap heat(this ChartStyle) {
+	if(this:_isDark()) {
+		return ColorMap.dark;
+	}
+	return ColorMap.light;
+}

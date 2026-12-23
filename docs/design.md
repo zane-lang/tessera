@@ -4,7 +4,7 @@ tessera gives Zane a widget-based, immediate-mode GUI library. Users define ever
 
 ## 1. Goals and scope
 
-The library has three packages: `gui` holds the widget protocol, the drawing primitives, text and the CPU renderer; `desktop` runs an app in a window of its own (§6.1) or draws it in a host's window (§6.2), on the GPU; `layout` holds optional layout helpers (§9). `desktop` and `layout` import `gui`, and `gui` imports neither.
+The library has four packages: `gui` holds the widget protocol, the drawing primitives, text and the CPU renderer; `desktop` runs an app in a window of its own (§6.1) or draws it in a host's window (§6.2), on the GPU; `layout` holds optional layout helpers (§9); `plot` holds plots of data, which [widgets.md](widgets.md#7-tessera-plots) describes. `desktop`, `layout` and `plot` import `gui`, and `gui` imports none of them.
 
 The library has four goals:
 

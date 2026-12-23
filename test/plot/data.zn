@@ -1,0 +1,114 @@
+package test;
+
+import std.core$;
+import std.math;
+import gui;
+import plot$;
+
+Bool close(a Float, b Float) => math$abs(a - b) < 0.000001 * math$max(Float(1), math$abs(b));
+
+String joined(ticks List[Tick]) {
+	out String("");
+	in(ticks) {
+		(t);
+		out = out + "|" + t.text;
+	}
+	return out;
+}
+
+Unit same(this Checks, actual String, expected String) mut => this!check(actual == expected, "expected " + expected + " and got " + actual);
+
+Unit ranges(this Checks) mut {
+	r Range = Range.empty:with(Float(3)):with(missing):with(Float(1));
+	this!check(Range.empty:isEmpty() and ~r:isEmpty(), "a range with a value is not empty");
+	this!check(r == Range(Float(1), Float(3)), "a range grows to its values and skips missing ones");
+	this!check(r:contains(Float(3)) and ~r:contains(Float(3.1)) and ~r:contains(missing), "a range holds its ends and no missing value");
+	parts List[Range] = extremes(List([Float(5), Float(1), Float(4), Float(9)]), Float(0), Float(1), Int(2));
+	this!check(parts[1] == Range(Float(1), Float(5)) and parts[2] == Range(Float(4), Float(9)), "extremes keeps the lowest and the highest value of each part");
+	return Unit();
+}
+
+Unit linearTicks(this Checks) mut {
+	this!same(joined(Axis.linear("", Range(Float(0), Float(10))):ticks(Int(5))), "|0|2|4|6|8|10");
+	this!same(joined(Axis.linear("", Range(~Float(0.25), Float(0.25))):ticks(Int(5))), "|-0.2|-0.1|0.0|0.1|0.2");
+	this!same(Axis.linear("", Range(Float(0), Float(10))):text(Float(3.14159)), "3.14");
+	return Unit();
+}
+
+Unit otherTicks(this Checks) mut {
+	this!same(joined(Axis.logarithmic("", Range(Float(1), Float(1000))):ticks(Int(4))), "|1|10|100|1000");
+	this!same(joined(Axis.time("", Range(Float(0), Float(86400))):ticks(Int(4))), "|1 Jan|06:00|12:00|18:00|2 Jan");
+	names Axis = Axis.categories("", List([String("a"), String("b"), String("c")]));
+	this!same(joined(names:ticks(Int(1))), "|a|b|c");
+	return Unit();
+}
+
+Unit axisMoves(this Checks) mut {
+	x Axis = Axis.logarithmic("", Range(Float(1), Float(100)));
+	this!check(close(x:position(Float(10)), Float(0.5)) and close(x:value(Float(0.5)), Float(10)), "a logarithmic axis has 10 between 1 and 100");
+	this!check(~(x:position(Float(0)) == x:position(Float(0))), "a logarithmic axis has no place for 0");
+	return Unit();
+}
+
+Unit pushes(this Checks) mut {
+	s Series = Series.samples(List([Float(1), Float(2), Float(3)]), Float(0), Float(2));
+	s.keep = Int(3);
+	loop(1000) {
+		(i);
+		s!push(Float(i + 3));
+	}
+	this!check(s:count() == 3 and s:y(Int(1)) == Float(1001) and s:y(Int(3)) == Float(1003), "a series keeps its last values");
+	this!check(close(s:x(Int(3)), Float(1002)), "a kept value keeps its x coordinate");
+	p Series = Series.points(List(Datum));
+	p!push(Float(1), Float(5));
+	p!push(Float(2), Float(6));
+	p!push(Float(4), Float(7));
+	p!move(Int(2), Float(9), Float(0));
+	this!check(p:x(Int(2)) == Float(4) and p:y(Int(2)) == Float(0), "a moved point stays between its neighbours");
+	return Unit();
+}
+
+// The number of primitives that a plot draws.
+Int partsOf(plot Plot[ChartStyle]) {
+	copy Plot[ChartStyle] = plot;
+	d gui$Drawn = copy!draw(gui$Size(400, 300), still());
+	return d:gui$primitives(Float(1)):size();
+}
+
+gui$Input still() => gui$Input(gui$Point(~10, ~10), List(gui$Event), Float(0), Float(0));
+
+Unit functions(this Checks) mut {
+	line Series = Series.function(Float(x Float, p List[Float]) => p[1] + p[2] * x, List([Float(1), Float(2)]));
+	this!check(line:at(Float(3)) == Float(7), "a function reads its parameters");
+	line!setParameters(List([Float(0), Float(1)]));
+	this!check(line:at(Float(3)) == Float(3), "a function reads its new parameters");
+	tangent Plot[ChartStyle] = Plot.function(Float(x Float) => math$sin(x) / math$cos(x), Range(~Float(6), Float(6)));
+	tangent.title = String("tan x");
+	this!golden("tangent", tangent:rendered());
+	jumps Plot[ChartStyle] = Plot.function(Float(x Float) => math$floor(x), Range(Float(0), Float(5)));
+	this!golden("function-steps", jumps:rendered());
+	fast Plot[ChartStyle] = Plot.function(Float(x Float) => math$sin(1.0 / x), Range(~Float(0.2), Float(0.2)));
+	this!golden("function-fast", fast:rendered());
+	return Unit();
+}
+
+Unit statistics(this Checks) mut {
+	h Series = Series.histogram(List([Float(0), Float(1), Float(1.5), Float(4), missing]), Int(4));
+	this!check(h:count() == 4 and h:y(Int(1)) == Float(1) and h:y(Int(2)) == Float(2) and h:y(Int(3)) == Float(0) and h:y(Int(4)) == Float(1), "a histogram counts the values of each interval");
+	this!check(close(h:x(Int(1)), Float(0.5)), "the middle of an interval is its x coordinate");
+	b Series = Series.boxes(List([List([Float(1), Float(2), Float(3), Float(4), Float(5), Float(40)])]));
+	this!check(close(b:y(Int(1)), Float(3.5)), "a box shows the median");
+	return Unit();
+}
+
+Unit reduction(this Checks) mut {
+	values List[Float] = List(Float);
+	loop(100000) {
+		(i);
+		values!push(math$sin(Float(i) / 500.0));
+	}
+	values[50000] = Float(5);
+	big Plot[ChartStyle] = Plot(List([Series.samples(values)]));
+	this!check(partsOf(big) < 2500, "a line of 100000 points draws few primitives");
+	return Unit();
+}
