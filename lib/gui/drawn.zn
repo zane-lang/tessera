@@ -94,7 +94,9 @@ Bool ==(left Cursor, right Cursor) => left.number == right.number;
 ///
 /// `style` is 0 for the colour `first`, 1 for a linear gradient from `first`
 /// at `(gx0, gy0)` to `last` at `(gx1, gy1)`, and 2 for a radial one from
-/// `first` at `(gx0, gy0)` to `last` at the distance `gr`. The clip rectangle
+/// `first` at `(gx0, gy0)` to `last` at the distance `gr`. The pixels of an
+/// image spread over the exact box from `(gx0, gy0)` to `(gx1, gy1)`, which
+/// may lie up to half a pixel from the corners that the image fills. The clip rectangle
 /// runs from `(cx0, cy0)` to `(cx1, cy1)`, and its sides may be infinite. A
 /// renderer draws a pixel only when the pixel's centre lies inside the clip
 /// rectangle.

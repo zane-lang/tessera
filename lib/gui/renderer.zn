@@ -66,7 +66,7 @@ Pixels render(this CpuRenderer, d Drawn, size Size, scale Float) {
 
 // Moves `p`, in physical pixels, to where its edges look sharp. The edges of a
 // rectangle and of an image move to the nearest pixel edges, and the width of
-// a border becomes a whole number of pixels. A glyph's origin moves to the
+// a border of at least one pixel becomes a whole number of pixels. A glyph's origin moves to the
 // nearest quarter of a pixel along the line, so that the GPU renderer's atlas
 // holds at most four images of a glyph at one size, and to the nearest pixel
 // edge across it, which keeps horizontal stems sharp. Every other primitive
@@ -82,6 +82,12 @@ Primitive _snapped(p Primitive) {
 		return p;
 	}
 	q Primitive = p;
+	if(p.shape == Primitive.image) {
+		q.gx0 = p.x0;
+		q.gy0 = p.y0;
+		q.gx1 = p.x1;
+		q.gy1 = p.y1;
+	}
 	if(_fillsPixel(p.x1 - p.x0)) {
 		q.x0 = _pixelEdge(p.x0);
 		q.x1 = math$max(_pixelEdge(p.x1), q.x0 + 1.0);
@@ -296,8 +302,8 @@ Unit _blend(this _Canvas, column Int, row Int, color Color, coverage Float) mut 
 // The colour of the primitive's paint at the pixel centre `(x, y)`.
 Color _paint(p Primitive, x Float, y Float, source Pixels) {
 	if(p.shape == Primitive.image) {
-		column Int = _texel(x, p.x0, p.x1, source.width);
-		row Int = _texel(y, p.y0, p.y1, source.height);
+		column Int = _texel(x, p.gx0, p.gx1, source.width);
+		row Int = _texel(y, p.gy0, p.gy1, source.height);
 		return source:at(column, row);
 	}
 	t Float = Float(0);

@@ -147,7 +147,7 @@ static const char tessera_shader[] =
 "fn paint(f: Fragment, at: vec2f) -> vec4f {\n"
 "  if (f.kind.x == IMAGE) {\n"
 "    let size = vec2f(textureDimensions(image));\n"
-"    let texel = clamp(floor((at - f.box.xy) / (f.box.zw - f.box.xy) * size), vec2f(0.0), size - 1.0);\n"
+"    let texel = clamp(floor((at - f.gradient.xy) / (f.gradient.zw - f.gradient.xy) * size), vec2f(0.0), size - 1.0);\n"
 "    let c = textureLoad(image, vec2i(texel), 0);\n"
 "    return vec4f(c.rgb * c.a, c.a);\n"
 "  }\n"
