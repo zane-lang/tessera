@@ -3,7 +3,7 @@ package test;
 import std.core$;
 import gui;
 
-// A style that keeps the standard text and changes the colours, the corners
+// A style that keeps the default text and changes the colours, the corners
 // and the padding.
 type Danger = struct {
 	base gui$DefaultStyle;
