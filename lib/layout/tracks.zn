@@ -225,7 +225,7 @@ gui$Size measure(this Dock, sizes List[gui$Size]) {
 }
 
 /// One rectangle per child, in a container of the size `size`: those at the
-/// edges, and then the one in the middle.
+/// edges, and then the child in the middle.
 List[gui$Rect] place(this Dock, size gui$Size, sizes List[gui$Size]) {
 	content gui$Size = this:measure(sizes);
 	left gui$Rect = gui$Rect(0, 0, _bounded(size.width, content.width), _bounded(size.height, content.height));

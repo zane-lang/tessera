@@ -15,6 +15,8 @@ type Host = #extern{ cType = "test_host"; global = "test_windows"; }
 @primitives$Unit _button(this Host, view @primitives$I64, x @primitives$I32, y @primitives$I32, down @primitives$Bool) mut foreign "test_button";
 @primitives$Unit _key(this Host, view @primitives$I64) mut foreign "test_key";
 @primitives$Unit _control(this Host, view @primitives$I64, down @primitives$Bool) mut foreign "test_control";
+@primitives$Unit _drag(this Host, view @primitives$I64, x @primitives$I32, y @primitives$I32, drop @primitives$Bool) mut foreign "test_drag";
+@primitives$Unit _offer(this Host, uris @primitives$String) mut foreign "test_offer";
 @primitives$Bool _visible(this Host, view @primitives$I64) mut foreign "test_visible";
 @primitives$I32 _width(this Host, view @primitives$I64) mut foreign "test_width";
 @primitives$String _pixels(this Host, window @primitives$I64, width @primitives$I32, height @primitives$I32) mut foreign "test_pixels";
@@ -46,6 +48,14 @@ Unit key(this Host, view Int) mut {
 }
 Unit control(this Host, view Int, down Bool) mut {
 	this!_control(view, down);
+	return Unit();
+}
+Unit drag(this Host, view Int, x Int, y Int, drop Bool) mut {
+	this!_drag(view, _short(x), _short(y), drop);
+	return Unit();
+}
+Unit offer(this Host, uris String) mut {
+	this!_offer(uris);
 	return Unit();
 }
 Bool visible(this Host, view Int) mut => Bool(this!_visible(view));
@@ -136,7 +146,7 @@ String pastedIn(input gui$Input) {
 		(e);
 		all = all + match (e) {
 			t paste => t;
-			[motion, press, release, wheel, key, text, modifiers] => String("");
+			[motion, press, release, wheel, key, text, modifiers, drop] => String("");
 		}
 	}
 	return all;
@@ -151,6 +161,7 @@ String told(e gui$Event) => match (e) {
 	t text => "text " + t;
 	t paste => "paste " + t;
 	m modifiers => _held(m);
+	f drop => "drop " + _at(f.at) + " " + f.files:join(",");
 }
 
 String _held(m gui$Modifiers) {

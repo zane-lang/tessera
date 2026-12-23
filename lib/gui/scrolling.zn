@@ -21,7 +21,7 @@ type ScrollBar[S TrackStyle] = struct {
 ScrollBar[S](style S TrackStyle, vertical Bool) => init{ offset = Px(Float(0)); view = Px(Float(0)); content = Px(Float(0)); vertical; style; _drag = Draggable(); _exact = Px(Float(0)); }
 ScrollBar[DefaultStyle]() => ScrollBar(DefaultStyle(), Bool(true));
 
-/// Whether the content is longer than the view.
+/// Whether the content's length exceeds the view's.
 Bool overflows(this ScrollBar[S TrackStyle]) => this.view < this.content;
 
 /// Sets the lengths, and keeps the offset inside them.
@@ -199,7 +199,7 @@ Drawn _shiftedBy(child Drawn, by Point, size Size) {
 	return d;
 }
 
-/// Rows of equal height, of which only the visible ones are drawn.
+/// Rows of equal height, of which the widget draws the visible rows alone.
 type VirtualList[P RowSet, S TrackStyle] = struct {
 	rows P;
 	rowHeight Px;

@@ -108,6 +108,15 @@ Unit controls(this Checks) mut {
 	d = put(d, 80, 186, os, off!gui$draw(os, keyFrame(gui$KeyPress.enter)));
 	this!check(off.content.clicked, "enter clicks a focused button");
 
+	drop gui$FileDrop[gui$DefaultStyle] = gui$FileDrop("Drop a sample here", List([String(".wav")]));
+	dps gui$Size = gui$Size(110, 44);
+	d = put(d, 160, 180, dps, drop!gui$draw(dps, idle()));
+	files gui$Event = gui$Event.drop(gui$Dropped(gui$Point(30, 30), List([String("/a.WAV"), String("/b.txt")])));
+	drop!gui$draw(dps, gui$Input(gui$Point(0, 0), List([files]), Float(0), Float(0)):gui$within(gui$Rect(10, 10, dps)));
+	this!check(drop.files:size() == 1 and drop.files[1] == "/a.WAV", "a file area takes the files with its endings");
+	drop!gui$draw(dps, gui$Input(gui$Point(0, 0), List([files]), Float(0), Float(0)):gui$outside(gui$Rect(20, 20, 20, 20)));
+	this!check(drop.files:size() == 0, "a popup takes the files over it");
+
 	three List[Bool] = List([Bool(false), Bool(false), Bool(true)]);
 	back gui$Input = heldKey(gui$KeyPress.tab, gui$Modifiers{ shift = Bool(true); });
 	this!check(keyFrame(gui$KeyPress.tab):gui$tab(three) == 1 and back:gui$tab(three) == 2 and idle():gui$tab(three) == 3, "tab moves the focus round the controls");

@@ -40,6 +40,9 @@ Float coverage(this _Shape, x Float, y Float) {
 		blur Float = math$max(p.blur, Float(1));
 		return _smooth(0.5 - _roundBox(p, x, y) / blur);
 	}
+	if(p.shape == Primitive.strip) {
+		return _strip(p, x, y);
+	}
 	distance Float = this:_distance(x, y);
 	return _clamp(0.5 - distance);
 }
@@ -153,6 +156,25 @@ Bool _inSector(this _Shape, px Float, py Float) {
 	beforeStart Float = px * this.startY - py * this.startX;
 	return ~(Float(0) < afterEnd and Float(0) < beforeStart);
 }
+
+// The coverage of the space between two edges. A pixel belongs to the strip that
+// holds its centre's x coordinate, so strips side by side show no seam. Edges
+// that meet cover nothing.
+Float _strip(p Primitive, x Float, y Float) {
+	if(x < p.x0 or ~(x < p.x1)) {
+		return Float(0);
+	}
+	width Float = p.x1 - p.x0;
+	t Float = (x - p.x0) / width;
+	first Float = _edge(y - p.y0 - (p.y1 - p.y0) * t, (p.y1 - p.y0) / width);
+	otherFrom Float = p.y0 + p.r0;
+	otherRise Float = p.y1 + p.r1 - otherFrom;
+	other Float = _edge(y - otherFrom - otherRise * t, otherRise / width);
+	return math$abs(first - other);
+}
+
+// The part of a pixel below an edge, for a centre `below` under it.
+Float _edge(below Float, slope Float) => _clamp(0.5 + below / _length(Float(1), slope));
 
 // The distance to a line segment with round ends.
 Float _segment(p Primitive, x Float, y Float) {

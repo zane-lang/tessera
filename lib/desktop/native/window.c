@@ -122,6 +122,7 @@ zane_bytes tessera_run(void *app, zane_bytes title, double width, double height,
 }
 
 zane_bytes tessera_pasted(tessera_windows *windows) { return windows->view != NULL ? tessera_view_pasted(windows->view) : tessera_reason(""); }
+zane_bytes tessera_dropped(tessera_windows *windows) { return windows->view != NULL ? tessera_view_dropped(windows->view) : tessera_reason(""); }
 
 void tessera_respond(tessera_windows *windows, int32_t cursor, bool copied, zane_bytes text, bool paste) {
   if (windows->view != NULL) tessera_view_respond(windows->view, cursor, copied, text, paste);

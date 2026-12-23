@@ -90,7 +90,8 @@ Size size(this Radio[S CheckStyle], c Constraints) {
 	return c:fit(Size(total.width, _larger(Px(Float(0)), total.height)));
 }
 
-/// A press chooses an option. With the focus, the arrow keys do too.
+/// The user chooses an option with a press, or with the arrow keys while the
+/// widget has the focus.
 Drawn draw(this Radio[S CheckStyle], size Size, input Input) mut {
 	this.focused = this.focused and ~input:pressed();
 	before Int = this.chosen;
@@ -229,8 +230,8 @@ Float _stepped(value Float, step Float) {
 	return _part(math$floor(part / step + 0.5) * step);
 }
 
-// The steps that the wheel over `r` and the arrow keys ask for; up and right
-// raise a value.
+// The steps that the user makes with the wheel over `r` and with the arrow keys;
+// up and right raise a value.
 Float _steps(input Input, r Rect, focused Bool) {
 	steps Float = Float(0);
 	if(input:over(r)) {
@@ -442,7 +443,7 @@ Drawn draw(this Link[S LinkStyle], size Size, input Input) mut {
 	return d;
 }
 
-/// The path to the open page. Each page but the last one is a link.
+/// The path to the open page. Each page before the last is a link.
 type Breadcrumb[S LinkStyle] = struct {
 	pages List[String];
 	style S;
@@ -531,4 +532,55 @@ Input _none(this Input) {
 	quiet._from = this._to;
 	quiet._covered = Bool(true);
 	return quiet;
+}
+
+/// An area that takes the files that the user drags in from another program, or
+/// a click, after which the program may show a dialog of its own.
+type FileDrop[S FieldStyle] = struct {
+	caption String;
+	style S;
+	// The endings that the area takes, such as ".wav", or none for every file.
+	endings List[String];
+	// The paths of the files that the user dropped in this frame.
+	files List[String];
+	clicked Bool;
+	_click Clickable;
+}
+
+FileDrop[S](caption String, endings List[String], style S FieldStyle) => init{ caption; style; endings; files = List(String); clicked = Bool(false); _click = Clickable(); }
+FileDrop[DefaultStyle](caption String, endings List[String]) => FileDrop(caption, endings, DefaultStyle());
+
+/// 240 by 80 logical pixels, where the constraints allow it.
+Size size(this FileDrop[S FieldStyle], c Constraints) => c:fit(Size(240, 80));
+
+Drawn draw(this FileDrop[S FieldStyle], size Size, input Input) mut {
+	r Rect = Rect(0, 0, size);
+	this._click!update(r, input);
+	this.clicked = this._click.clicked;
+	this.files = List(String);
+	in(input:droppedIn(r)) {
+		(file);
+		if(this:_takes(file)) {
+			this.files!push(file);
+		}
+	}
+	state State{ hovered = this._click.hovered; held = this._click.held; }
+	box Box = this.style:field(state);
+	inner Rect = box:inner(size);
+	run TextRun = this.style:text(this.caption, inner.width);
+	d Drawn();
+	d!cursor(r, Cursor.hand);
+	d!box(r, box);
+	d!text(run:aligned(inner.width, TextAlign.center), Point(inner.x, _centered(run.size, box, size).y), this.style:ink(state):fade(Float(0.8)));
+	return d;
+}
+
+Bool _takes(this FileDrop[S FieldStyle], file String) {
+	found Bool = this.endings:size() == 0;
+	name String = file:toLower();
+	in(this.endings) {
+		(ending);
+		found = found or name:endsWith(ending:toLower());
+	}
+	return found;
 }

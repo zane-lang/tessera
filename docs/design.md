@@ -260,7 +260,7 @@ State that spans frames lives in the widget structs:
 
 The core of the library (`gui$Input`, `gui$Drawn` and the runners) interprets nothing. `gui$Input` carries the window's raw events exactly as they arrive: key presses, text input, mouse buttons, movement and wheel. A widget sees every event its parent passes on: `within` only shifts positions, and `outside` holds back what a popup covers (§5.2). Helpers such as `input:pressedIn(r)` are only queries over those events and store no state.
 
-Widgets interpret events, each by its own rules. A text field's `draw` method marks the field focused when a click lands inside it and then takes the following key presses. A knob's `draw` method starts a drag on a press. Tab is an ordinary key: a text field may ignore it, and a form widget may use it to move between its fields. Focus stays consistent without global bookkeeping, because each text field drops its focus when a click lands outside it.
+Widgets interpret events, each by its own rules. A text field's `draw` method marks the field focused when a click lands inside it and then takes the following key presses. A knob's `draw` method starts a drag on a press. Tab is an ordinary key: a text field ignores it, and a form moves the focus between its controls with `input:tab(focused)` (§5.6). Focus stays consistent without global bookkeeping, because each text field drops its focus when a click lands outside it.
 
 A widget is free to define whatever methods it needs beyond `size` and `draw`. A text field may offer `focus` and `blur`, a list may offer `scrollTo`, and a parent calls them like any other method. None of these are concepts of the `gui` package.
 
@@ -319,11 +319,13 @@ A test builds the input with `gui$Input(pointer, events, time, delta)`, and a ru
 
 | Member | Result |
 | --- | --- |
-| `events` | the raw events: `motion`, `press`, `release`, `wheel`, `key`, `text`, `paste` and `modifiers` |
+| `events` | the raw events: `motion`, `press`, `release`, `wheel`, `key`, `text`, `paste`, `modifiers` and `drop` |
 | `modifiers()` | the modifier keys that the user holds: `shift`, `control`, `alt`, `command`, and `shortcut`, which is Command on macOS and Control elsewhere |
 | `window()` | the window's rectangle in the widget's coordinates |
 | `within(r)` | the input for a child at `r` (§4.1) |
 | `outside(r)` | the input for the widgets beneath a popup at `r` (§5.2) |
+| `inside(r)` | the input for content of which only the part inside `r` shows, as in a scrolling container |
+| `scaled(factor)` | the input for a child drawn `factor` times as large as its own coordinates (§7.2) |
 | `pointer()`, `over(r)` | the pointer's position when the frame ended, and whether it is inside `r` with no popup above it |
 | `pressedIn(r)`, `pressedIn(r, button)` | whether the left button, or `button`, went down inside `r` |
 | `pressed()` | whether the left button went down anywhere |
@@ -331,11 +333,44 @@ A test builds the input with `gui$Input(pointer, events, time, delta)`, and a ru
 | `releasedIn(r)` | whether the left button went up inside `r`, where no popup covers it |
 | `mouseDelta()`, `scrolled()` | the distance the pointer moved and the wheel scrolled during the frame |
 | `typed()` | the text the user typed during the frame |
+| `wentDown(code)` | whether the key `code` went down |
+| `droppedIn(r)` | the paths of the files that the user dragged from another program and dropped inside `r` |
+| `tab(focused)` | the number of the control that Tab moves the focus to (§5.6) |
 | `time()`, `delta()` | the frame's timestamp and the time since the previous frame, in seconds |
 
 ### 5.6 The widgets `gui` ships
 
-`gui$Button`, `gui$Toggle` and `gui$TextField` draw with the commands of `gui$Drawn` and read the public fields and queries of `gui$Input`, so a program can write its own with the same power. A widget reports its value and its clicks through its fields: a parent reads `this.mute.on` after drawing the toggle, and `this.ok.clicked` is true after the frame in which the user releases the left button over the widget, having pressed it there. `draw` sets the field, so a parent that skips drawing the button in a frame does not read `clicked` in that frame. Each widget also holds its `style` (§5.7). A text field holds its `text` and whether it is `focused`; it edits one line, so it draws a line feed as a space and leaves the control characters out of typed text. A text field also selects text with the pointer or with Shift, and copies, cuts and pastes it.
+The widgets of `gui` draw with the commands of `gui$Drawn` and read the public fields and queries of `gui$Input`, so a program can write its own with the same power. A widget reports its value and its clicks through its fields: a parent reads `this.mute.on` after drawing the toggle, and `this.ok.clicked` is true after the frame in which the user releases the left button over the widget, having pressed it there. `draw` sets the field, so a parent that skips drawing the button in a frame does not read `clicked` in that frame. Each widget also holds its `style` (§5.7). [`widgets.md`](widgets.md) lists the widgets. A text field holds its `text` and whether it is `focused`; it edits one line, so it draws a line feed as a space and leaves the control characters out of typed text. A text field also selects text with the pointer or with Shift, and copies, cuts and pastes it.
+
+**Containers.** `gui$Widget` is the kind of every type with the methods `size(c)` and `draw(size, input)`. A container that keeps state holds its child as a field and names the child's type, as in `gui$Scroll[TrackList, gui$DefaultStyle]`, so a child may be any widget, another container included. A container with several parts holds one value that draws them by number. `gui$Pages` takes a type of the kind `gui$PageSet`, which declares `pageCount()` and `drawPage(page, size, input)`:
+
+```zane
+type Setup = struct {
+    name TextField[DefaultStyle];
+    volume Slider[DefaultStyle];
+}
+
+Int pageCount(this Setup) => Int(2);
+
+Drawn drawPage(this Setup, page Int, size Size, input Input) mut {
+    if(page == 1) {
+        return this.name!draw(size, input);
+    }
+    return this.volume!draw(size, input);
+}
+```
+
+`gui$RowSet` serves `VirtualList` and `Reorder` the same way, `gui$SectionSet` serves `Accordion`, `gui$ToolSet` serves `Toolbar`, and `gui$CellSet` serves `Table`.
+
+**Popups.** `Popover`, `Dialog`, `Drawer`, `Tooltip`, `Toast` and `Menu` have no space of their own, so they have no `size` method. The parent calls `draw` with its own input, and with the rectangle that a `Popover`, a `Tooltip` or a `Menu` belongs to, and adds the drawing at its own rectangle. The program sets `open`, and the widget clears it when the user closes the popup.
+
+**Keyboard focus.** A widget that takes keys has a field `focused`. A press of the mouse sets or clears the field, and the parent may set it. A form passes the fields of its controls to `input:tab(focused)` and writes the result back:
+
+```zane
+next Int = input:tab(List([this.name.focused, this.save.focused]));
+this.name.focused = next == 1;
+this.save.focused = next == 2;
+```
 
 `gui$Clickable` and `gui$Draggable` hold the state of a click and of a drag. They draw nothing: a widget holds one, calls `update(r, input)` once per frame, and reads its fields, such as `clicked`, `held` and `moved`. `gui$Click` counts the clicks in a row, so a widget finds a double-click in `count`.
 
@@ -345,15 +380,25 @@ A test builds the input with `gui$Input(pointer, events, time, delta)`, and a ru
 
 A widget's look comes from its style, a value that the widget holds in its public field `style`. The style's type is the widget's type argument, and a kind lists the methods it declares:
 
-| Kind | Methods |
-| --- | --- |
-| `gui$ButtonStyle` | `button(state)`, the `gui$Box` around the caption; `buttonInk(state)`, the caption's colour; `text(text)`, the caption laid out |
-| `gui$ToggleStyle` | `toggleSize()`; `toggleTrack(state)` and `toggleThumb(state)`, the two colours |
-| `gui$FieldStyle` | `field(state)`, the box around the text; `fieldInk(state)`; `caret()`, the cursor's colour; `selection()`, the colour behind the selected text; `text(text)`, the line laid out |
+| Kind | Methods of its own | Widgets |
+| --- | --- | --- |
+| `gui$TextStyle` | `text(text, width)`, the text laid out in lines of at most `width`; `ink(state)`, the colour of text | `Text`, `Icon`, and every kind below that names it |
+| `gui$ButtonStyle` | those of `TextStyle`, `button(state)`, the `gui$Box` around the caption, and `buttonInk(state)`, the caption's colour | `Button` |
+| `gui$ToggleStyle` | `toggleSize()`; `toggleTrack(state)` and `toggleThumb(state)`, the two colours | `Toggle` |
+| `gui$FieldStyle` | those of `TextStyle`, `field(state)`, the box around the text, `caret()`, the cursor's colour, and `selection()`, the colour behind the selected text | `TextField`, `NumberField`, `ColorPicker`, `FileDrop` |
+| `gui$CheckStyle` | those of `TextStyle`, `check(state)`, the box around the mark, and `checkMark(state)` | `Checkbox`, `Radio` |
+| `gui$TrackStyle` | `track(state)`, `fill(state)` and `thumb(state)`, the three colours of a value on a line | `Slider`, `RangeSlider`, `Progress`, `Spinner`, `Pages`, and the scroll bar of `Scroll`, `ScrollBar` and `VirtualList` |
+| `gui$TabStyle` | those of `TextStyle`, and `tab(state)`, the box of a caption | `Tabs`, `Segments` |
+| `gui$RowStyle` | those of `TextStyle`, `row(state)`, the box of a row, and `popup()`, the box of a popup | `Menu`, `MenuBar`, `Toolbar`, `Collapse`, `Accordion`, `DatePicker` |
+| `gui$PanelStyle` | those of `TextStyle`, `popup()`, `note()` and `panel()`, the boxes of a popup, of a small panel and of a large one, and `dim()`, the colour over the app behind a dialog | `Popover`, `Dialog`, `Drawer`, `Tooltip`, `Toast` |
+| `gui$LinkStyle`, `gui$BadgeStyle`, `gui$GroupStyle` | those of `TextStyle`, and `link(state)`, `badge()` with `badgeInk()`, or `group()` | `Link`, `RichText`, `Breadcrumb`; `Badge`; `Group` |
+| `gui$LineStyle` | `line()`, the colour of a thin line | `Divider`, `Split`, `Reorder` |
+
+Four kinds join others: `ListStyle` is `RowStyle and TrackStyle`, for `ListBox`, `Tree` and `Table`; `SelectStyle` is `ButtonStyle and ListStyle`; `ComboStyle` is `FieldStyle and ListStyle`; and `AreaStyle` is `FieldStyle and TrackStyle`, for `TextArea`.
 
 `gui$State` holds the widget's interaction state: `hovered`, `held`, `focused` and `on`. The widget's `size` method asks for the box in the default state, so the padding of the other states does not change the widget's natural size.
 
-The methods of `ButtonStyle`, `ToggleStyle` and `FieldStyle` have different names, apart from `text`, so one type can style every widget of a program. `gui$DefaultStyle` is such a type. It draws from a `gui$Theme`, which holds four colours, a corner radius and a font size, and `Theme.dark` and `Theme.light` are the themes that `gui` ships.
+Two kinds share a method only where it draws the same part, so one type can style every widget of a program. `gui$DefaultStyle` is such a type. It draws from a `gui$Theme`, which holds four colours, a corner radius and a font size, and `Theme.dark` and `Theme.light` are the themes that `gui` ships.
 
 | Decision | Reason |
 | --- | --- |
@@ -471,13 +516,13 @@ The first version draws the primitives most UI needs:
 
 - rectangles with a radius per corner, borders and drop shadows;
 - circles, ellipses and arcs, for knobs and progress rings;
-- lines and polylines, for meters and waveforms;
+- lines, polylines and the areas between them, for meters, waveforms and curves;
 - linear and radial gradients;
 - images;
 - text runs;
 - clipping, pushed and popped around each child.
 
-Filled Bézier paths, such as an envelope curve with its area filled, come later.
+Filled Bézier paths, for shapes of any outline, come later.
 
 The GUI needs no graphics intrinsics: drawing is library code over the FFI, and intrinsics stay reserved for what the compiler must understand. The WebGPU renderer passes draw lists to C as lists of C-compatible structs, which cross as `zane_span` views ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4), so vertex and command data need neither flattening into `List[F32]` nor one foreign call per command.
 
@@ -496,6 +541,10 @@ A widget whose size depends on its text measures the text with `gui$textSize(tex
 | `gui$standardFont` | the font the package ships, a subset of Inter Regular for Latin, Greek and Cyrillic text; every renderer holds it as font 1 |
 | `renderer!loadFont(file)` | the font in a TrueType or OpenType file, added to the renderer's table; `renderer` is a `gui$CpuRenderer` or a `desktop$Desktop`. It aborts when `stb_truetype` cannot read the file or the font maps no character |
 | `gui$TextRun(text, font, fontSize)` | the laid-out text: its glyphs, its `size` and its cursor positions |
+| `gui$TextRun(text, font, fontSize, width)` | the same in lines of at most `width`, which break after a space, or inside a word that is wider than a line |
+| `run:aligned(width, align)` | the run with its lines at the left, in the centre or at the right of a wider space |
+| `run:cutAt(lines, width, ellipsis)` | the byte offset at which the text has to end for an ellipsis to fit after it |
+| `run:between(from, to)`, `run:lineStart(offset)`, `run:lineEnd(offset)` | the rectangles behind a selection, and the ends of a line |
 | `run:cursor(offset)`, `run:offsetAt(p)` | the place of the cursor at a byte offset, and the offset nearest to a point |
 | `gui$nextCursor(text, offset)`, `gui$previousCursor(text, offset)` | the cursor positions around `offset`; both step over one code point |
 
@@ -513,6 +562,7 @@ Each command takes its geometry in the widget's own logical pixels, and a fill t
 | `ellipse(r, paint)`, `circle(center, radius, paint)` | a filled ellipse or circle |
 | `arc(center, radius, start, sweep, width, color)` | an arc with round ends; angles in radians, 0 pointing right, a positive sweep running clockwise on the screen |
 | `line(from, to, width, color)`, `polyline(points, width, color)` | lines with round ends |
+| `area(points, baseline, paint)`, `area(points, others, paint)` | the space between the line through `points`, whose x coordinates run from left to right, and a horizontal line at `baseline`, or a second line with the y coordinates `others` |
 | `image(image, r)` | a `gui$Image` stretched over `r` |
 | `text(run, at, color)`, `text(text, font, fontSize, at, color)` | a laid-out text, or a string it lays out, with its top-left corner at `at` |
 | `add(r, child)` | a child's drawing, moved to `r` and clipped to it |
@@ -569,7 +619,7 @@ Windows, the GPU and the clipboard are foreign capabilities ([`ffi.md`](https://
 
 ## 9. The `layout` package
 
-The `layout` package holds optional layout helpers such as `Row`, `Column`, `Stack`, `Flex` and `Grid`. They are ordinary code that anyone can replace, and `gui` never imports `layout`. Each helper works on sizes (§4.4): it takes the container's size and the children's measured sizes, and returns one `gui$Rect` per child, as `layout$Row(8):place(size, sizes)` does. Each helper also has `measure(sizes)`, which returns the size that fits the children, so a container's `size` method and its `draw` method use one helper and agree.
+The `layout` package holds optional layout helpers. They are ordinary code that anyone can replace, and `gui` never imports `layout`. Each helper works on sizes (§4.4): it takes the container's size and the children's measured sizes, and returns one `gui$Rect` per child, as `layout$Row(8):place(size, sizes)` does. Each helper also has `measure(sizes)`, which returns the size that fits the children, so a container's `size` method and its `draw` method use one helper and agree.
 
 | Helper | Placement |
 | --- | --- |
@@ -578,8 +628,22 @@ The `layout` package holds optional layout helpers such as `Row`, `Column`, `Sta
 | `Flex.row(gap, grow)`, `Flex.column(gap, grow)`, each also with `align` | as a row or a column, with the leftover space shared by the weights in `grow` |
 | `Stack()`, `Stack(horizontal, vertical)` | on top of each other in the same space |
 | `Grid(columns, gap)` | in rows of equally wide cells, each row as tall as its tallest child |
+| `Tracks(columns, rows, gap)` | in cells that `layout$Cell(column, row)` names, and that may span several columns and rows. A `layout$Track` is `fixed`, as large as its `content`, or takes a weighted `share` of the leftover space |
+| `Wrap(gap)`, `Wrap(gap, lineGap, align)` | side by side, continued on the next line when a line is full; `measure` takes the width too |
+| `Dock(edges, gap)` | attached to the edges in order, with the last child in the space that is left |
+| `Masonry(columns, gap)` | each in the shortest column |
+| `Radial(radius, start, sweep)` | with their middles on an arc of a circle |
 
-`layout$Align` is `start`, `center`, `end` or `stretch`. `Row` and `Column` align children at the start by default, and `Flex` and `Stack` stretch them. On an unbounded axis, `place` uses the children's measured extent, so every rectangle is finite. No helper gives a child less than its measured size, also with `stretch` or in a `Grid` narrower than its measured width. A child larger than its container therefore reaches past it, and with `center` or `end` it can start before the container's edge, and `d!add` clips the child to its own rectangle, not to the container's.
+Four helpers place one child, so they take one size and return one rectangle:
+
+| Helper | Placement |
+| --- | --- |
+| `Inset(margin)` | inside a margin |
+| `Place()`, `Place(horizontal, vertical)` | in the middle, or aligned on each axis |
+| `Aspect(ratio)` | as large as fits with the width `ratio` times the height |
+| `Limit(smallest, largest)` | no smaller and no larger than two sizes; `within(c)` returns the constraints for the child |
+
+`layout$Align` is `start`, `center`, `end` or `stretch`. `Row` and `Column` align children at the start by default, and `Flex` and `Stack` stretch them. On an unbounded axis, `place` uses the children's measured extent, so every rectangle is finite. No helper of the first table gives a child less than its measured size, also with `stretch` or in a `Grid` narrower than its measured width, except that `Dock` leaves its last child what the others leave, and `Tracks` keeps a `fixed` track at its length. A child larger than its container therefore reaches past it, and with `center` or `end` it can start before the container's edge, and `d!add` clips the child to its own rectangle, not to the container's.
 
 ## 10. Implementation order
 

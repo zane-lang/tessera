@@ -198,7 +198,7 @@ Drawn draw(this ColorPicker[S FieldStyle], size Size, input Input) mut {
 		x Px = part * Float(i - 1);
 		first Color = Hsv(Float(i - 1) / 6.0, Float(1), Float(1)):color(Float(1));
 		last Color = Hsv(Float(i) / 6.0, Float(1), Float(1)):color(Float(1));
-		// Each part runs on below the next one, so no seam shows between them.
+		// Each part runs on below the next part, so no seam shows between them.
 		d!rect(Rect(x, hues.y, size.width - x, hues.height), Paint.linear(Point(x, 0), Point(x + part, 0), first, last));
 	}
 	d!_marker(hues, this._color.hue);

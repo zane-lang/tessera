@@ -138,6 +138,9 @@ Primitive.arc Int(4);
 Primitive.line Int(5);
 Primitive.image Int(6);
 Primitive.glyph Int(7);
+// The space between two edges, for x from x0 to x1. The first edge runs from
+// (x0, y0) to (x1, y1), and the other lies r0 below it at x0 and r1 at x1.
+Primitive.strip Int(8);
 
 Primitive._blank(shape Int) => init{
 	shape;
@@ -259,6 +262,34 @@ Unit arc(this Drawn, center Point, radius Px, start Float, sweep Float, width Px
 Unit line(this Drawn, from Point, to Point, width Px, color Color) mut {
 	p Primitive = _boxed(Primitive.line, Rect(from.x, from.y, to.x - from.x, to.y - from.y), Paint.solid(color));
 	return this!_stroke(p, width);
+}
+
+/// Fills the space between the line through `points` and a horizontal line at
+/// `baseline`. The x coordinates run from left to right.
+Unit area(this Drawn, points List[Point], baseline Px, paint Paint) mut {
+	ends List[Px] = List(Px);
+	in(points) {
+		(p);
+		ends!push(baseline);
+	}
+	return this!area(points, ends, paint);
+}
+
+/// Fills the space between the line through `points` and a second line, which
+/// has the same x coordinates and the y coordinates `others`. The x
+/// coordinates run from left to right.
+Unit area(this Drawn, points List[Point], others List[Px], paint Paint) mut {
+	loop(math$min(points:size(), others:size()) - 1) {
+		(i);
+		from Point = points[i];
+		to Point = points[i + 1];
+		guard(~(from.x < to.x));
+		p Primitive = _boxed(Primitive.strip, Rect(from.x, from.y, to.x - from.x, to.y - from.y), paint);
+		p.r0 = others[i].value - from.y.value;
+		p.r1 = others[i + 1].value - to.y.value;
+		this!_push(p);
+	}
+	return Unit();
 }
 
 /// Strokes a line through `points` in order, one segment between each two.

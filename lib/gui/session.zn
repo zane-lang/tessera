@@ -178,7 +178,7 @@ Unit close(this Overlay) mut {
 
 Bool _isPassive(e Event) => match (e) {
 	[motion, release, modifiers] => Bool(true);
-	[press, wheel, key, text, paste] => Bool(false);
+	[press, wheel, key, text, paste, drop] => Bool(false);
 }
 
 // The number of the popup that the last frame showed at `r`, or 0. When the

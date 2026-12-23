@@ -22,7 +22,7 @@ type _Editor = struct {
 _Editor(text String, lines Bool) => init{ text; cursor = text:byteCount(); anchor = text:byteCount(); selecting = Bool(false); asks = Drawn(); lines; }
 
 // Starts a frame with `text`, which the program may have replaced since the
-// last one.
+// last frame.
 Unit begin(this _Editor, text String) mut {
 	this.text = text;
 	this.cursor = _nearCursor(text, this.cursor);
@@ -329,7 +329,7 @@ Unit _apply(this TextField[S FieldStyle], e Event, r Rect, padding Px, shift Boo
 		}
 		return Unit();
 	}
-	[wheel, modifiers] => Unit();
+	[wheel, modifiers, drop] => Unit();
 }
 
 Int _offsetAt(this TextField[S FieldStyle], p Point, padding Px) {
@@ -463,7 +463,7 @@ Unit _apply(this TextArea[S AreaStyle], e Event, r Rect, inner Rect, width Px, s
 		}
 		return Unit();
 	}
-	[wheel, modifiers] => Unit();
+	[wheel, modifiers, drop] => Unit();
 }
 
 Int _offsetAt(this TextArea[S AreaStyle], p Point, inner Rect, width Px) {

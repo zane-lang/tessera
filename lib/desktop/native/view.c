@@ -24,7 +24,7 @@ void *tessera_metal_layer(const PuglView *view);
 #define LINE_HEIGHT 48.0
 
 /* `kind` of `tessera_event`. */
-enum { MOTION = 1, PRESS, RELEASE, WHEEL, KEY_DOWN, KEY_UP, TEXT, PASTE, MODIFIERS };
+enum { MOTION = 1, PRESS, RELEASE, WHEEL, KEY_DOWN, KEY_UP, TEXT, PASTE, MODIFIERS, DROP };
 
 /* `modifiers` of `tessera_event`. */
 enum { SHIFT = 1, CONTROL = 2, ALT = 4, COMMAND = 8, SHORTCUT = 16 };
@@ -81,30 +81,48 @@ static void count_click(tessera_view *v, int32_t button, double x, double y, dou
   v->pressed_y = y;
 }
 
-/* Accepts plain text from the clipboard. */
-static void accept_text(tessera_view *v, const PuglDataOfferEvent *offer) {
+/* The type of dropped files: one URI per line. */
+#define FILES "text/uri-list"
+
+/* Accepts plain text from the clipboard, and files that the user drags. */
+static void accept(tessera_view *v, const PuglDataOfferEvent *offer) {
+  const char *wanted = offer->clipboard == PUGL_CLIPBOARD_DRAG ? FILES : "text/plain";
+  if (offer->clipboard == PUGL_CLIPBOARD_DRAG) {
+    v->drag_x = offer->x;
+    v->drag_y = offer->y;
+  }
   uint32_t count = puglGetNumClipboardTypes(v->view, offer->clipboard);
   for (uint32_t i = 0; i < count; i++) {
     const char *type = puglGetClipboardType(v->view, offer->clipboard, i);
-    if (type == NULL || strcmp(type, "text/plain") != 0) continue;
+    if (type == NULL || strcmp(type, wanted) != 0) continue;
     puglAcceptOffer(v->view, offer, i, PUGL_DATA_ACTION_COPY, 0, 0, 0, 0);
     return;
   }
 }
 
-static void take_text(tessera_view *v, const PuglDataEvent *data) {
-  if (data->clipboard != PUGL_CLIPBOARD_GENERAL) return;
+static void take(tessera_view *v, const PuglDataEvent *data) {
+  bool dropped = data->clipboard == PUGL_CLIPBOARD_DRAG;
   size_t size = 0;
   const char *text = puglGetClipboard(v->view, data->clipboard, data->typeIndex, &size);
   /* Some systems count the 0 that ends the text. */
   while (text != NULL && size > 0 && text[size - 1] == 0) size--;
   if (text == NULL || size == 0) return;
-  char *copy = realloc(v->pasted, size);
+  tessera_received *received = dropped ? &v->dropped : &v->pasted;
+  char *copy = realloc(received->bytes, size);
   if (copy == NULL) abort();
   memcpy(copy, text, size);
-  v->pasted = copy;
-  v->pasted_size = size;
-  add_event(v, PASTE, 0, 0, 0);
+  received->bytes = copy;
+  received->size = size;
+  double x = data->x, y = data->y;
+#if !defined(_WIN32) && !defined(__APPLE__)
+  /* On X11, pugl reports the position only while the user drags. */
+  x = v->drag_x;
+  y = v->drag_y;
+#endif
+  if (dropped)
+    add_event(v, DROP, 0, x / v->scale, y / v->scale);
+  else
+    add_event(v, PASTE, 0, 0, 0);
 }
 
 static zane_bytes copy_bytes(const char *text, size_t size) {
@@ -116,7 +134,8 @@ static zane_bytes copy_bytes(const char *text, size_t size) {
   return out;
 }
 
-zane_bytes tessera_view_pasted(const tessera_view *v) { return copy_bytes(v->pasted, v->pasted_size); }
+zane_bytes tessera_view_pasted(const tessera_view *v) { return copy_bytes(v->pasted.bytes, v->pasted.size); }
+zane_bytes tessera_view_dropped(const tessera_view *v) { return copy_bytes(v->dropped.bytes, v->dropped.size); }
 
 void tessera_view_respond(tessera_view *v, int32_t cursor, bool copied, zane_bytes text, bool paste) {
   /* The numbers of `Cursor`. */
@@ -188,10 +207,10 @@ void tessera_view_event(tessera_view *v, const PuglEvent *event) {
       set_modifiers(v, 0);
       break;
     case PUGL_DATA_OFFER:
-      if (event->offer.clipboard == PUGL_CLIPBOARD_GENERAL) accept_text(v, &event->offer);
+      accept(v, &event->offer);
       break;
     case PUGL_DATA:
-      take_text(v, &event->data);
+      take(v, &event->data);
       break;
     default:
       break;
@@ -223,6 +242,7 @@ bool tessera_view_connect(tessera_view *v, PuglWorldType type, void *handle, Pug
 #endif
   puglSetEventFunc(v->view, on_event);
   puglSetViewHint(v->view, PUGL_RESIZABLE, 1);
+  puglSetViewHint(v->view, PUGL_ACCEPT_DROP, 1);
   double scale = v->host_scale > 0.0 ? v->host_scale : puglGetScaleFactor(v->view);
   v->scale = scale > 0.0 ? scale : 1.0;
   return true;
@@ -267,7 +287,8 @@ void tessera_view_close(tessera_view *v) {
   if (v->view != NULL) puglFreeView(v->view);
   if (v->world != NULL) puglFreeWorld(v->world);
   free(v->events);
-  free(v->pasted);
+  free(v->pasted.bytes);
+  free(v->dropped.bytes);
   *v = (tessera_view){.scale = 1.0, .host_scale = v->host_scale};
 }
 

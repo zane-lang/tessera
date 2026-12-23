@@ -19,6 +19,7 @@ type Windows = #extern{ cType = "tessera_windows"; global = "tessera_desktop"; }
 @primitives$String _render(this Windows, quads @primitives$List[_Quad], width @primitives$I32, height @primitives$I32) mut foreign "tessera_render";
 @primitives$String _failure(this Windows) foreign "tessera_failure";
 @primitives$String _pasted(this Windows) mut foreign "tessera_pasted";
+@primitives$String _dropped(this Windows) mut foreign "tessera_dropped";
 @primitives$Unit _respond(this Windows, cursor @primitives$I32, copied @primitives$Bool, text @primitives$String, paste @primitives$Bool) mut foreign "tessera_respond";
 
 /// Runs apps in windows and draws on the GPU, with the images and fonts that
@@ -138,11 +139,14 @@ Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, sca
 	events List[Event] = List(Event);
 	loop(Int(raw:size())) {
 		(i);
-		pasted String = String("");
-		if(_isPaste(raw[i])) {
-			pasted = String(this._windows!_pasted());
+		received String = String("");
+		if(_isKind(raw[i], 8)) {
+			received = String(this._windows!_pasted());
 		}
-		events!push(_event(raw[i], pasted));
+		if(_isKind(raw[i], 10)) {
+			received = String(this._windows!_dropped());
+		}
+		events!push(_event(raw[i], received));
 	}
 	d Drawn = this._app!frame(this._session!input(events, size, time), size);
 	asked Requests = this._session!shown(d);
@@ -189,6 +193,7 @@ type View = #handle{ cType = "tessera_embedded"; free = "tessera_embedded_free";
 _Collected _update(this View) mut foreign "tessera_embedded_update";
 _RawEvent _event(this View) mut foreign "tessera_embedded_event";
 @primitives$String _pasted(this View) mut foreign "tessera_embedded_pasted";
+@primitives$String _dropped(this View) mut foreign "tessera_embedded_dropped";
 @primitives$Unit _respond(this View, cursor @primitives$I32, copied @primitives$Bool, text @primitives$String, paste @primitives$Bool) mut foreign "tessera_embedded_respond";
 @primitives$Bool _begin(this View) mut foreign "tessera_embedded_begin";
 @primitives$String _end(this View) mut foreign "tessera_embedded_end";
@@ -261,11 +266,14 @@ Input input(this Embedded, time Float) mut {
 	events List[Event] = List(Event);
 	loop(Int(I32(collected.events))) {
 		raw _RawEvent = this._view!_event();
-		pasted String = String("");
-		if(_isPaste(raw)) {
-			pasted = String(this._view!_pasted());
+		received String = String("");
+		if(_isKind(raw, 8)) {
+			received = String(this._view!_pasted());
 		}
-		events!push(_event(raw, pasted));
+		if(_isKind(raw, 10)) {
+			received = String(this._view!_dropped());
+		}
+		events!push(_event(raw, received));
 	}
 	return this._session!input(events, this._size, time);
 }
@@ -301,7 +309,7 @@ type _RawEvent = struct {
 	y @primitives$F64;
 }
 
-Bool _isPaste(e _RawEvent) => Int(I32(e.what)) == 8;
+Bool _isKind(e _RawEvent, what Int) => Int(I32(e.what)) == what;
 
 // The modifier keys for the set `bits` of `tessera_event`.
 Modifiers _modifiers(bits Int) => Modifiers{
@@ -312,10 +320,61 @@ Modifiers _modifiers(bits Int) => Modifiers{
 	shortcut = _hasBit(bits, 16);
 }
 
+/// The paths of the files in `uris`, a list with one URI per line, as programs
+/// hand over dragged files. A line that names no file is left out.
+List[String] filesOf(uris String) {
+	files List[String] = List(String);
+	in(uris:split("\n")) {
+		(line);
+		uri String = line:trim();
+		guard(~uri:startsWith("file://"));
+		// The host's name, mostly empty, ends at the next slash.
+		rest String = uri:slice(8, uri:byteCount() - 7);
+		slash Int = rest:indexOf("/");
+		guard(slash == 0);
+		path String = _unescaped(rest:slice(slash, rest:byteCount() - slash + 1));
+		// A path on Windows starts with a drive, as in /C:/Music.
+		if(2 < path:byteCount()) {
+			if(path:slice(3, 1) == ":") {
+				path = path:slice(2, path:byteCount() - 1);
+			}
+		}
+		files!push(path);
+	}
+	return files;
+}
+
+// `text` with each `%` and its two hexadecimal digits replaced by the byte they
+// stand for.
+String _unescaped(text String) {
+	bytes List[U8] = List(U8);
+	next Int = Int(1);
+	loop(text:byteCount()) {
+		(i);
+		guard(i < next);
+		byte U8 = text:byteAt(i);
+		next = i + 1;
+		if(Int(byte) == 37 and i + 2 <= text:byteCount()) {
+			high Int = _hexDigit(text, i + 1);
+			low Int = _hexDigit(text, i + 2);
+			if(0 <= high and 0 <= low) {
+				byte = U8.wrap(high * 16 + low);
+				next = i + 3;
+			}
+		}
+		bytes!push(byte);
+	}
+	return String(bytes);
+}
+
+// The value of the hexadecimal digit at the byte `at`, or -1.
+Int _hexDigit(text String, at Int) => String("0123456789abcdef"):indexOf(text:slice(at, 1):toLower()) - 1;
+
 Bool _hasBit(bits Int, bit Int) => math$rem(bits / bit, 2) == 1;
 
-// `pasted` is the clipboard's text for the event that brings one.
-Event _event(e _RawEvent, pasted String) {
+// `received` is the clipboard's text for a paste, and the files' URIs for a
+// drop.
+Event _event(e _RawEvent, received String) {
 	what Int = Int(I32(e.what));
 	code Int = Int(I32(e.code));
 	at Point = Point(Px(Float(e.x)), Px(Float(e.y)));
@@ -335,7 +394,10 @@ Event _event(e _RawEvent, pasted String) {
 		return Event.text(_utf8(code));
 	}
 	if(what == 8) {
-		return Event.paste(pasted);
+		return Event.paste(received);
+	}
+	if(what == 10) {
+		return Event.drop(Dropped(at, filesOf(received)));
 	}
 	if(what == 9) {
 		return Event.modifiers(_modifiers(Int(I32(e.modifiers))));

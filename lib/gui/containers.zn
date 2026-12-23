@@ -183,7 +183,7 @@ type Split[A Widget, B Widget, S LineStyle] = struct {
 	style S;
 	// The first child's part of the space, from 0 to 1.
 	part Float;
-	// Whether the second child lies below the first one.
+	// Whether the second child lies below the first child.
 	vertical Bool;
 	// The least length of each child.
 	least Px;

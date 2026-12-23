@@ -206,6 +206,12 @@ Unit primitives(this Checks) mut {
 	this!golden("polyline", render(d, size));
 
 	d = backdrop(size);
+	d!gui$area(List([gui$Point(4, 26), gui$Point(15.5, 4), gui$Point(24, 14), gui$Point(44.3, 10), gui$Point(60, 26)]), gui$Px(Float(28)), gui$Paint.linear(gui$Point(0, 4), gui$Point(0, 28), accent(), warm()));
+	wave List[gui$Point] = List([gui$Point(4, 46), gui$Point(20, 34), gui$Point(36, 46), gui$Point(48, 58), gui$Point(60, 46)]);
+	d!gui$area(wave, List([gui$Px(Float(46)), gui$Px(Float(60)), gui$Px(Float(46)), gui$Px(Float(40)), gui$Px(Float(46))]), accent():gui$fade(Float(0.6)));
+	this!golden("area", render(d, size));
+
+	d = backdrop(size);
 	d!gui$rect(gui$Rect(4, 4, 56, 24), gui$Paint.linear(gui$Point(4, 0), gui$Point(60, 0), accent(), warm()));
 	d!gui$circle(gui$Point(32, 46), 14, gui$Paint.radial(gui$Point(32, 46), 14, gui$Color.rgb(255, 255, 255), accent()));
 	this!golden("gradient", render(d, size));

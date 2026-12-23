@@ -5,7 +5,7 @@ import std.math;
 
 /// Rows of text of which the user selects one, or several. The control
 /// modifier adds a row to the selection or takes it out, and Shift selects all
-/// rows up to the pressed one. With the focus, the arrow keys move the
+/// rows up to the pressed row. With the focus, the arrow keys move the
 /// selection.
 type ListBox[S ListStyle] = struct {
 	rows List[String];
@@ -19,8 +19,8 @@ type ListBox[S ListStyle] = struct {
 	// 0.
 	opened Int;
 	_bar ScrollBar[S];
-	// The row that the arrow keys move from, and the one where a selection with
-	// Shift starts.
+	// The row that the arrow keys move from, and the row where a
+	// selection with Shift starts.
 	_at Int;
 	_from Int;
 }
@@ -101,7 +101,7 @@ Drawn draw(this ListBox[S ListStyle], size Size, input Input) mut {
 		done Unit = match (e) {
 			c press => this!_pressed(c, view, height, input:modifiers());
 			k key => this!_pressed(k);
-			[motion, release, wheel, text, paste, modifiers] => Unit();
+			[motion, release, wheel, text, paste, modifiers, drop] => Unit();
 		}
 	}
 	d Drawn();

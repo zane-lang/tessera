@@ -97,5 +97,5 @@ Unit _follow(this Draggable, e Event, r Rect) mut => match (e) {
 		}
 		return Unit();
 	}
-	[wheel, key, text, paste, modifiers] => Unit();
+	[wheel, key, text, paste, modifiers, drop] => Unit();
 }

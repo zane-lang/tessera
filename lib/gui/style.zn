@@ -88,7 +88,7 @@ Box row(this RowStyle, state State);
 
 /// The look of captions of which one is chosen, as in `Tabs` and `Segments`.
 kind TabStyle = TextStyle;
-/// The box of one caption. `state.on` is true for the chosen one.
+/// The box of one caption. `state.on` is true for the open tab or the chosen option.
 Box tab(this TabStyle, state State);
 
 /// The look of rows that scroll.

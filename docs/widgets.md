@@ -21,11 +21,11 @@ Each row has a stage:
 
 ## 2. How a container holds its children
 
-Zane has no dynamic dispatch, so no container can hold a list of children of different types (design §3.2). A container in this plan is therefore one of three kinds:
+Zane has no dynamic dispatch, so no container can hold a list of children of different types (design §3.2). A container is therefore one of three kinds:
 
 - A **layout** has no state. It takes the children's sizes and returns one rectangle per child, as `layout$Row` does.
 - A **frame** draws a decoration around one child and returns the child's rectangle. `Box` is a frame.
-- A **stateful container** also handles input and keeps state, such as a scroll offset or the number of the open page. It holds one child, whose type is its type argument, as in `Scroll[TrackList]`, and draws it through a kind that requires `size` and `draw`.
+- A **stateful container** also handles input and keeps state, such as a scroll offset or the number of the open page. It holds one child, whose type is its type argument, as in `Scroll[TrackList, DefaultStyle]`, and draws it through a kind that requires `size` and `draw`, or one method per part (design §5.6).
 
 The parent's own code draws the children of a layout and of a frame.
 
@@ -37,35 +37,35 @@ The parent's own code draws the children of a layout and of a frame.
 | `Flex` | A row or column whose children share the leftover space by weight | exists |
 | `Stack` | Children on top of each other | exists |
 | `Grid` | Rows of equally wide cells | exists |
-| `Inset` | One child with a margin on each side | 1 |
-| `Place` | One child aligned inside a larger space, such as centred | 1 |
-| `Wrap` | A row that continues on the next line when it is full, as for tags | 2 |
-| `Tracks` | A grid whose columns and rows have fixed, measured or weighted sizes, and whose children may span several cells | 2 |
-| `Aspect` | One child at a fixed ratio of width to height | 2 |
-| `Dock` | Children attached to the edges, with one child in the space that is left | 2 |
-| `Limit` | One child with a smallest and a largest size | 2 |
-| `Masonry` | Columns of children with different heights, each child in the shortest column | 3 |
-| `Radial` | Children on a circle, as for labels around a knob | 3 |
+| `Inset` | One child with a margin on each side | exists |
+| `Place` | One child aligned inside a larger space, such as centred | exists |
+| `Wrap` | A row that continues on the next line when it is full, as for tags | exists |
+| `Tracks` | A grid whose columns and rows have fixed, measured or weighted sizes, and whose children may span several cells | exists |
+| `Aspect` | One child at a fixed ratio of width to height | exists |
+| `Dock` | Children attached to the edges, with one child in the space that is left | exists |
+| `Limit` | One child with a smallest and a largest size | exists |
+| `Masonry` | Columns of children with different heights, each child in the shortest column | exists |
+| `Radial` | Children on a circle, as for labels around a knob | exists |
 
 ## 4. Tessera: containers
 
 | Container | Purpose | State | Stage |
 | --- | --- | --- | --- |
 | `Box` | Padding, background, border, corner radii and shadow around one child | none | exists |
-| `Scroll` | A window onto larger content, scrolled on one axis or both, with scroll bars | offset, dragged bar | 1 |
-| `ScrollBar` | The bar alone, for a widget that scrolls its own content | drag | 1 |
-| `Pages` | Several pages of which one shows, with a sliding change, as in a slideshow; the arrows and the dots are optional | page, animation | 1 |
-| `Tabs` | A row of tab captions that selects a page | selected tab | 1 |
-| `Split` | Two areas with a divider that the user drags | divider position | 2 |
-| `Collapse` | A heading that shows or hides its content | open, animation | 2 |
-| `Accordion` | Several `Collapse` sections of which at most one is open | open section | 2 |
-| `VirtualList` | A list that computes and draws only its visible rows | offset, selection | 2 |
-| `Popover` | Content in front of the other widgets, attached to a rectangle | open | 2 |
-| `Dialog` | Content in front of a dimmed app, which receives no input | open | 2 |
-| `Drawer` | A panel that slides in from an edge | open, animation | 3 |
-| `Group` | A border with a title around related controls | none | 2 |
-| `Toolbar` | A row of controls that moves those without space into a menu | menu open | 3 |
-| `Zoom` | Content that the user pans and zooms, as for a node graph or an image | offset, scale | 3 |
+| `Scroll` | A window onto larger content, scrolled on one axis or both, with scroll bars | offset, dragged bar | exists |
+| `ScrollBar` | The bar alone, for a widget that scrolls its own content | drag | exists |
+| `Pages` | Several pages of which one shows, with a sliding change, as in a slideshow; the arrows and the dots are optional | page, animation | exists |
+| `Tabs` | A row of tab captions that selects a page | selected tab | exists |
+| `Split` | Two areas with a divider that the user drags | divider position | exists |
+| `Collapse` | A heading that shows or hides its content | open, animation | exists |
+| `Accordion` | Several `Collapse` sections of which at most one is open | open section | exists |
+| `VirtualList` | A list that computes and draws only its visible rows | offset, selection | exists |
+| `Popover` | Content in front of the other widgets, attached to a rectangle | open | exists |
+| `Dialog` | Content in front of a dimmed app, which receives no input | open | exists |
+| `Drawer` | A panel that slides in from an edge | open, animation | exists |
+| `Group` | A border with a title around related controls | none | exists |
+| `Toolbar` | A row of controls that moves those without space into a menu | menu open | exists |
+| `Zoom` | Content that the user pans and zooms, as for a node graph or an image | offset, scale | exists |
 
 `Pages` and `Tabs` stay separate, because a program may change pages without tabs, as a wizard does with its Next button. A program with tabs passes the selected tab's number to `Pages`.
 
@@ -73,46 +73,47 @@ The parent's own code draws the children of a layout and of a frame.
 
 | Widget | Purpose | Stage |
 | --- | --- | --- |
-| `Text` | Text without a background, with a font, a size, a colour, an alignment, line wrapping and an ellipsis for text that does not fit | 1 |
-| `Picture` | An image that fits, fills or stretches over its space; `gui$Image` is the image's handle | 1 |
-| `Divider` | A thin line between two areas | 1 |
-| `Icon` | A symbol from a font or a set of shapes | 2 |
-| `Progress` | A bar for a known fraction of a task, or an animation for an unknown one | 2 |
-| `Spinner` | A turning arc for a short wait | 2 |
-| `Tooltip` | A short text after the pointer rests on a widget | 2 |
-| `Badge` | A small count or status on a coloured shape | 3 |
-| `Breadcrumb` | The path to the open page, with a link to each parent page | 3 |
-| `Toast` | A message that disappears after some seconds | 3 |
-| `RichText` | Text with several fonts, colours and links | 3 |
+| `Text` | Text without a background, with a font, a size, a colour, an alignment, line wrapping and an ellipsis for text that does not fit | exists |
+| `Picture` | An image that fits, fills or stretches over its space; `gui$Image` is the image's handle | exists |
+| `Divider` | A thin line between two areas | exists |
+| `Icon` | One of the symbols of `gui$Symbol`, drawn from lines | exists |
+| `Progress` | A bar for a known fraction of a task, or an animation for an unknown one | exists |
+| `Spinner` | A turning arc for a short wait | exists |
+| `Tooltip` | A short text after the pointer rests on a widget | exists |
+| `Badge` | A small count or status on a coloured shape | exists |
+| `Breadcrumb` | The path to the open page, with a link to each parent page | exists |
+| `Toast` | A message that disappears after some seconds | exists |
+| `RichText` | Text with several fonts, colours and links | exists |
 
 ## 6. Tessera: controls
 
 | Widget | Purpose | Stage |
 | --- | --- | --- |
+| `Enabled` | A child that draws faint and receives no event while it is off | exists |
 | `Clickable` | The hover, hold and click state of a rectangle; it draws nothing, and `Button` builds on it | exists |
 | `Draggable` | The drag state of a rectangle; it draws nothing, and sliders, scroll bars, dividers and knobs build on it | exists |
 | `Button` | A caption in a `Box` | exists |
 | `Toggle` | An on-off switch | exists |
 | `TextField` | One line of text to edit, with selection and the clipboard | exists |
-| `Checkbox` | A box with a check mark, and a third state for a mixed selection | 1 |
-| `Radio` | A group of options of which one is chosen | 1 |
-| `Slider` | A value on a line, horizontal or vertical | 1 |
-| `Select` | A button that opens a list of options | 1 |
-| `Segments` | Joined buttons of which one is chosen | 2 |
-| `NumberField` | A number to type, to drag or to change with step buttons | 2 |
-| `RangeSlider` | A lower and an upper value on one line | 2 |
-| `TextArea` | Several lines of text to edit | 2 |
-| `Combo` | A text field with a list of matching options | 2 |
-| `Menu` | A list of commands with submenus, also used as a context menu | 2 |
-| `MenuBar` | A row of menus at the top of a window | 3 |
-| `Link` | Text that acts as a button | 2 |
-| `List` | Rows to select, one or several; it builds on `VirtualList` | 2 |
-| `Tree` | Rows nested in rows that open and close | 3 |
-| `Table` | Rows and columns with headings that sort and resize | 3 |
-| `ColorPicker` | A colour chosen from a surface, or typed | 3 |
-| `DatePicker` | A date chosen from a calendar | 3 |
-| `FileDrop` | An area that takes files the user drags in from the OS | 3 |
-| `Reorder` | A list whose rows the user drags into a new order | 3 |
+| `Checkbox` | A box with a check mark, and a third state for a mixed selection | exists |
+| `Radio` | A group of options of which one is chosen | exists |
+| `Slider` | A value on a line, horizontal or vertical | exists |
+| `Select` | A button that opens a list of options | exists |
+| `Segments` | Joined buttons of which one is chosen | exists |
+| `NumberField` | A number to type, to drag or to change with step buttons | exists |
+| `RangeSlider` | A lower and an upper value on one line | exists |
+| `TextArea` | Several lines of text to edit | exists |
+| `Combo` | A text field with a list of matching options | exists |
+| `Menu` | A list of commands with submenus, also used as a context menu | exists |
+| `MenuBar` | A row of menus at the top of a window | exists |
+| `Link` | Text that acts as a button | exists |
+| `ListBox` | Rows of text to select, one or several | exists |
+| `Tree` | Rows nested in rows that open and close | exists |
+| `Table` | Rows and columns with headings that sort and resize | exists |
+| `ColorPicker` | A colour chosen from a surface, or typed | exists |
+| `DatePicker` | A date chosen from a calendar | exists |
+| `FileDrop` | An area that takes files the user drags in from the OS | exists |
+| `Reorder` | A list whose rows the user drags into a new order | exists |
 
 A password field is a `TextField` that draws a dot for each character, and a search field is a `TextField` with an icon, so neither is a widget of its own.
 
@@ -166,11 +167,7 @@ A password field is a `TextField` that draws a dot for each character, and a sea
 
 | Missing feature | Needed by |
 | --- | --- |
-| Line wrapping in `gui$TextRun` | `Text`, `TextArea`, `Tooltip` |
-| A rule for moving the keyboard focus | Tab in forms, control by keyboard |
-| A filled path | `Waveform`, `Spectrum`, `Envelope`, `Icon` |
 | Gesture events in `clap`, which mark a drag's start and end; design §7.2 of `clap` defers them | Every control tied to a parameter |
-| Dropped files from the OS | `FileDrop`, a sampler's `Waveform` |
 | The OS's dialog for opening and saving a file | `PresetBar`, samplers |
 | Values from the audio thread to the GUI; `ParamsKind` carries parameters alone | Every display in §8 |
 
@@ -180,10 +177,8 @@ One part still needs a design decision before the displays of `clap` start:
 
 ## 11. Order of work
 
-1. Add line wrapping, `Text` and the other stage 1 widgets of tessera.
-2. Add the widgets of stages 2 and 3 to tessera, each after the feature of §10 that it needs.
-3. Give clap's `Knob` a style, and add gestures and audio data to `clap`.
-4. Add the widgets of `clap`, in the order of their stages.
+1. Give clap's `Knob` a style, and add gestures and audio data to `clap`.
+2. Add the widgets of `clap`, in the order of their stages.
 
 ## 12. Research
 

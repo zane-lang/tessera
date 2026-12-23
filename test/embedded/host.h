@@ -27,6 +27,12 @@ void test_key(test_host *host, int64_t view);
 /* Sends `view` the press or the release of the left Control key. */
 void test_control(test_host *host, int64_t view, bool down);
 
+/* Drags files over `view` at (x, y) as another program does, and with `drop`
+   lets go of them there. `test_offer` answers the view's request for the
+   files with `uris`. */
+void test_drag(test_host *host, int64_t view, int32_t x, int32_t y, bool drop);
+void test_offer(test_host *host, zane_bytes uris);
+
 bool test_visible(test_host *host, int64_t view);
 int32_t test_width(test_host *host, int64_t view);
 

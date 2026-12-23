@@ -92,7 +92,7 @@ Drawn draw(this Tree[S ListStyle], size Size, input Input) mut {
 		done Unit = match (e) {
 			c press => this!_pressed(c, view, height);
 			k key => this!_pressed(k, height);
-			[motion, release, wheel, text, paste, modifiers] => Unit();
+			[motion, release, wheel, text, paste, modifiers, drop] => Unit();
 		}
 	}
 	shown List[Int] = this:_shownRows();
@@ -267,7 +267,7 @@ Drawn draw(this Table[C CellSet, S ListStyle], size Size, input Input) mut {
 				return Unit();
 			}
 			k key => this!_pressed(k, height, count);
-			[motion, release, wheel, text, paste, modifiers] => Unit();
+			[motion, release, wheel, text, paste, modifiers, drop] => Unit();
 		}
 	}
 	hit Int = _rowAt(left, inner, this._bar.offset, height, count);
@@ -380,8 +380,8 @@ Drawn _headings(this Table[C CellSet, S ListStyle], size Size, input Input) mut 
 	return d;
 }
 
-// The first press on a heading sorts upwards, and the next one turns the order
-// round.
+// The first press on a heading sorts upwards, and the next press turns the
+// order round.
 Unit _sort(this Table[C CellSet, S ListStyle], column Int) mut {
 	this.reordered = Bool(true);
 	if(this.sortedBy == column) {

@@ -165,6 +165,10 @@ _Span _reach(p Primitive, width Int, height Int) {
 		x1 = p.x0 + p.r0;
 		y1 = p.y0 + p.r0;
 	}
+	if(p.shape == Primitive.strip) {
+		y0 = math$min(y0, math$min(p.y0 + p.r0, p.y1 + p.r1));
+		y1 = math$max(y1, math$max(p.y0 + p.r0, p.y1 + p.r1));
+	}
 	pad Float = p.stroke / 2.0 + p.blur + 1.0;
 	left Float = math$max(math$max(x0 - pad, p.cx0), Float(0));
 	top Float = math$max(math$max(y0 - pad, p.cy0), Float(0));

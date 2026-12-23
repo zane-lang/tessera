@@ -25,8 +25,9 @@ typedef struct tessera_quad {
    `kind` is 1 for a motion to (x, y), 2 for a press and 3 for a release of
    the button `code` at (x, y), 4 for scrolling by (x, y), 5 for the key
    `code` going down and 6 for its going up, 7 for the typed character `code`,
-   8 for the clipboard's text, which `tessera_pasted` returns, and 9 for a
-   change of the modifier keys. `modifiers` holds the keys the user holds after
+   8 for the clipboard's text, which `tessera_pasted` returns, 9 for a change
+   of the modifier keys, and 10 for files dropped at (x, y), whose URIs
+   `tessera_dropped` returns. `modifiers` holds the keys the user holds after
    the event: 1 for Shift, 2 for Control, 4 for Alt, 8 for Command or the
    Windows key, and 16 for the key of shortcuts. `count` is the number of
    clicks in a row, for a press or a release. */
@@ -55,6 +56,9 @@ zane_bytes tessera_run(void *app, zane_bytes title, double width, double height,
 
 /* The text of the last event of kind 8 in the running window. */
 zane_bytes tessera_pasted(tessera_windows *windows);
+
+/* The URIs of the last event of kind 10 in the running window, one per line. */
+zane_bytes tessera_dropped(tessera_windows *windows);
 
 /* Answers the requests that a frame made of the running window: the
    pointer's shape, a number of `Cursor`; `text` for the clipboard when
@@ -103,8 +107,10 @@ tessera_collected tessera_embedded_update(tessera_embedded *view);
 /* The next event collected. */
 tessera_event tessera_embedded_event(tessera_embedded *view);
 
-/* `tessera_pasted` and `tessera_respond` for an embedded view. */
+/* `tessera_pasted`, `tessera_dropped` and `tessera_respond` for an embedded
+   view. */
 zane_bytes tessera_embedded_pasted(tessera_embedded *view);
+zane_bytes tessera_embedded_dropped(tessera_embedded *view);
 void tessera_embedded_respond(tessera_embedded *view, int32_t cursor, bool copied, zane_bytes text, bool paste);
 
 /* `tessera_embedded_begin` makes `tessera_present` draw into the view until
