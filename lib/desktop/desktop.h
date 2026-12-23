@@ -56,10 +56,12 @@ int32_t tessera_load_font(tessera_windows *windows, zane_bytes file);
 zane_bytes tessera_run(void *app, zane_bytes title, double width, double height,
                        void (*on_frame)(void *app, zane_span events, double width, double height, double scale, double time));
 
-/* The text of the last event of kind 8 in the running window. */
+/* The text of an event of kind 8 in the running window. Each call takes the text
+   of the next such event. */
 zane_bytes tessera_pasted(tessera_windows *windows);
 
-/* The URIs of the last event of kind 10 in the running window, one per line. */
+/* The URIs of an event of kind 10 in the running window, one per line. Each call
+   takes those of the next such event. */
 zane_bytes tessera_dropped(tessera_windows *windows);
 
 /* The answer of the last event of kind 11 in the running window: the URIs of the

@@ -25,7 +25,7 @@ Zane has no dynamic dispatch, so no container can hold a list of children of dif
 
 - A **layout** has no state. It takes the children's sizes and returns one rectangle per child, as `layout$Row` does.
 - A **frame** draws a decoration around one child and returns the child's rectangle. `Box` is a frame.
-- A **stateful container** also handles input and keeps state, such as a scroll offset or the number of the open page. It holds one child, whose type is its type argument, as in `Scroll[TrackList, DefaultStyle]`, and draws it through a kind that requires `size` and `draw`, or one method per part (design §5.6).
+- A **stateful container** also handles input and keeps state, such as a scroll offset or the number of the open page. Its type argument names the type of its content. `Scroll[TrackList, DefaultStyle]` holds one widget, and draws it through the kind `Widget`. `Pages`, `Accordion`, `Toolbar` and `Table` hold one value that draws all parts by number, through a kind such as `PageSet` (design §5.6).
 
 The parent's own code draws the children of a layout and of a frame.
 

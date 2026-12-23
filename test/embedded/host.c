@@ -59,10 +59,10 @@ void test_key(test_host *host, int64_t view) {
   XSync(host->display, False);
 }
 
-void test_control(test_host *host, int64_t view, bool down) {
-  KeyCode code = XKeysymToKeycode(host->display, XK_Control_L);
+void test_control(test_host *host, int64_t view, bool right, bool down, bool held) {
+  KeyCode code = XKeysymToKeycode(host->display, right ? XK_Control_R : XK_Control_L);
   /* X11 reports the modifier keys held before the event. */
-  XEvent e = {.xkey = {.type = down ? KeyPress : KeyRelease, .window = (Window)view, .keycode = code, .state = down ? 0 : ControlMask, .same_screen = True}};
+  XEvent e = {.xkey = {.type = down ? KeyPress : KeyRelease, .window = (Window)view, .keycode = code, .state = held ? ControlMask : 0, .same_screen = True}};
   XSendEvent(host->display, (Window)view, False, 0, &e);
   XSync(host->display, False);
 }

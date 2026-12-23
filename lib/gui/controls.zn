@@ -505,7 +505,7 @@ Drawn draw(this Breadcrumb[S LinkStyle], size Size, input Input) mut {
 }
 
 /// A child that the user cannot use while `enabled` is false: it draws faint
-/// and receives no event.
+/// and receives no event but the release that ends its press or drag.
 type Enabled[W Widget] = struct {
 	content W;
 	enabled Bool;
@@ -524,10 +524,11 @@ Drawn draw(this Enabled[W Widget], size Size, input Input) mut {
 	return d;
 }
 
-// An input at the same time without events, whose pointer is over no widget.
+// An input at the same time whose pointer is over no widget. Its only event is a
+// release, which ends a press or a drag that began before.
 Input _none(this Input) {
 	quiet Input = this;
-	quiet.events = List(Event);
+	quiet.events = List([Event.release(Click._made(this._to, MouseButton.left, Int(1), Bool(true)))]);
 	quiet._all = List(Event);
 	quiet._from = this._to;
 	quiet._covered = Bool(true);

@@ -70,7 +70,7 @@ Requests shown(this Session, d Drawn) mut {
 	this._popups = List(_Popup);
 	in(found.popups) {
 		(popup);
-		this._popups!push(_Popup(popup.rect, popup.modal));
+		this._popups!push(_Popup(popup.rect, popup.modal, popup.opened));
 	}
 	asked Requests = found.asked;
 	asking Bool = this._asking;
@@ -167,14 +167,19 @@ Bool _shows(this _Place, p Point) =>
 
 /// The events of a popup. A widget that shows a popup holds one, draws the
 /// popup's content with the input that `input` returns, and shows the content
-/// with `d!overlay` at the same rectangle (design §5.2).
+/// with `d!overlay` (design §5.2).
 type Overlay = struct {
 	// Where the last frame showed the popup, in the window's coordinates.
 	_last Rect;
+	// The same place in the owner's coordinates.
+	_place Rect;
 	_open Bool;
+	// The time of the frame that opened the popup, by which the next frames find
+	// it among popups at the same place.
+	_opened Float;
 }
 
-Overlay() => init{ _last = Rect(0, 0, 0, 0); _open = Bool(false); }
+Overlay() => init{ _last = Rect(0, 0, 0, 0); _place = Rect(0, 0, 0, 0); _open = Bool(false); _opened = Float(0); }
 
 /// The input for the content of the popup at `r`, in the content's
 /// coordinates. It holds the events that no later popup covers, among them
@@ -184,8 +189,12 @@ Overlay() => init{ _last = Rect(0, 0, 0, 0); _open = Bool(false); }
 Input input(this Overlay, input Input, r Rect) mut {
 	number Int = Int(0);
 	if(this._open) {
-		number = input:_numberOf(this._last);
+		number = input:_numberOf(this._last, this._opened);
 	}
+	if(~this._open) {
+		this._opened = input:time();
+	}
+	this._place = r;
 	scale Float = input._scale;
 	this._last = Rect(input._origin + r:origin() * scale, r.width * scale, r.height * scale);
 	this._open = Bool(true);
@@ -222,16 +231,21 @@ Bool _isPassive(e Event) => match (e) {
 	[press, wheel, key, text, paste, drop] => Bool(false);
 }
 
-// The number of the popup that the last frame showed at `r`, or 0. When the
-// owner moved in between, the nearest popup of the same size counts.
-Int _numberOf(this Input, r Rect) {
+// The number of the popup of the last frame whose `Overlay` opened at `opened`
+// and showed it at `r`, or 0. When several opened in that frame, the nearest one
+// counts. A popup that its owner showed without its `Overlay` has to have the
+// same size.
+Int _numberOf(this Input, r Rect, opened Float) {
 	best Int = Int(0);
 	distance Float = _infinity();
 	loop(this._popups:size()) {
 		(i);
-		p Rect = this._popups[i].rect;
-		by Float = _apart(p.x, r.x) + _apart(p.y, r.y);
-		if(_apart(p.width, r.width) + _apart(p.height, r.height) < Float(0.01) and by < distance) {
+		popup _Popup = this._popups[i];
+		p Rect = popup.rect;
+		size Float = _apart(p.width, r.width) + _apart(p.height, r.height);
+		by Float = _apart(p.x, r.x) + _apart(p.y, r.y) + size;
+		unnamed Bool = popup.opened == _infinity() and size < Float(0.01);
+		if((popup.opened == opened or unnamed) and by <= distance) {
 			best = i;
 			distance = by;
 		}

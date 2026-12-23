@@ -19,16 +19,32 @@ type Clickable = struct {
 Clickable() => init{ clicked = Bool(false); hovered = Bool(false); held = Bool(false); _pressed = Bool(false); }
 
 Unit update(this Clickable, r Rect, input Input) mut {
-	if(input:pressedIn(r)) {
-		this._pressed = Bool(true);
+	this.clicked = Bool(false);
+	in(input.events) {
+		(e);
+		this!_follow(e, r);
 	}
 	this.hovered = input:over(r);
-	this.clicked = this._pressed and input:releasedIn(r);
-	if(input:released()) {
-		this._pressed = Bool(false);
-	}
 	this.held = this._pressed and this.hovered;
 	return Unit();
+}
+
+Unit _follow(this Clickable, e Event, r Rect) mut => match (e) {
+	c press {
+		if(c.button == MouseButton.left and r:contains(c.at)) {
+			this._pressed = Bool(true);
+		}
+		return Unit();
+	}
+	c release {
+		if(c.button == MouseButton.left) {
+			ends Bool = this._pressed and ~c._covered and r:contains(c.at);
+			this.clicked = this.clicked or ends;
+			this._pressed = Bool(false);
+		}
+		return Unit();
+	}
+	[motion, wheel, key, text, paste, modifiers, drop, picked] => Unit();
 }
 
 /// Counts Space and Enter as a click of a widget that has the keyboard focus. A

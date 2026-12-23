@@ -14,7 +14,7 @@ type Host = #extern{ cType = "test_host"; global = "test_windows"; }
 @primitives$Unit _move(this Host, view @primitives$I64, x @primitives$I32, y @primitives$I32) mut foreign "test_move";
 @primitives$Unit _button(this Host, view @primitives$I64, x @primitives$I32, y @primitives$I32, down @primitives$Bool) mut foreign "test_button";
 @primitives$Unit _key(this Host, view @primitives$I64) mut foreign "test_key";
-@primitives$Unit _control(this Host, view @primitives$I64, down @primitives$Bool) mut foreign "test_control";
+@primitives$Unit _control(this Host, view @primitives$I64, right @primitives$Bool, down @primitives$Bool, held @primitives$Bool) mut foreign "test_control";
 @primitives$Unit _drag(this Host, view @primitives$I64, x @primitives$I32, y @primitives$I32, drop @primitives$Bool) mut foreign "test_drag";
 @primitives$Unit _offer(this Host, uris @primitives$String) mut foreign "test_offer";
 @primitives$Bool _visible(this Host, view @primitives$I64) mut foreign "test_visible";
@@ -51,8 +51,8 @@ Unit key(this Host, view Int) mut {
 	this!_key(view);
 	return Unit();
 }
-Unit control(this Host, view Int, down Bool) mut {
-	this!_control(view, down);
+Unit control(this Host, view Int, right Bool, down Bool, held Bool) mut {
+	this!_control(view, right, down, held);
 	return Unit();
 }
 Unit drag(this Host, view Int, x Int, y Int, drop Bool) mut {

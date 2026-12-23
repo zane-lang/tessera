@@ -116,14 +116,14 @@ gui$Size measure(this Masonry, sizes List[gui$Size]) {
 gui$Px columnWidth(this Masonry, width gui$Px) => _larger(_zero(), (width - this.gap * Float(this._columns - 1)) / Float(this._columns));
 
 /// One rectangle per child, in a container of the size `size`. A child fills
-/// the width of its column.
+/// the width of its column, which is at least as wide as the widest child.
 List[gui$Rect] place(this Masonry, size gui$Size, sizes List[gui$Size]) {
 	widest gui$Px = _zero();
 	in(sizes) {
 		(s);
 		widest = _larger(widest, s.width);
 	}
-	width gui$Px = _bounded(this:columnWidth(size.width), widest);
+	width gui$Px = _larger(_bounded(this:columnWidth(size.width), widest), widest);
 	ends List[gui$Px] = List(gui$Px);
 	loop(this._columns) {
 		ends!push(_zero());

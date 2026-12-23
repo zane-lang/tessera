@@ -222,9 +222,10 @@ type Table[C CellSet, S ListStyle] = struct {
 	_bar ScrollBar[S];
 	// The column whose edge the user drags, or 0.
 	_sizing Int;
+	_resize Draggable;
 }
 
-Table[C, S](cells C CellSet, columns List[TableColumn], style S ListStyle) => init{ cells; columns; chosen = Int(0); style; focused = Bool(false); changed = Bool(false); opened = Int(0); sortedBy = Int(0); falling = Bool(false); reordered = Bool(false); _bar = ScrollBar(style, Bool(true)); _sizing = Int(0); }
+Table[C, S](cells C CellSet, columns List[TableColumn], style S ListStyle) => init{ cells; columns; chosen = Int(0); style; focused = Bool(false); changed = Bool(false); opened = Int(0); sortedBy = Int(0); falling = Bool(false); reordered = Bool(false); _bar = ScrollBar(style, Bool(true)); _sizing = Int(0); _resize = Draggable(); }
 Table[C, DefaultStyle](cells C CellSet, columns List[TableColumn]) => Table(cells, columns, DefaultStyle());
 
 /// The width of the columns, and the height of the headings and all rows.
@@ -331,22 +332,31 @@ TextRun _shortened(style S TextStyle, text String, width Px) {
 
 Drawn _headings(this Table[C CellSet, S ListStyle], size Size, input Input) mut {
 	d Drawn();
+	x Px = Px(Float(0));
+	pressed Rect = Rect(0, 0, 0, 0);
+	loop(this.columns:size()) {
+		(i);
+		x = x + this.columns[i].width;
+		edge Rect = Rect(x - Px(Float(4)), 0, 8, size.height);
+		if(input:pressedIn(edge)) {
+			pressed = edge;
+			this._sizing = i;
+		}
+	}
+	this._resize!update(pressed, input);
 	sizing Int = this._sizing;
 	if(0 < sizing) {
-		width Px = _larger(Px(Float(24)), this.columns[sizing].width + input:mouseDelta().x);
+		width Px = _larger(Px(Float(24)), this.columns[sizing].width + this._resize.moved.x);
 		this.columns[sizing].width = width;
 	}
-	x Px = Px(Float(0));
+	x = Px(Float(0));
 	loop(this.columns:size()) {
 		(i);
 		column TableColumn = this.columns[i];
 		r Rect = Rect(x, 0, column.width, size.height);
 		edge Rect = Rect(x + column.width - Px(Float(4)), 0, 8, size.height);
 		beside Input = input:outside(edge);
-		if(input:pressedIn(edge)) {
-			this._sizing = i;
-		}
-		if(sizing == 0 and column.sorts and beside:pressedIn(r) and ~input:pressedIn(Rect(x - Px(Float(4)), 0, 4, size.height))) {
+		if(sizing == 0 and column.sorts and input:pressedIn(r)) {
 			this!_sort(i);
 		}
 		state State{ hovered = column.sorts and beside:over(r); }
@@ -371,7 +381,7 @@ Drawn _headings(this Table[C CellSet, S ListStyle], size Size, input Input) mut 
 		d!cursor(edge, Cursor.leftRight);
 	}
 	d!rect(Rect(0, size.height - Px(Float(1)), size.width, 1), this.style:track(State{}));
-	if(input:released()) {
+	if(~this._resize.dragging) {
 		this._sizing = Int(0);
 	}
 	if(0 < this._sizing) {

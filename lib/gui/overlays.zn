@@ -40,7 +40,7 @@ Drawn draw(this Popover[W Widget, S PanelStyle], anchor Rect, input Input) mut {
 	popup Drawn();
 	popup!box(Rect(0, 0, r:size()), box);
 	popup!add(inner, this.content!draw(inner:size(), own:within(inner)));
-	d!overlay(r, popup);
+	d!overlay(this._overlay, popup);
 	return d;
 }
 
@@ -96,7 +96,7 @@ Drawn draw(this Dialog[W Widget, S PanelStyle], input Input) mut {
 	if(~this.open) {
 		opacity = shown;
 	}
-	d!overlay(window, popup, this.open, math$max(opacity, shown));
+	d!overlay(this._overlay, popup, this.open, math$max(opacity, shown));
 	return d;
 }
 
@@ -147,7 +147,7 @@ Drawn draw(this Drawer[W Widget, S PanelStyle], input Input) mut {
 	popup!rect(Rect(0, 0, window:size()), this.style:dim():fade(shown));
 	popup!box(r, box);
 	popup!add(child, this.content!draw(child:size(), own:within(child)));
-	d!overlay(window, popup, this.open, Float(1));
+	d!overlay(this._overlay, popup, this.open, Float(1));
 	return d;
 }
 
@@ -278,13 +278,14 @@ Drawn draw(this Toast[S PanelStyle], input Input) mut {
 	if(0 < gone) {
 		this._messages!remove(gone);
 	}
-	d!overlay(r, popup);
+	d!overlay(this._overlay, popup);
 	return d;
 }
 
 TextRun _run(this Toast[S PanelStyle], m _Message, window Rect) => this.style:text(m.text, _smaller(Px(Float(320)), window.width - Px(Float(48))));
 
 /// One command of a `Menu`. `id` is the number that the menu reports, above 0.
+/// A line break in the caption or the hint draws as a space.
 type MenuItem = struct {
 	id Int;
 	caption String;
@@ -362,7 +363,10 @@ Drawn draw(this Menu[S RowStyle], anchor Rect, input Input) mut {
 		if(level == 1) {
 			this!_keys(own);
 		}
-		d!overlay(r, this!_level(level, r:size(), own), level == 1, Float(1));
+		popup Drawn = this!_level(level, r:size(), own);
+		if(level <= this._overlays:size()) {
+			d!overlay(this._overlays[level], popup, level == 1, Float(1));
+		}
 	}
 	if(this.chosen < 1 and pressed and ~inside) {
 		this.open = Bool(false);
@@ -426,10 +430,10 @@ Size _levelSize(this Menu[S RowStyle], level Int) {
 	content Size = Size(0, 0);
 	in(this:_itemsAt(level)) {
 		(item);
-		run TextRun = this.style:text(item.caption, unbounded);
+		run TextRun = this.style:text(_oneLine(item.caption), unbounded);
 		// A column for the check mark at the left, and one for the hint or the
 		// arrow at the right.
-		width Px = run.lineHeight * Float(2) + run.size.width + _larger(run.lineHeight, this.style:text(item.hint, unbounded).size.width + Px(Float(8)));
+		width Px = run.lineHeight * Float(2) + run.size.width + _larger(run.lineHeight, this.style:text(_oneLine(item.hint), unbounded).size.width + Px(Float(8)));
 		row Size = this.style:row(State{}):size(Size(width, run.lineHeight));
 		height Px = content.height + row.height;
 		if(item.divided) {
@@ -496,7 +500,7 @@ Unit _menuRow(this Drawn, style S RowStyle, item MenuItem, r Rect, state State) 
 	if(~item.enabled) {
 		ink = ink:fade(Float(0.4));
 	}
-	run TextRun = style:text(item.caption, unbounded);
+	run TextRun = style:text(_oneLine(item.caption), unbounded);
 	at Point = Point(r.x + box.padding.left, r.y + _centered(run.size, box, r:size()).y);
 	side Size = Size(run.lineHeight, run.lineHeight);
 	if(item.on) {
@@ -508,7 +512,7 @@ Unit _menuRow(this Drawn, style S RowStyle, item MenuItem, r Rect, state State) 
 		this!symbol(Symbol.right, Rect(Point(end - run.lineHeight, at.y), side), ink);
 		return Unit();
 	}
-	hint TextRun = style:text(item.hint, unbounded);
+	hint TextRun = style:text(_oneLine(item.hint), unbounded);
 	return this!text(hint, Point(end - hint.size.width, at.y), ink:fade(Float(0.6)));
 }
 

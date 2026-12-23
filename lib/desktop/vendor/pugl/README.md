@@ -6,6 +6,9 @@
 - **`x11.c`, empty list:** another X11 client offers a drag with no formats after one with formats. pugl freed its arrays twice.
 - **`win.c`, characters past U+FFFF:** Windows sends such a character, for example an emoji, as two messages. pugl reported two wrong characters.
 - **`win.c`, mouse capture:** the user releases one of two pressed mouse buttons. pugl gave up the capture, so a drag outside the window ended without its release.
+- **`win.c`, dropped files:** the user drops a file whose path has a character outside ASCII. pugl counted characters as bytes, so it cut the end of the path off.
+- **`win.c`, copied text:** pugl left out the 0 that ends the text, and kept the other formats of the program that copied before.
+- **`x11.c`, large paste:** another program sends a text in several parts, which pugl does not support. pugl reported the text of the paste before.
 
 [`ISSUES.md`](ISSUES.md) describes how each one was reproduced, and lists the suspected defects that tessera leaves alone.
 

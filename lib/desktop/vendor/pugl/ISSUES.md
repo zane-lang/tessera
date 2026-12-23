@@ -67,6 +67,14 @@ Found by reading pugl's `src/mac.m` at the commit that `native/pins.sh` names. N
 - pugl reports a new size or scale only when the view next draws. `embedded.c` asks for a redraw until the report arrives.
 - Two plugins with a copy of pugl each define Objective-C classes with the same names, such as `PuglWrapperView` and tessera's own `TesseraMetalView`. The Objective-C runtime then logs a warning. Each copy should still use its own classes, because the compiled code refers to them directly.
 
+### Clipboard and dropped files
+
+Found by reading pugl's source when tessera began to copy, paste and take dropped files. Nobody has reproduced them.
+
+- **Where:** `src/win.c`, `puglSetClipboard`. **What goes wrong:** the text on the clipboard has no terminator, and `SetClipboardData` runs without `EmptyClipboard`, so another program may paste the richer format that a third program copied before. **In tessera:** the patch converts the terminator and empties the clipboard first.
+- **Where:** `src/win.c`, the message `WM_DROPFILES`. **What goes wrong:** the list of URIs grows by the count of UTF-16 units, but holds UTF-8, so a URI with a character outside ASCII loses its end. **In tessera:** the patch counts the bytes.
+- **Where:** `src/x11.c`, `retrieveSelection`. **What goes wrong:** a transfer without usable data counts as a success and leaves the data of the transfer before. **In tessera:** the patch reports empty data, and tessera then adds no event.
+
 ## Not changed
 
 CodeRabbit reported these from reading the code. Nobody has reproduced them. The last column names why tessera's window does not reach them, or why the effect is small.
@@ -77,17 +85,15 @@ CodeRabbit reported these from reading the code. Nobody has reproduced them. The
 | `common.c`, `puglFreeView` | The view's strings are free before the `PUGL_UNREALIZE` event | The event function reads no view string |
 | `common.c`, getters for position and size | They ignore the current hints before the first configure event | tessera sets `PUGL_DEFAULT_SIZE` before the view is real, and `PUGL_CURRENT_SIZE` after |
 | `common.c`, setters for position and size | They return a failure for a valid hint before the view is real | tessera sets `PUGL_CURRENT_SIZE` only after the view is real |
-| `internal.c`, `puglSetBlob` | A failed allocation leaves a pointer to freed memory | tessera uses no clipboard function |
-| `internal.c`, `puglSetBlob` | Clearing the data leaks it | tessera uses no clipboard function |
+| `internal.c`, `puglSetBlob` | A failed allocation leaves a pointer to freed memory | Reached only when an allocation fails, where tessera's own code aborts too |
+| `internal.c`, `puglSetBlob` | Clearing the data leaks it | tessera passes no null data |
 | `internal.c`, reset of the position hint | The hint becomes (0, 0) instead of unset | tessera sets no position hint and does not call `puglReconfigure`; the default of an embedded view is (0, 0) as well |
 | `internal.c`, blank callback | An error from the event function leaves the backend entered | The event function always returns success |
 | `win.c`, `initKeyEvent` | The view and root coordinates of a key event are swapped | tessera reads no coordinates of a key event |
 | `win.c`, aspect ratio | The height comes from a multiplication instead of a division | tessera sets no aspect hint |
-| `win.c`, `puglSetClipboard` | The text has no terminator | tessera uses no clipboard function |
-| `win.c`, `puglSetClipboard` | The function does not take ownership of the clipboard, and ignores a failure | tessera uses no clipboard function |
 | `x11.c`, `puglInitViewInternals`, `appendClipboardFormat` | They use an allocation without a check | Reached only when a small allocation fails, where tessera's own code aborts too |
 | `x11.c`, `puglFreeViewInternals` | The world keeps the timers of a freed view | tessera starts no timer on X11 |
 | `x11.c`, `puglStartTimer` | A failed allocation leaves the timer count too high | tessera starts no timer on X11 |
-| `x11.c`, reading a selection | Missing data counts as a success | tessera requests no selection |
+| `x11.c`, reading a selection | It cannot receive a text in several parts (`INCR`), which programs use for a large one | Such a paste brings no text |
 | `x11.c`, `handleViewEvent` | The check for a repeated key can drop another key's press | tessera leaves `PUGL_IGNORE_KEY_REPEAT` off |
-| `x11.c`, `puglSetClipboard` | A null type does not become `text/plain` | tessera uses no clipboard function |
+| `x11.c`, `puglSetClipboard` | A null type does not become `text/plain` | tessera passes the type |

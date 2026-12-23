@@ -261,6 +261,10 @@ Box tab(this DefaultStyle, state State) {
 	if(state.on) {
 		box.fill = Paint(this.theme.raised);
 	}
+	box.borderWidth = Px(Float(1));
+	if(state.focused) {
+		box.borderColor = this.theme.accent;
+	}
 	return box;
 }
 

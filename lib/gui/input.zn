@@ -141,9 +141,11 @@ type _Popup = struct {
 	rect Rect;
 	// Whether the keys reach only this popup and those above it.
 	modal Bool;
+	// When its `Overlay` opened, or infinity for a popup without one.
+	opened Float;
 }
 
-_Popup(rect Rect, modal Bool) => init{ rect; modal; }
+_Popup(rect Rect, modal Bool, opened Float) => init{ rect; modal; opened; }
 
 /// A frame's input without popups, in a window without bounds, as for a test.
 /// `pointer` is the pointer's position when the frame began, and the motions

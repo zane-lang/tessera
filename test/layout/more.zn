@@ -62,5 +62,17 @@ Unit tracks(this Checks) mut {
 	parts List[gui$Size] = List([gui$Size(30, 10), gui$Size(20, 10), gui$Size(10, 6), gui$Size(40, 30)]);
 	this!check(sameSize(dock:layout$measure(parts), gui$Size(62, 50)), "a dock measures its strips and its middle");
 	this!check(show(dock:layout$place(gui$Size(100, 80), parts)) == "0,0,100,10 0,12,20,68 22,74,78,6 22,12,78,60 ", "a dock gives the first child its whole edge");
+	this!check(show(dock:layout$place(gui$Size(20, 80), parts)) == "0,0,30,10 0,12,20,68 22,74,10,6 22,12,0,60 ", "a dock keeps the sizes at its edges in a small container");
+	sides layout$Dock(List([gui$Edge.left, gui$Edge.right]), 2);
+	pair List[gui$Size] = List([gui$Size(20, 10), gui$Size(10, 6)]);
+	this!check(sameSize(sides:layout$measure(pair), gui$Size(32, 10)), "a dock without a middle has one gap between two children");
+	this!check(show(sides:layout$place(gui$Size(40, 10), pair)) == "0,0,20,10 30,0,10,10 ", "a dock without a middle returns no rectangle for one");
+	heavy Float = math$pow(Float(10), Float(308));
+	weights layout$Tracks(List([layout$Track.share(heavy), layout$Track.share(heavy)]), List([layout$Track.content(Unit())]), 0);
+	this!check(show(weights:layout$place(gui$Size(40, 10), List([layout$Cell(2, 1)]), List([gui$Size(1, 5)]))) == "20,0,20,5 ", "large weights share the space");
+	narrow layout$Masonry(2, 4);
+	this!check(show(narrow:layout$place(gui$Size(10, 10), pair)) == "0,0,20,10 24,0,20,6 ", "a masonry keeps the width of its widest child");
+	least gui$Constraints(gui$Size(50, 0), gui$Size(gui$unbounded, gui$unbounded));
+	this!check(sameSize(layout$Aspect(Float(2)):layout$measure(least), gui$Size(50, 25)), "an aspect keeps its ratio at a least width");
 	return Unit();
 }

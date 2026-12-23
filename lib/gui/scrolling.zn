@@ -58,7 +58,8 @@ Size size(this ScrollBar[S TrackStyle], c Constraints) {
 	return c:fit(Size(c:fill().width, Px(Float(10))));
 }
 
-/// A drag moves the thumb, and a press beside the thumb scrolls by one view.
+/// Draws the thumb alone, because the bar lies over the content. A drag moves the
+/// thumb, and a press beside the thumb scrolls by one view.
 Drawn draw(this ScrollBar[S TrackStyle], size Size, input Input) mut {
 	d Drawn();
 	if(~this:overflows()) {
@@ -161,7 +162,10 @@ Drawn draw(this Scroll[W Widget, S TrackStyle], size Size, input Input) mut {
 	this._down!measure(size.height, whole.height);
 	bar Px = Px(Float(10));
 	right Rect = Rect(size.width - bar, 0, bar, size.height);
-	bottom Rect = Rect(0, size.height - bar, size.width - bar, bar);
+	bottom Rect = Rect(0, size.height - bar, size.width, bar);
+	if(this._down:overflows()) {
+		bottom.width = size.width - bar;
+	}
 	left Input = input:inside(view);
 	if(this._down:overflows()) {
 		left = left:outside(right);

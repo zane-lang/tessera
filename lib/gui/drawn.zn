@@ -51,9 +51,11 @@ _Child(rect Rect, drawn Drawn, opacity Float, scale Float) => init{ rect; drawn;
 type _Over = struct {
 	child _Child;
 	modal Bool;
+	// When the popup's `Overlay` opened, or infinity for a popup without one.
+	opened Float;
 }
 
-_Over(child _Child, modal Bool) => init{ child; modal; }
+_Over(child _Child, modal Bool, opened Float) => init{ child; modal; opened; }
 
 type _Pointing = struct {
 	rect Rect;
@@ -354,17 +356,24 @@ Unit add(this Drawn, r Rect, child Drawn, opacity Float, scale Float) mut {
 /// Shows `child` at `r` as a popup, in front of every widget of the window. No
 /// parent clips it, so `r` may lie outside the widget, and the popup may draw a
 /// shadow around `r`. The popups of a frame paint in the order of the tree, and
-/// those inside a popup paint after it. An `Overlay` gives the popup its events
-/// (design §5.2).
+/// those inside a popup paint after it. A popup that takes events passes its
+/// `Overlay` instead of `r` (design §5.2).
 Unit overlay(this Drawn, r Rect, child Drawn) mut => this!overlay(r, child, Bool(false), Float(1));
 
 /// Shows a popup with an opacity. While a `modal` popup shows, the keys, the
 /// typed text and the pasted text reach only that popup and those above it.
-Unit overlay(this Drawn, r Rect, child Drawn, modal Bool, opacity Float) mut {
+Unit overlay(this Drawn, r Rect, child Drawn, modal Bool, opacity Float) mut => this!_over(r, child, modal, opacity, _infinity());
+
+/// Shows the popup of `popup` at the rectangle that its `input` took in this
+/// frame.
+Unit overlay(this Drawn, popup Overlay, child Drawn) mut => this!overlay(popup, child, Bool(false), Float(1));
+Unit overlay(this Drawn, popup Overlay, child Drawn, modal Bool, opacity Float) mut => this!_over(popup._place, child, modal, opacity, popup._opened);
+
+Unit _over(this Drawn, r Rect, child Drawn, modal Bool, opacity Float, opened Float) mut {
 	if(~r:isFinite()) {
 		return Unit();
 	}
-	this._items!push(_Item.overlay(_Over(_Child(r, child, opacity, Float(1)), modal)));
+	this._items!push(_Item.overlay(_Over(_Child(r, child, opacity, Float(1)), modal, opened)));
 	return Unit();
 }
 
@@ -509,14 +518,15 @@ type _Placed = struct {
 	at _Place;
 	rect Rect;
 	modal Bool;
+	opened Float;
 }
 
-_Placed(drawn Drawn, at _Place, rect Rect, modal Bool) => init{ drawn; at; rect; modal; }
+_Placed(drawn Drawn, at _Place, rect Rect, modal Bool, opened Float) => init{ drawn; at; rect; modal; opened; }
 
 _Placed _popup(at _Place, o _Over) {
 	c _Child = o.child;
 	place _Place = at:_above(c);
-	return _Placed(c.drawn, place, Rect(Px(place.x), Px(place.y), c.rect.width * at.scale, c.rect.height * at.scale), o.modal);
+	return _Placed(c.drawn, place, Rect(Px(place.x), Px(place.y), c.rect.width * at.scale, c.rect.height * at.scale), o.modal, o.opened);
 }
 
 Unit _walk(this _Flat, d Drawn, at _Place) mut {

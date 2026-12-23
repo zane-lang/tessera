@@ -62,8 +62,12 @@ String _hexByte(part Float) {
 /// The colour that `text` names with 3, 6 or 8 hexadecimal digits, with or
 /// without `#`, or `other` for any other text.
 Color Color.fromHex(text String, other Color) {
-	digits String = text:trim():replace("#", ""):toLower();
+	digits String = text:trim():toLower();
 	count Int = digits:byteCount();
+	if(digits:startsWith("#")) {
+		count = count - 1;
+		digits = digits:slice(Int(2), count);
+	}
 	values List[Int] = List(Int);
 	loop(count) {
 		(i);
@@ -87,6 +91,9 @@ Color Color.fromHex(text String, other Color) {
 	}
 	return Color(_unit(values[1] * 16 + values[2]), _unit(values[3] * 16 + values[4]), _unit(values[5] * 16 + values[6]), a);
 }
+
+Bool _isSame(this Color, other Color) =>
+	this.red == other.red and this.green == other.green and this.blue == other.blue and this.alpha == other.alpha;
 
 Float _unit(byte Int) => Float(byte) / 255.0;
 
@@ -145,6 +152,7 @@ Drawn draw(this ColorPicker[S FieldStyle], size Size, input Input) mut {
 	}
 	field Rect = Rect(0, size.height - fieldHeight, size.width - fieldHeight - Px(Float(8)), fieldHeight);
 	sample Rect = Rect(size.width - fieldHeight, field.y, fieldHeight, fieldHeight);
+	old Color = this:color();
 	this._surface!update(surface, input);
 	this._hues!update(hues, input);
 	moved Bool = this._surface:_active() or this._hues:_active();
@@ -177,7 +185,7 @@ Drawn draw(this ColorPicker[S FieldStyle], size Size, input Input) mut {
 		text String = this:color():hex();
 		this._field.text = text;
 	}
-	this.changed = moved or typed;
+	this.changed = ~(this:color():_isSame(old));
 	pure Color = Hsv(this._color.hue, Float(1), Float(1)):color(Float(1));
 	white Color = Color(Float(1), Float(1), Float(1), Float(1));
 	black Color = Color(Float(0), Float(0), Float(0), Float(1));

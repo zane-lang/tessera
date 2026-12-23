@@ -12,6 +12,7 @@
 typedef struct tessera_received {
   char *bytes;
   size_t size;
+  struct tessera_received *next;
 } tessera_received;
 
 typedef struct tessera_view {
@@ -29,12 +30,14 @@ typedef struct tessera_view {
   double host_scale;
   /* The modifier keys the user holds, as in `tessera_event`. */
   int32_t modifiers;
+  /* The modifier keys that are down, a bit for each side of the keyboard. */
+  uint32_t held;
   /* The last press: when, where, of which button, and the clicks so far. */
   double pressed_at, pressed_x, pressed_y;
   int32_t pressed_button, clicks;
-  /* The clipboard's text of the last paste, and the URIs of the files of the
-     last drop. */
-  tessera_received pasted, dropped;
+  /* The texts of the pastes and the URIs of the drops that Zane has not taken
+     yet, in the order of their events. */
+  tessera_received *pasted, *dropped;
   /* The open file dialog, or NULL, and the answer of the dialog before it. */
   tessera_dialog *dialog;
   tessera_answer picked;
@@ -59,10 +62,10 @@ bool tessera_view_open(tessera_view *v, tessera_windows *windows, double width, 
    loss of the focus. */
 void tessera_view_event(tessera_view *v, const PuglEvent *event);
 
-/* The text of the last paste, and the URIs of the last drop, which Zane
-   releases. */
-zane_bytes tessera_view_pasted(const tessera_view *v);
-zane_bytes tessera_view_dropped(const tessera_view *v);
+/* Takes the text of the oldest paste, and the URIs of the oldest drop, that Zane
+   has not taken. Zane releases them. */
+zane_bytes tessera_view_pasted(tessera_view *v);
+zane_bytes tessera_view_dropped(tessera_view *v);
 
 /* Opens a file dialog (`tessera_ask`). A question while a dialog is open does
    nothing. */

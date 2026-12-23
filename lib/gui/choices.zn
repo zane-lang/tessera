@@ -302,7 +302,8 @@ Drawn draw(this Select[S SelectStyle], size Size, input Input) mut {
 	done Bool = this._choices.done;
 	if(done) {
 		this.open = Bool(false);
-		this.focused = Bool(true);
+		// A press outside the popup may give the focus to another widget.
+		this.focused = ~input:pressed();
 		this._choices!close();
 	}
 	this.changed = ~(this.chosen == before);
@@ -394,7 +395,7 @@ Drawn draw(this _Choices[S ListStyle], options List[String], chosen Int, anchor 
 	popup Drawn();
 	popup!box(Rect(0, 0, r:size()), box);
 	popup!add(inner, _barred(list, bar));
-	d!overlay(r, popup, keys, Float(1));
+	d!overlay(this._overlay, popup, keys, Float(1));
 	return d;
 }
 

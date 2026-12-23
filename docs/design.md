@@ -266,7 +266,7 @@ A widget is free to define whatever methods it needs beyond `size` and `draw`. A
 
 ### 5.2 Overlapping widgets
 
-A popup, such as a menu, lies in front of the other widgets and may reach past its owner's rectangle. A widget shows one with `d!overlay(r, child)`, where `r` is in the widget's own coordinates. No parent clips a popup, and the popups paint after everything else: in the order of the tree, with a popup inside a popup after it.
+A popup, such as a menu, lies in front of the other widgets and may reach past its owner's rectangle. A widget shows one with `d!overlay`, at a rectangle in the widget's own coordinates. No parent clips a popup, and the popups paint after everything else: in the order of the tree, with a popup inside a popup after it.
 
 A popup takes the events over it. The user aims at what the last frame showed, so the runner keeps the rectangles of that frame's popups and leaves the presses and the scrolling inside them out of the next frame's input. `over` answers false while the pointer is inside one. Releases and motions stay, so a drag that began beneath a popup still ends when the user releases the button over it.
 
@@ -277,15 +277,16 @@ The popup's owner holds a `gui$Overlay`, which returns the events that belong to
 ```zane
 if(this.open) {
     r Rect = input:popup(Rect(0, 0, size), this.list:size(c));
-    content Input = this._layer!input(input, r);
-    d!overlay(r, this.list!draw(r:size(), content));
+    content Input = this._overlay!input(input, r);
+    d!overlay(this._overlay, this.list!draw(r:size(), content));
 }
 ```
 
 - **`input:popup(anchor, size)`** returns a rectangle below `anchor`, or above it when only the space above is large enough, inside the window.
-- **`this._layer!input(input, r)`** returns the popup's input in the popup's coordinates. A press outside the popup is part of it, so the owner can close the popup on one.
+- **`this._overlay!input(input, r)`** returns the popup's input in the popup's coordinates. A press outside the popup is part of it, so the owner can close the popup on one.
 - **The frame that opens a popup** passes it no press, scrolling or key, because the user aimed those at what the window showed before.
-- **`this._layer!close()`** forgets the popup's place, and the owner calls it when the popup closes.
+- **`d!overlay(this._overlay, child)`** shows the popup at `r`. The overlay records when it opened, and the runner keeps that time with the popup's rectangle. The next frame's `input` finds the popup by both, so two dialogs that fill the whole window stay apart.
+- **`this._overlay!close()`** forgets the popup's place, and the owner calls it when the popup closes.
 
 A parent that draws a popup itself, without `overlay`, passes the widgets beneath it `input:outside(r)`, which leaves out the same events.
 
@@ -341,7 +342,7 @@ A test builds the input with `gui$Input(pointer, events, time, delta)`, and a ru
 
 ### 5.6 The widgets `gui` ships
 
-The widgets of `gui` draw with the commands of `gui$Drawn` and read the public fields and queries of `gui$Input`, so a program can write its own with the same power. A widget reports its value and its clicks through its fields: a parent reads `this.mute.on` after drawing the toggle, and `this.ok.clicked` is true after the frame in which the user releases the left button over the widget, having pressed it there. `draw` sets the field, so a parent that skips drawing the button in a frame does not read `clicked` in that frame. Each widget also holds its `style` (§5.7). [`widgets.md`](widgets.md) lists the widgets. A text field holds its `text` and whether it is `focused`; it edits one line, so it draws a line feed as a space and leaves the control characters out of typed text. A text field also selects text with the pointer or with Shift, and copies, cuts and pastes it.
+The widgets of `gui` draw with the commands of `gui$Drawn` and read the public fields and queries of `gui$Input`, so a program can write its own with the same power. A widget reports its value and its clicks through its fields: a parent reads `this.mute.on` after drawing the toggle, and `this.ok.clicked` is true after the frame in which the user releases the left button over the widget, having pressed it there. `draw` sets the field, so a parent that skips drawing the button in a frame does not read `clicked` in that frame. A widget with a look of its own also holds its `style` (§5.7), while `Enabled`, `Picture` and `Zoom` need none. [`widgets.md`](widgets.md) lists the widgets. A text field holds its `text` and whether it is `focused`; it edits one line, so it draws a line feed as a space and leaves the control characters out of typed text. A text field also selects text with the pointer or with Shift, and copies, cuts and pastes it.
 
 **Containers.** `gui$Widget` is the kind of every type with the methods `size(c)` and `draw(size, input)`. A container that keeps state holds its child as a field and names the child's type, as in `gui$Scroll[TrackList, gui$DefaultStyle]`, so a child may be any widget, another container included. A container with several parts holds one value that draws them by number. `gui$Pages` takes a type of the kind `gui$PageSet`, which declares `pageCount()` and `drawPage(page, size, input)`:
 
@@ -363,9 +364,9 @@ Drawn drawPage(this Setup, page Int, size Size, input Input) mut {
 
 `gui$RowSet` serves `VirtualList` and `Reorder` the same way, `gui$SectionSet` serves `Accordion`, `gui$ToolSet` serves `Toolbar`, and `gui$CellSet` serves `Table`.
 
-**Popups.** `Popover`, `Dialog`, `Drawer`, `Tooltip`, `Toast` and `Menu` have no space of their own, so they have no `size` method. The parent calls `draw` with its own input, and with the rectangle that a `Popover`, a `Tooltip` or a `Menu` belongs to, and adds the drawing at its own rectangle. The program sets `open`, and the widget clears it when the user closes the popup.
+**Popups.** `Popover`, `Dialog`, `Drawer`, `Tooltip`, `Toast` and `Menu` have no space of their own, so they have no `size` method. The parent calls `draw` with its own input, and with the rectangle that a `Popover`, a `Tooltip` or a `Menu` belongs to, and adds the drawing at its own rectangle. The program sets the field `open` of a `Popover`, a `Dialog`, a `Drawer` or a `Menu`, and the widget clears it when the user closes the popup. A `Tooltip` shows by itself after the pointer has rested on its rectangle for `delay` seconds. A `Toast` shows each message that the program passes to `show`, for `seconds` seconds.
 
-**Keyboard focus.** A widget that takes keys has a field `focused`. A press of the mouse sets or clears the field, and the parent may set it. A form passes the fields of its controls to `input:tab(focused)` and writes the result back:
+**Keyboard focus.** A widget that takes keys has a field `focused`. The parent may set the field. A press inside a widget that edits text or lists rows sets it. A press on a button, a tab or a slider clears it, because a press already acts there, and the keys would act a second time. A form passes the fields of its controls to `input:tab(focused)` and writes the result back:
 
 ```zane
 next Int = input:tab(List([this.name.focused, this.save.focused]));

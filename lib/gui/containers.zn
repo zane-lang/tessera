@@ -527,7 +527,7 @@ Drawn draw(this Toolbar[P ToolSet, S RowStyle], size Size, input Input) mut {
 		y = y + s.height + this.gap;
 	}
 	if(this.open) {
-		d!overlay(r, popup);
+		d!overlay(this._overlay, popup);
 	}
 	return d;
 }

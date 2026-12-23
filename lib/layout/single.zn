@@ -71,6 +71,9 @@ gui$Size measure(this Aspect, c gui$Constraints) => c:gui$fit(this:_fitted(c:gui
 gui$Size _fitted(this Aspect, space gui$Size, byWidth Bool, byHeight Bool) {
 	tall gui$Size = gui$Size(space.width, space.width / this.ratio);
 	wide gui$Size = gui$Size(space.height * this.ratio, space.height);
+	if(~byWidth and ~byHeight and wide.width < tall.width) {
+		return tall;
+	}
 	if(~byWidth) {
 		return wide;
 	}

@@ -531,9 +531,11 @@ type NumberField[S FieldStyle] = struct {
 	_exact Float;
 	// Whether the pointer moved since the press.
 	_dragged Bool;
+	// How far the drag went sideways.
+	_aside Px;
 }
 
-NumberField[S](value Float, low Float, high Float, step Float, digits Int, style S FieldStyle) => init{ value; low; high; step; digits; unit = String(""); style; changed = Bool(false); focused = Bool(false); _typing = Bool(false); _field = TextField(String(""), style); _drag = Draggable(); _exact = value; _dragged = Bool(false); }
+NumberField[S](value Float, low Float, high Float, step Float, digits Int, style S FieldStyle) => init{ value; low; high; step; digits; unit = String(""); style; changed = Bool(false); focused = Bool(false); _typing = Bool(false); _field = TextField(String(""), style); _drag = Draggable(); _exact = value; _dragged = Bool(false); _aside = Px(Float(0)); }
 NumberField[DefaultStyle](value Float, low Float, high Float, step Float, digits Int) => NumberField(value, low, high, step, digits, DefaultStyle());
 
 /// `value` with `digits` digits after the decimal point.
@@ -601,7 +603,7 @@ Drawn draw(this NumberField[S FieldStyle], size Size, input Input) mut {
 	}
 	this._drag!update(Rect(0, 0, up.x, size.height), input);
 	this!_follow(input);
-	clicked Bool = this._drag.ended and ~this._dragged;
+	clicked Bool = this._drag.ended and ~this._dragged and input:releasedIn(r);
 	if(clicked or focused and input:wentDown(KeyPress.enter)) {
 		text String = decimal(this.value, this.digits);
 		this._typing = Bool(true);
@@ -638,7 +640,14 @@ Unit _follow(this NumberField[S FieldStyle], input Input) mut {
 	drag Draggable = this._drag;
 	if(drag.started) {
 		this._exact = this.value;
+		this._aside = Px(Float(0));
 		this._dragged = Bool(false);
+	}
+	// A click may slip sideways by a few pixels.
+	aside Px = this._aside + drag.moved.x;
+	this._aside = aside;
+	if(Px(Float(3)) < aside or aside < ~Px(Float(3))) {
+		this._dragged = Bool(true);
 	}
 	if(drag.moved.y == Px(Float(0))) {
 		return Unit();

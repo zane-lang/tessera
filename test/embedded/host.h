@@ -24,8 +24,9 @@ void test_button(test_host *host, int64_t view, int32_t x, int32_t y, bool down)
 /* Sends `view` the press of the key that types `a` without a modifier. */
 void test_key(test_host *host, int64_t view);
 
-/* Sends `view` the press or the release of the left Control key. */
-void test_control(test_host *host, int64_t view, bool down);
+/* Sends `view` the press or the release of a Control key. `held` is whether one
+   was down before. */
+void test_control(test_host *host, int64_t view, bool right, bool down, bool held);
 
 /* Drags files over `view` at (x, y) as another program does, and with `drop`
    lets go of them there. `test_offer` answers the view's request for the

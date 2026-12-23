@@ -61,14 +61,22 @@ static void set_modifiers(tessera_view *v, uint32_t state) {
 }
 
 /* The state after a key event. X11 reports the state before the event, so
-   the event of a modifier key itself lacks its own change. */
-static uint32_t state_after(const PuglKeyEvent *event) {
-  uint32_t own = 0;
-  if (event->key == PUGL_KEY_SHIFT_L || event->key == PUGL_KEY_SHIFT_R) own = PUGL_MOD_SHIFT;
-  if (event->key == PUGL_KEY_CTRL_L || event->key == PUGL_KEY_CTRL_R) own = PUGL_MOD_CTRL;
-  if (event->key == PUGL_KEY_ALT_L || event->key == PUGL_KEY_ALT_R) own = PUGL_MOD_ALT;
-  if (event->key == PUGL_KEY_SUPER_L || event->key == PUGL_KEY_SUPER_R) own = PUGL_MOD_SUPER;
-  return event->type == PUGL_KEY_PRESS ? event->state | own : event->state & ~own;
+   the event of a modifier key itself lacks its own change. A modifier stays
+   while its key at the other side of the keyboard is down. */
+static uint32_t state_after(tessera_view *v, const PuglKeyEvent *event) {
+  static const struct {
+    uint32_t left, right, modifier;
+  } keys[] = {{PUGL_KEY_SHIFT_L, PUGL_KEY_SHIFT_R, PUGL_MOD_SHIFT},
+              {PUGL_KEY_CTRL_L, PUGL_KEY_CTRL_R, PUGL_MOD_CTRL},
+              {PUGL_KEY_ALT_L, PUGL_KEY_ALT_R, PUGL_MOD_ALT},
+              {PUGL_KEY_SUPER_L, PUGL_KEY_SUPER_R, PUGL_MOD_SUPER}};
+  for (int i = 0; i < 4; i++) {
+    if (event->key != keys[i].left && event->key != keys[i].right) continue;
+    uint32_t own = 1u << (2 * i + (event->key == keys[i].right)), both = 3u << (2 * i);
+    v->held = event->type == PUGL_KEY_PRESS ? v->held | own : v->held & ~own;
+    return v->held & both ? event->state | keys[i].modifier : event->state & ~keys[i].modifier;
+  }
+  return event->state;
 }
 
 static void count_click(tessera_view *v, int32_t button, double x, double y, double time) {
@@ -107,12 +115,14 @@ static void take(tessera_view *v, const PuglDataEvent *data) {
   /* Some systems count the 0 that ends the text. */
   while (text != NULL && size > 0 && text[size - 1] == 0) size--;
   if (text == NULL || size == 0) return;
-  tessera_received *received = dropped ? &v->dropped : &v->pasted;
-  char *copy = realloc(received->bytes, size);
-  if (copy == NULL) abort();
+  tessera_received *received = calloc(1, sizeof *received);
+  char *copy = malloc(size);
+  if (received == NULL || copy == NULL) abort();
   memcpy(copy, text, size);
-  received->bytes = copy;
-  received->size = size;
+  *received = (tessera_received){copy, size, NULL};
+  tessera_received **last = dropped ? &v->dropped : &v->pasted;
+  while (*last != NULL) last = &(*last)->next;
+  *last = received;
   double x = data->x, y = data->y;
 #if !defined(_WIN32) && !defined(__APPLE__)
   /* On X11, pugl reports the position only while the user drags. */
@@ -134,8 +144,22 @@ static zane_bytes copy_bytes(const char *text, size_t size) {
   return out;
 }
 
-zane_bytes tessera_view_pasted(const tessera_view *v) { return copy_bytes(v->pasted.bytes, v->pasted.size); }
-zane_bytes tessera_view_dropped(const tessera_view *v) { return copy_bytes(v->dropped.bytes, v->dropped.size); }
+static void drop_first(tessera_received **list) {
+  tessera_received *first = *list;
+  *list = first->next;
+  free(first->bytes);
+  free(first);
+}
+
+static zane_bytes take_first(tessera_received **list) {
+  if (*list == NULL) return copy_bytes("", 0);
+  zane_bytes out = copy_bytes((*list)->bytes, (*list)->size);
+  drop_first(list);
+  return out;
+}
+
+zane_bytes tessera_view_pasted(tessera_view *v) { return take_first(&v->pasted); }
+zane_bytes tessera_view_dropped(tessera_view *v) { return take_first(&v->dropped); }
 
 zane_bytes tessera_view_picked(const tessera_view *v) {
   return copy_bytes(v->picked.text, v->picked.text != NULL ? strlen(v->picked.text) : 0);
@@ -177,7 +201,12 @@ void tessera_view_respond(tessera_view *v, int32_t cursor, bool copied, zane_byt
     puglSetCursor(v->view, shapes[cursor]);
     v->cursor = cursor;
   }
-  if (copied) puglSetClipboard(v->view, PUGL_CLIPBOARD_GENERAL, "text/plain", text.size > 0 ? (const void *)text.data : "", text.size);
+  if (copied) {
+    /* pugl's code for macOS reads the text up to a 0 byte. */
+    char *copy = text_of(text);
+    puglSetClipboard(v->view, PUGL_CLIPBOARD_GENERAL, "text/plain", copy, text.size);
+    free(copy);
+  }
   if (paste) puglPaste(v->view);
 }
 
@@ -226,7 +255,7 @@ void tessera_view_event(tessera_view *v, const PuglEvent *event) {
       break;
     case PUGL_KEY_PRESS:
     case PUGL_KEY_RELEASE:
-      set_modifiers(v, state_after(&event->key));
+      set_modifiers(v, state_after(v, &event->key));
       if (event->key.key != 0) add_event(v, event->type == PUGL_KEY_PRESS ? KEY_DOWN : KEY_UP, key_code(event->key.key), 0, 0);
       break;
     case PUGL_TEXT:
@@ -235,6 +264,7 @@ void tessera_view_event(tessera_view *v, const PuglEvent *event) {
       break;
     case PUGL_FOCUS_OUT:
       /* The keys the user lets go of now reach another window. */
+      v->held = 0;
       set_modifiers(v, 0);
       break;
     case PUGL_DATA_OFFER:
@@ -319,8 +349,8 @@ void tessera_view_close(tessera_view *v) {
   if (v->view != NULL) puglFreeView(v->view);
   if (v->world != NULL) puglFreeWorld(v->world);
   free(v->events);
-  free(v->pasted.bytes);
-  free(v->dropped.bytes);
+  while (v->pasted != NULL) drop_first(&v->pasted);
+  while (v->dropped != NULL) drop_first(&v->dropped);
   free(v->picked.text);
   *v = (tessera_view){.scale = 1.0, .host_scale = v->host_scale};
 }

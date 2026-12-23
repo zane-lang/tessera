@@ -49,15 +49,17 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	host!button(first, 30, 45, Bool(false));
 	host!button(first, 30, 45, Bool(true));
 	host!key(first);
-	host!control(first, Bool(true));
-	host!control(first, Bool(false));
+	host!control(first, Bool(false), Bool(true), Bool(false));
+	host!control(first, Bool(true), Bool(true), Bool(true));
+	host!control(first, Bool(false), Bool(false), Bool(true));
+	host!control(first, Bool(true), Bool(false), Bool(true));
 	log String = String("");
 	input gui$Input = editor.view!desktop$input(Float(2.5));
 	in(input.events) {
 		(e);
 		log = log + told(e) + " ";
 	}
-	checks!check(log == "motion 20,30 press 20,30 1 release 40,30 1 press 20,30 2 release 20,30 2 press 20,30 3 key 97 text a control key 1114144 none key 1114144 ", "the events arrive in order and in logical pixels, not " + log);
+	checks!check(log == "motion 20,30 press 20,30 1 release 40,30 1 press 20,30 2 release 20,30 2 press 20,30 3 key 97 text a control key 1114144 key 1114145 key 1114144 none key 1114145 ", "the events arrive in order and in logical pixels, not " + log);
 	checks!check(input:gui$delta() == 0.5, "the delta is the time since the last input");
 	checks!check(input:gui$pointer().x.value == 20.0, "the pointer follows the motions");
 	checks!check(editor.view!desktop$input(Float(3)).events:size() == 0, "each event arrives once");

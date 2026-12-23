@@ -131,6 +131,8 @@ List[_Word] _words(this RichText[S LinkStyle], width Px) {
 				line = line + 1;
 				x = Px(Float(0));
 			}
+			// An empty line keeps its height, through a word without a glyph.
+			empty Bool = lines[i] == "";
 			parts List[String] = lines[i]:split(" ");
 			loop(parts:size()) {
 				(k);
@@ -143,7 +145,7 @@ List[_Word] _words(this RichText[S LinkStyle], width Px) {
 					line = line + 1;
 					x = Px(Float(0));
 				}
-				if(0 < piece:byteCount()) {
+				if(empty or 0 < piece:byteCount()) {
 					words!push(_Word(n, run, Point(x, Px(Float(0))), line));
 					x = x + run:cursor(piece:byteCount()).x;
 				}
@@ -417,7 +419,7 @@ Badge[DefaultStyle](text String) => Badge(text, DefaultStyle());
 /// high.
 Size size(this Badge[S BadgeStyle], c Constraints) {
 	s Size = this.style:badge():size(this.style:text(this.text, unbounded).size);
-	return c:fit(Size(_larger(s.width, s.height), s.height));
+	return c:fit(Size(_larger(s.width, _larger(c.min.height, s.height)), s.height));
 }
 
 Drawn draw(this Badge[S BadgeStyle], size Size, input Input) mut {
