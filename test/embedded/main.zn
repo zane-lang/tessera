@@ -21,6 +21,7 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	// Before the view opens.
 	checks!check(editor.view!desktop$input(Float(1)).events:size() == 0, "a closed view has no events");
 	checks!check(editor!draw(scene(small)), "a closed view draws nothing and does not fail");
+	checks!check(~editor.view!desktop$isOpen(), "a view starts closed");
 	checks!check(0.0 < editor.view!desktop$scale(), "a closed view has the window system's scale");
 	homeless Editor(desktop$Embedded(windows, windows!desktop$view()), host);
 	checks!check(~homeless!open(small), "a view needs a parent window");
@@ -28,7 +29,7 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	// The window, its size and its pixels.
 	editor.view!desktop$setScale(Float(1));
 	checks!check(editor!open(small), "the view opens");
-	checks!check(~editor!open(small), "an open view does not open again");
+	checks!check(~editor!open(small) and editor.view!desktop$isOpen(), "an open view does not open again");
 	checks!check(editor!shows(small, Float(1), 100, 80), "the host's window shows the drawing");
 	first Int = editor!child();
 	checks!check(host!width(first) == 100, "the view has the size it opened with");
@@ -72,13 +73,14 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	checks!check(~host!visible(first), "a view hides without another frame");
 	checks!check(editor!draw(scene(small)), "a hidden view does not fail to draw");
 	editor.view!desktop$input(Float(4));
+	checks!check(editor.view!desktop$isOpen(), "a hidden view stays open");
 	editor.view!desktop$setHidden(Bool(false));
 	editor.view!desktop$input(Float(5));
 	checks!check(host!visible(first), "the host's window shows the view again");
 	editor.view!desktop$setHidden(Bool(true));
 	editor.view!desktop$close();
 	editor.view!desktop$close();
-	checks!check(editor!child() == 0, "a closed view leaves the host's window");
+	checks!check(editor!child() == 0 and ~editor.view!desktop$isOpen(), "a closed view leaves the host's window");
 	checks!check(editor!open(small), "a closed view opens again");
 	checks!check(editor.view!desktop$input(Float(5.5)):gui$pointer().x.value == 0.0, "a view opened again forgets the pointer");
 	checks!check(editor!shows(small, Float(1.5), 150, 120), "a view that was hidden draws once it is opened again");
@@ -93,6 +95,7 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	editor.view!desktop$setHidden(Bool(true));
 	editor.view!desktop$setHidden(Bool(false));
 	checks!check(editor.view!desktop$input(Float(6)).events:size() == 0, "a view without its parent window has no events");
+	checks!check(~editor.view!desktop$isOpen(), "a view closes when its parent window is gone");
 	checks!check(editor!draw(scene(small)), "a view without its parent window draws nothing");
 	host!destroy(second.parent);
 	second.view!desktop$close();

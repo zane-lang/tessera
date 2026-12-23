@@ -385,6 +385,7 @@ A host-format library draws the app in the host's window with an **embedded view
 | `desktop$Embedded(windows, windows!desktop$view())` | makes a view that is not open yet; `windows` is the capability `desktop$Windows`, whose images and fonts the view draws with |
 | `view!open(parent, size)` | opens the view inside the host's window `parent`, a native handle as a number: an `HWND`, an `NSView *` or an X11 window. Aborts with the reason when it cannot |
 | `view!close()` | closes the view, which may open again |
+| `view!isOpen()` | whether the view is open. After the host destroyed the parent window, the view closes at the next `input` |
 | `view!resize(size)`, `view!setHidden(hidden)` | resize, hide and show the view |
 | `view!scale()`, `view!setScale(scale)` | the physical pixels per logical pixel: the host's scale, or the window system's when the host sets none |
 | `view!input(time)`, `view:size()` | the `gui$Input` with every event since the last call, and the size that belongs to it |

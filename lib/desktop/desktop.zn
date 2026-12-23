@@ -191,6 +191,7 @@ type View = #handle{ cType = "tessera_embedded"; free = "tessera_embedded_free";
 @primitives$Unit _setScale(this View, scale @primitives$F64) mut foreign "tessera_embedded_set_scale";
 @primitives$Unit _resize(this View, width @primitives$F64, height @primitives$F64) mut foreign "tessera_embedded_resize";
 @primitives$Unit _setHidden(this View, hidden @primitives$Bool) mut foreign "tessera_embedded_set_hidden";
+@primitives$Bool _isOpen(this View) mut foreign "tessera_embedded_is_open";
 _Collected _update(this View) mut foreign "tessera_embedded_update";
 _RawEvent _event(this View) mut foreign "tessera_embedded_event";
 @primitives$Bool _begin(this View) mut foreign "tessera_embedded_begin";
@@ -221,11 +222,14 @@ Unit?String open(this Embedded, parent Int, size Size) mut {
 
 /// Closes the view, which `open` may open again. Closing a closed view does
 /// nothing. When the host destroys the parent window first, the view closes at
-/// the next `input`.
+/// the next `input`, and `isOpen` returns false after it.
 Unit close(this Embedded) mut {
 	this._view!_close();
 	return Unit();
 }
+
+/// Whether the view is open, which a hidden view is too.
+Bool isOpen(this Embedded) mut => Bool(this._view!_isOpen());
 
 /// The physical pixels per logical pixel: the scale `setScale` set, or the
 /// window system's. The view need not be open.

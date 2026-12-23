@@ -72,6 +72,10 @@ zane_bytes tessera_embedded_open(tessera_embedded *view, int64_t parent, double 
 /* Closes the view, which may open again. */
 void tessera_embedded_close(tessera_embedded *view);
 
+/* Returns true while the view is open. A view whose parent window is gone
+   closes at the next `tessera_embedded_update`. */
+bool tessera_embedded_is_open(tessera_embedded *view);
+
 /* The physical pixels per logical pixel: the scale the host set, or the
    window system's. */
 double tessera_embedded_scale(tessera_embedded *view);
