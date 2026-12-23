@@ -93,8 +93,8 @@ Drawn drawRow(this TaskRows, row Int, size Size, input Input) mut {
 	return drawn;
 }
 
-/// Shows the tasks that the option `filter` picks: 1 for all tasks, 2 for the
-/// open ones and 3 for the done ones.
+/// Shows the tasks that the option `filter` picks: 1 for all tasks, 2 for open
+/// tasks and 3 for done tasks.
 Unit show(this TaskRows, filter Int) mut {
 	this._shown = List(Int);
 	loop(this.tasks:size()) {
