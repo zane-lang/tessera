@@ -144,9 +144,9 @@ Unit _addTask(this Tasks) mut {
 // The rows that pass the filter, or a note when none does.
 Drawn _tasks(this Tasks, size Size, input Input) mut {
 	this.list.rows!show(this.filter.chosen);
+	rows Drawn = this.list!draw(size, input);
+	this.list.rows!finish(input);
 	if(0 < this.list.rows:rowCount()) {
-		rows Drawn = this.list!draw(size, input);
-		this.list.rows!removeMarked();
 		return rows;
 	}
 	note TextRun = this:_style():text("Nothing here", unbounded);

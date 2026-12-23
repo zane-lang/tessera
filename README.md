@@ -2,7 +2,7 @@
 
 tessera is a widget-based, immediate-mode GUI library for [Zane](https://github.com/zane-lang). Users define every widget, layouts included, and one app type runs both as a desktop program and as a plugin that a host loads.
 
-With tessera, a complete desktop app like this task list takes about 350 lines of Zane:
+With tessera, a complete desktop app like this task list takes fewer than 400 lines of Zane:
 
 [![A task list window with a text field, a filter, four tasks and a progress bar](docs/tasks.png)](bin/tasks)
 
