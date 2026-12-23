@@ -1,5 +1,7 @@
 package gui;
 
+import std.core$;
+
 /// The kind of app types: a value type whose package declares the `frame`
 /// that a runner calls once per frame (design §6). `frame` draws the app into
 /// `size` and handles the frame's `input`.
@@ -12,3 +14,35 @@ Drawn frame(this App, input Input, size Size) mut;
 kind Widget = Type;
 Size size(this Widget, c Constraints);
 Drawn draw(this Widget, size Size, input Input) mut;
+
+/// The kind of the content of a `Pages`: a number of pages, counted from 1.
+kind PageSet = Type;
+Int pageCount(this PageSet);
+Drawn drawPage(this PageSet, page Int, size Size, input Input) mut;
+
+/// The kind of the content of a `VirtualList` or a `Reorder`: a number of rows,
+/// counted from 1.
+kind RowSet = Type;
+Int rowCount(this RowSet);
+Drawn drawRow(this RowSet, row Int, size Size, input Input) mut;
+
+/// The kind of the content of an `Accordion`: sections with a heading each,
+/// counted from 1.
+kind SectionSet = Type;
+Int sectionCount(this SectionSet);
+String sectionTitle(this SectionSet, section Int);
+/// The height of a section's content at the width `width`.
+Px sectionHeight(this SectionSet, section Int, width Px);
+Drawn drawSection(this SectionSet, section Int, size Size, input Input) mut;
+
+/// The kind of the content of a `Toolbar`: controls, counted from 1.
+kind ToolSet = Type;
+Int toolCount(this ToolSet);
+Size toolSize(this ToolSet, tool Int);
+Drawn drawTool(this ToolSet, tool Int, size Size, input Input) mut;
+
+/// The kind of the content of a `Table`: rows of text, counted from 1, with one
+/// cell for each column.
+kind CellSet = Type;
+Int cellRows(this CellSet);
+String cellText(this CellSet, row Int, column Int);

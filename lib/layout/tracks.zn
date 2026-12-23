@@ -194,18 +194,15 @@ _Span _covered(extents List[gui$Px], gap gui$Px, first Int, count Int) {
 	return _Span(start, end - start);
 }
 
-/// The side of a container to which `Dock` attaches a child.
-type Edge = enum [ left, top, right, bottom ];
-
 /// Children attached to the edges, `gap` apart, and one child in the space
 /// that is left. Each child takes its strip from the space that the children
 /// before it leave, so the first child covers its whole edge.
 type Dock = struct {
-	edges List[Edge];
+	edges List[gui$Edge];
 	gap gui$Px;
 }
 
-Dock(edges List[Edge], gap gui$Px) => init{ edges; gap; }
+Dock(edges List[gui$Edge], gap gui$Px) => init{ edges; gap; }
 
 /// The size that fits children of `sizes`: one for each edge, and then the
 /// child in the middle.

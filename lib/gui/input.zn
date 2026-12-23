@@ -112,8 +112,9 @@ type Input = struct {
 	_delta Float;
 	// The modifier keys when the frame ended.
 	_modifiers Modifiers;
-	// The widget's origin in the window, and the window's size.
+	// The widget's origin and scale in the window, and the window's size.
 	_origin Point;
+	_scale Float;
 	_window Size;
 	// What a popup needs to receive its own events: every event of the frame in
 	// the window's coordinates, and the popups that the last frame showed.
@@ -153,7 +154,7 @@ Input._shown(pointer Point, events List[Event], time Float, delta Float, modifie
 }
 
 Input._made(events List[Event], from Point, to Point, covered Bool, time Float, delta Float, modifiers Modifiers, origin Point, window Size, all List[Event], popups List[_Popup]) =>
-	init{ events; _from = from; _to = to; _covered = covered; _time = time; _delta = delta; _modifiers = modifiers; _origin = origin; _window = window; _all = all; _popups = popups; }
+	init{ events; _from = from; _to = to; _covered = covered; _time = time; _delta = delta; _modifiers = modifiers; _origin = origin; _scale = Float(1); _window = window; _all = all; _popups = popups; }
 
 // The input that the popups after number `last` leave to the widgets beneath
 // them. `this` is in the window's coordinates.
@@ -205,7 +206,28 @@ Input within(this Input, r Rect) {
 	inner.events = _shiftedAll(this.events, by);
 	inner._from = this._from + by;
 	inner._to = this._to + by;
-	inner._origin = this._origin + r:origin();
+	inner._origin = this._origin + r:origin() * this._scale;
+	return inner;
+}
+
+/// The input for a child that draws `scale` times as large as its own
+/// coordinates: every position divided by `scale`. The distances of the wheel
+/// stay.
+Input scaled(this Input, scale Float) {
+	inner Input = this;
+	inner.events = List(Event);
+	in(this.events) {
+		(e);
+		inner.events!push(match (e) {
+			p motion => Event.motion(p / scale);
+			c press => Event.press(Click._made(c.at / scale, c.button, c.count, c._covered));
+			c release => Event.release(Click._made(c.at / scale, c.button, c.count, c._covered));
+			[wheel, key, text, paste, modifiers] => e;
+		});
+	}
+	inner._from = this._from / scale;
+	inner._to = this._to / scale;
+	inner._scale = this._scale * scale;
 	return inner;
 }
 
@@ -239,6 +261,44 @@ Input outside(this Input, r Rect) {
 	return beneath;
 }
 
+/// The input for content of which the user sees only the part inside `r`, as in
+/// a scrolling container. Outside `r` the pointer is over no widget and the
+/// wheel scrolls nothing. A press there lies inside no widget, so it still
+/// drops the focus of a field.
+Input inside(this Input, r Rect) {
+	shown Input = this;
+	shown.events = List(Event);
+	at Point = this._from;
+	in(this.events) {
+		(e);
+		at = _after(e, at);
+		if(~_isWheel(e) or r:contains(at)) {
+			shown.events!push(_cutTo(e, r));
+		}
+	}
+	shown._covered = this._covered or ~r:contains(this._to);
+	return shown;
+}
+
+Bool _isWheel(e Event) => match (e) {
+	wheel => Bool(true);
+	[motion, press, release, key, text, paste, modifiers] => Bool(false);
+}
+
+// A press outside `r` moves to a point that no rectangle contains.
+Event _cutTo(e Event, r Rect) => match (e) {
+	c press => Event.press(_cutPress(c, r));
+	c release => Event.release(Click._made(c.at, c.button, c.count, c._covered or ~r:contains(c.at)));
+	[motion, wheel, key, text, paste, modifiers] => e;
+}
+
+Click _cutPress(c Click, r Rect) {
+	if(r:contains(c.at)) {
+		return c;
+	}
+	return Click._made(Point(~unbounded, ~unbounded), c.button, c.count, Bool(true));
+}
+
 Event _shifted(e Event, by Point) => match (e) {
 	p motion => Event.motion(p + by);
 	c press => Event.press(Click._made(c.at + by, c.button, c.count, c._covered));
@@ -262,7 +322,7 @@ Bool _blocked(e Event, at Point, r Rect) => match (e) {
 
 /// The window in the widget's coordinates. Its sides are infinite in an input
 /// that no window made.
-Rect window(this Input) => Rect(~this._origin, this._window);
+Rect window(this Input) => Rect(~this._origin / this._scale, Size(this._window.width / this._scale, this._window.height / this._scale));
 
 /// The modifier keys that the user holds at the end of the frame.
 Modifiers modifiers(this Input) => this._modifiers;

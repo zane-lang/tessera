@@ -1,0 +1,558 @@
+package gui;
+
+import std.core$;
+import std.math;
+
+// The part of a value's way to `goal` that a frame of `delta` seconds covers,
+// where the whole way takes `seconds`.
+Float _toward(value Float, goal Float, delta Float, seconds Float) {
+	by Float = delta / seconds;
+	if(value < goal) {
+		return math$min(goal, value + by);
+	}
+	return math$max(goal, value - by);
+}
+
+// A smooth start and end for a value that runs from 0 to 1.
+Float _eased(value Float) => value * value * (3.0 - 2.0 * value);
+
+/// A row of captions of which one is chosen. The program shows the page of the
+/// number `chosen`, for example with `Pages`.
+type Tabs[S TabStyle] = struct {
+	captions List[String];
+	chosen Int;
+	style S;
+	changed Bool;
+	focused Bool;
+}
+
+Tabs[S](captions List[String], chosen Int, style S TabStyle) => init{ captions; chosen; style; changed = Bool(false); focused = Bool(false); }
+Tabs[DefaultStyle](captions List[String], chosen Int) => Tabs(captions, chosen, DefaultStyle());
+
+/// The captions side by side, each as wide as its text.
+Size size(this Tabs[S TabStyle], c Constraints) {
+	total Size = Size(0, 0);
+	loop(this.captions:size()) {
+		(i);
+		s Size = this:_captionSize(i);
+		total = Size(total.width + s.width, _larger(total.height, s.height));
+	}
+	return c:fit(total);
+}
+
+Size _captionSize(this Tabs[S TabStyle], i Int) => this.style:tab(State{}):size(this.style:text(this.captions[i], unbounded).size);
+
+Drawn draw(this Tabs[S TabStyle], size Size, input Input) mut {
+	this.focused = this.focused and ~input:pressed();
+	before Int = this.chosen;
+	if(this.focused) {
+		next Int = _arrowed(input, before, this.captions:size());
+		this.chosen = next;
+	}
+	d Drawn();
+	x Px = Px(Float(0));
+	loop(this.captions:size()) {
+		(i);
+		r Rect = Rect(x, 0, this:_captionSize(i).width, size.height);
+		if(input:pressedIn(r)) {
+			this.chosen = i;
+		}
+		on Bool = this.chosen == i;
+		d!_tab(this.style, this.captions[i], r, State{ hovered = input:over(r); on; focused = this.focused and on; });
+		x = x + r.width;
+	}
+	this.changed = ~(this.chosen == before);
+	return d;
+}
+
+/// Several pages of which one shows. A change of `page` slides the new page in.
+type Pages[P PageSet, S TrackStyle] = struct {
+	content P;
+	page Int;
+	style S;
+	// Buttons at the sides that turn the page, and a dot for each page.
+	arrows Bool;
+	dots Bool;
+	// The seconds of the slide, or 0 for none.
+	seconds Float;
+	changed Bool;
+	// The page that the last frame showed, the page before it, and how far the
+	// slide between them has run, from 0 to 1.
+	_shown Int;
+	_before Int;
+	_slide Float;
+}
+
+Pages[P, S](content P PageSet, page Int, style S TrackStyle) => init{ content; page; style; arrows = Bool(false); dots = Bool(false); seconds = Float(0.25); changed = Bool(false); _shown = page; _before = page; _slide = Float(1); }
+Pages[P, DefaultStyle](content P PageSet, page Int) => Pages(content, page, DefaultStyle());
+
+/// The whole space, or nothing on an unbounded axis.
+Size size(this Pages[P PageSet, S TrackStyle], c Constraints) => c:fill();
+
+Drawn draw(this Pages[P PageSet, S TrackStyle], size Size, input Input) mut {
+	view Rect = Rect(0, 0, size);
+	count Int = this.content:pageCount();
+	old Int = this.page;
+	left Input = input:inside(view);
+	middle Px = size.height / Float(2) - Px(Float(14));
+	back Rect = Rect(6, middle, 28, 28);
+	next Rect = Rect(size.width - Px(Float(34)), middle, 28, 28);
+	if(this.arrows) {
+		if(input:pressedIn(back) and 1 < old) {
+			this.page = old - 1;
+		}
+		if(input:pressedIn(next) and old < count) {
+			this.page = old + 1;
+		}
+		left = left:outside(back):outside(next);
+	}
+	if(this.dots) {
+		loop(count) {
+			(i);
+			if(input:pressedIn(_dot(i, count, size))) {
+				this.page = i;
+			}
+			left = left:outside(_dot(i, count, size));
+		}
+	}
+	this.changed = ~(this.page == old);
+	if(~(this.page == this._shown)) {
+		this._before = this._shown;
+		this._shown = this.page;
+		this._slide = Float(0);
+	}
+	if(Float(0) < this.seconds) {
+		slide Float = _toward(this._slide, Float(1), input:delta(), this.seconds);
+		this._slide = slide;
+	}
+	if(~(Float(0) < this.seconds)) {
+		this._slide = Float(1);
+	}
+	d Drawn();
+	// The new page comes from the right when its number is higher.
+	way Px = size.width;
+	if(this._shown < this._before) {
+		way = ~way;
+	}
+	part Float = _eased(this._slide);
+	if(this._slide < Float(1) and 1 <= this._before and this._before <= count) {
+		d!add(Rect(~way * part, 0, size), this.content!drawPage(this._before, size, input:_none()));
+	}
+	if(1 <= this.page and this.page <= count) {
+		r Rect = Rect(way * (Float(1) - part), 0, size);
+		d!add(r, this.content!drawPage(this.page, size, left:within(r)));
+	}
+	if(this.arrows) {
+		d!_arrow(this.style, Symbol.left, back, State{ hovered = input:over(back); }, 1 < this.page);
+		d!_arrow(this.style, Symbol.right, next, State{ hovered = input:over(next); }, this.page < count);
+	}
+	if(this.dots) {
+		loop(count) {
+			(i);
+			dot Rect = _dot(i, count, size);
+			state State{ hovered = input:over(dot); on = i == this.page; }
+			color Color = this.style:track(state);
+			if(state.on) {
+				color = this.style:fill(state);
+			}
+			d!circle(Point(dot.x + dot.width / Float(2), dot.y + dot.height / Float(2)), 4, color);
+		}
+	}
+	return d;
+}
+
+// The rectangle of the dot number `i` of `count`, at the bottom of the pages.
+Rect _dot(i Int, count Int, size Size) =>
+	Rect(size.width / Float(2) + Px(Float(16) * (Float(i - 1) - Float(count) / Float(2))), size.height - Px(Float(20)), 16, 16);
+
+Unit _arrow(this Drawn, style S TrackStyle, symbol Symbol, r Rect, state State, enabled Bool) mut {
+	opacity Float = Float(1);
+	if(~enabled) {
+		opacity = Float(0.3);
+	}
+	this!circle(Point(r.x + r.width / Float(2), r.y + r.height / Float(2)), r.width / Float(2), style:track(state):fade(opacity * 0.8));
+	this!symbol(symbol, r:inset(6), style:thumb(state):fade(opacity));
+	return Unit();
+}
+
+/// Two children beside each other, or one above the other, with a divider that
+/// the user drags. A double-click puts the divider back to its first place.
+type Split[A Widget, B Widget, S LineStyle] = struct {
+	first A;
+	second B;
+	style S;
+	// The first child's part of the space, from 0 to 1.
+	part Float;
+	// Whether the second child lies below the first one.
+	vertical Bool;
+	// The least length of each child.
+	least Px;
+	changed Bool;
+	_start Float;
+	_drag Draggable;
+	_exact Float;
+}
+
+Split[A, B, S](first A Widget, second B Widget, part Float, style S LineStyle) => init{ first; second; style; part; vertical = Bool(false); least = Px(Float(32)); changed = Bool(false); _start = part; _drag = Draggable(); _exact = part; }
+Split[A, B, DefaultStyle](first A Widget, second B Widget, part Float) => Split(first, second, part, DefaultStyle());
+
+/// The whole space, or nothing on an unbounded axis.
+Size size(this Split[A Widget, B Widget, S LineStyle], c Constraints) => c:fill();
+
+Drawn draw(this Split[A Widget, B Widget, S LineStyle], size Size, input Input) mut {
+	extent Px = size.width;
+	if(this.vertical) {
+		extent = size.height;
+	}
+	bar Rect = _splitBar(size, this:_at(extent), this.vertical);
+	this._drag!update(bar, input);
+	moved Px = this._drag.moved.x;
+	if(this.vertical) {
+		moved = this._drag.moved.y;
+	}
+	before Float = this.part;
+	if(this._drag.started) {
+		this._exact = this:_at(extent) / extent;
+	}
+	if((this._drag.started or this._drag.dragging or this._drag.ended) and Px(Float(0)) < extent) {
+		exact Float = this._exact + moved / extent;
+		this._exact = exact;
+		this.part = exact;
+		at Px = this:_at(extent);
+		this.part = at / extent;
+	}
+	if(this._drag.started and this._drag.count == 2) {
+		this.part = this._start;
+		this._exact = this._start;
+	}
+	this.changed = ~(this.part == before);
+	at Px = this:_at(extent);
+	bar = _splitBar(size, at, this.vertical);
+	a Rect = Rect(0, 0, at, size.height);
+	b Rect = Rect(at + Px(Float(1)), 0, _larger(Px(Float(0)), size.width - at - Px(Float(1))), size.height);
+	line Rect = Rect(at, 0, 1, size.height);
+	shape Cursor = Cursor.leftRight;
+	if(this.vertical) {
+		a = Rect(0, 0, size.width, at);
+		b = Rect(0, at + Px(Float(1)), size.width, _larger(Px(Float(0)), size.height - at - Px(Float(1))));
+		line = Rect(0, at, size.width, 1);
+		shape = Cursor.upDown;
+	}
+	left Input = input:outside(bar);
+	d Drawn();
+	d!add(a, this.first!draw(a:size(), left:inside(a):within(a)));
+	d!add(b, this.second!draw(b:size(), left:inside(b):within(b)));
+	d!rect(line, this.style:line());
+	d!cursor(bar, shape);
+	if(this._drag.dragging) {
+		d!cursor(input:window(), shape);
+	}
+	return d;
+}
+
+// The length of the first child in a space of the length `extent`.
+Px _at(this Split[A Widget, B Widget, S LineStyle], extent Px) {
+	least Px = _smaller(this.least, extent / Float(2));
+	at Px = extent * _part(this.part);
+	return _larger(least, _smaller(at, extent - least));
+}
+
+// The area around the line at `at` that takes the drag.
+Rect _splitBar(size Size, at Px, vertical Bool) {
+	if(vertical) {
+		return Rect(0, at - Px(Float(3)), size.width, 7);
+	}
+	return Rect(at - Px(Float(3)), 0, 7, size.height);
+}
+
+/// A heading that shows or hides its child.
+type Collapse[W Widget, S RowStyle] = struct {
+	title String;
+	content W;
+	open Bool;
+	style S;
+	changed Bool;
+	focused Bool;
+	_click Clickable;
+	// How far the child shows, from 0 to 1.
+	_shown Float;
+}
+
+Collapse[W, S](title String, content W Widget, open Bool, style S RowStyle) => init{ title; content; open; style; changed = Bool(false); focused = Bool(false); _click = Clickable(); _shown = _openness(open); }
+Collapse[W, DefaultStyle](title String, content W Widget, open Bool) => Collapse(title, content, open, DefaultStyle());
+
+Float _openness(open Bool) {
+	if(open) {
+		return Float(1);
+	}
+	return Float(0);
+}
+
+/// The heading's height, and the child's height while it is open.
+Size size(this Collapse[W Widget, S RowStyle], c Constraints) {
+	inner Size = this.content:size(Constraints.loose(Size(c.max.width, unbounded)));
+	heading Size = _headingSize(this.title, this.style);
+	return c:fit(Size(_larger(heading.width, inner.width), heading.height + inner.height * _eased(this._shown)));
+}
+
+Drawn draw(this Collapse[W Widget, S RowStyle], size Size, input Input) mut {
+	height Px = _headingSize(this.title, this.style).height;
+	r Rect = Rect(0, 0, size.width, height);
+	this.focused = this.focused and ~input:pressed();
+	focused Bool = this.focused;
+	this._click!update(r, input);
+	this._click!keys(focused, input);
+	this.changed = this._click.clicked;
+	if(this.changed) {
+		this.open = ~this.open;
+	}
+	shown Float = _toward(this._shown, _openness(this.open), input:delta(), Float(0.15));
+	this._shown = shown;
+	d Drawn();
+	d!_heading(this.title, this.style, r, this.open, State{ hovered = this._click.hovered; focused; });
+	if(Float(0) < shown) {
+		inner Size = this.content:size(Constraints.loose(Size(size.width, unbounded)));
+		// The child slides out from below the heading.
+		view Rect = Rect(0, height, size.width, inner.height * _eased(shown));
+		by Point = Point(Px(Float(0)), view.height - inner.height);
+		whole Size = Size(size.width, inner.height);
+		child Drawn = this.content!draw(whole, input:inside(view):within(Rect(Point(view.x, view.y) + by, whole)));
+		d!add(view, _shiftedBy(child, by, whole));
+	}
+	return d;
+}
+
+Size _headingSize(title String, style S RowStyle) {
+	run TextRun = style:text(title, unbounded);
+	return style:row(State{}):size(Size(run.size.width + run.lineHeight + Px(Float(4)), run.lineHeight));
+}
+
+// A row with an arrow that points right while its content is closed.
+Unit _heading(this Drawn, title String, style S RowStyle, r Rect, open Bool, state State) mut {
+	box Box = style:row(state);
+	this!box(r, box);
+	run TextRun = style:text(title, unbounded);
+	symbol Symbol = Symbol.right;
+	if(open) {
+		symbol = Symbol.down;
+	}
+	at Point = Point(r.x + box.padding.left, r.y + _centered(run.size, box, r:size()).y);
+	this!symbol(symbol, Rect(at, Size(run.lineHeight, run.lineHeight)), style:ink(state));
+	this!text(run, at + Point(run.lineHeight + Px(Float(4)), Px(Float(0))), style:ink(state));
+	if(state.focused) {
+		this!border(r, box.radii, 1, style:ink(state));
+	}
+	return Unit();
+}
+
+/// Sections with headings, of which at most one is open.
+type Accordion[P SectionSet, S RowStyle] = struct {
+	content P;
+	// The number of the open section, or 0.
+	open Int;
+	style S;
+	changed Bool;
+	// How far each section shows, from 0 to 1.
+	_shown List[Float];
+}
+
+Accordion[P, S](content P SectionSet, open Int, style S RowStyle) => init{ content; open; style; changed = Bool(false); _shown = _opened(content:sectionCount(), open); }
+Accordion[P, DefaultStyle](content P SectionSet, open Int) => Accordion(content, open, DefaultStyle());
+
+List[Float] _opened(count Int, open Int) {
+	shown List[Float] = List(Float);
+	loop(count) {
+		(i);
+		shown!push(_openness(i == open));
+	}
+	return shown;
+}
+
+/// As wide as the space, and as high as the headings and the open section.
+Size size(this Accordion[P SectionSet, S RowStyle], c Constraints) {
+	width Px = c:fill().width;
+	height Px = Px(Float(0));
+	loop(this._shown:size()) {
+		(i);
+		height = height + _headingSize(this.content:sectionTitle(i), this.style).height + this.content:sectionHeight(i, width) * _eased(this._shown[i]);
+	}
+	return c:fit(Size(width, height));
+}
+
+Drawn draw(this Accordion[P SectionSet, S RowStyle], size Size, input Input) mut {
+	// The program may have added or removed sections.
+	if(~(this._shown:size() == this.content:sectionCount())) {
+		this._shown = _opened(this.content:sectionCount(), this.open);
+	}
+	before Int = this.open;
+	d Drawn();
+	y Px = Px(Float(0));
+	loop(this._shown:size()) {
+		(i);
+		title String = this.content:sectionTitle(i);
+		r Rect = Rect(0, y, size.width, _headingSize(title, this.style).height);
+		if(input:pressedIn(r)) {
+			if(this.open == i) {
+				this.open = Int(0);
+			}
+			if(~(before == i)) {
+				this.open = i;
+			}
+		}
+		shown Float = _toward(this._shown[i], _openness(this.open == i), input:delta(), Float(0.15));
+		this._shown[i] = shown;
+		d!_heading(title, this.style, r, this.open == i, State{ hovered = input:over(r); });
+		y = y + r.height;
+		if(Float(0) < shown) {
+			whole Size = Size(size.width, this.content:sectionHeight(i, size.width));
+			view Rect = Rect(0, y, size.width, whole.height * _eased(shown));
+			by Point = Point(Px(Float(0)), view.height - whole.height);
+			child Drawn = this.content!drawSection(i, whole, input:inside(view):within(Rect(Point(view.x, view.y) + by, whole)));
+			d!add(view, _shiftedBy(child, by, whole));
+			y = y + view.height;
+		}
+	}
+	this.changed = ~(this.open == before);
+	return d;
+}
+
+/// A title above a box around related controls.
+type Group[W Widget, S GroupStyle] = struct {
+	title String;
+	content W;
+	style S;
+}
+
+Group[W, S](title String, content W Widget, style S GroupStyle) => init{ title; content; style; }
+Group[W, DefaultStyle](title String, content W Widget) => Group(title, content, DefaultStyle());
+
+Size size(this Group[W Widget, S GroupStyle], c Constraints) {
+	title Size = this.style:text(this.title, unbounded).size;
+	box Box = this.style:group();
+	extra Size = box:size(Size(0, 0));
+	top Px = this:_top();
+	inner Size = this.content:size(Constraints.loose(Size(c.max.width - extra.width, c.max.height - extra.height - top)));
+	outer Size = box:size(inner);
+	return c:fit(Size(_larger(title.width, outer.width), top + outer.height));
+}
+
+// The height of the title and the gap below it.
+Px _top(this Group[W Widget, S GroupStyle]) => this.style:text(this.title, unbounded).lineHeight + Px(Float(6));
+
+Drawn draw(this Group[W Widget, S GroupStyle], size Size, input Input) mut {
+	box Box = this.style:group();
+	top Px = this:_top();
+	r Rect = Rect(0, top, size.width, _larger(Px(Float(0)), size.height - top));
+	d Drawn();
+	d!text(this.style:text(this.title, unbounded), Point(0, 0), this.style:ink(State{}));
+	d!box(r, box);
+	inner Rect = box:inner(r:size());
+	child Rect = Rect(inner.x, top + inner.y, inner:size());
+	d!add(child, this.content!draw(child:size(), input:within(child)));
+	return d;
+}
+
+/// A row of controls. The controls without space move into a popup that a
+/// button at the right end opens.
+type Toolbar[P ToolSet, S RowStyle] = struct {
+	tools P;
+	gap Px;
+	style S;
+	open Bool;
+	_overlay Overlay;
+}
+
+Toolbar[P, S](tools P ToolSet, gap Px, style S RowStyle) => init{ tools; gap; style; open = Bool(false); _overlay = Overlay(); }
+Toolbar[P, DefaultStyle](tools P ToolSet, gap Px) => Toolbar(tools, gap, DefaultStyle());
+
+/// The size that shows every control in the row, where the constraints allow it.
+Size size(this Toolbar[P ToolSet, S RowStyle], c Constraints) {
+	total Size = Size(~this.gap, 0);
+	loop(this.tools:toolCount()) {
+		(i);
+		s Size = this.tools:toolSize(i);
+		total = Size(total.width + s.width + this.gap, _larger(total.height, s.height));
+	}
+	return c:fit(Size(_larger(Px(Float(0)), total.width), total.height));
+}
+
+Drawn draw(this Toolbar[P ToolSet, S RowStyle], size Size, input Input) mut {
+	count Int = this.tools:toolCount();
+	fits Int = this:_fitting(size.width);
+	d Drawn();
+	x Px = Px(Float(0));
+	loop(fits) {
+		(i);
+		s Size = this.tools:toolSize(i);
+		r Rect = Rect(Point(x, (size.height - s.height) / Float(2)), s);
+		d!add(r, this.tools!drawTool(i, s, input:within(r)));
+		x = x + s.width + this.gap;
+	}
+	if(fits == count) {
+		this.open = Bool(false);
+		this._overlay!close();
+		return d;
+	}
+	more Rect = Rect(size.width - Px(Float(24)), 0, 24, size.height);
+	if(input:pressedIn(more)) {
+		this.open = ~this.open;
+	}
+	state State{ hovered = input:over(more); on = this.open; }
+	d!box(more, this.style:row(state));
+	d!symbol(Symbol.more, more:inset(4), this.style:ink(state));
+	if(~this.open) {
+		this._overlay!close();
+		return d;
+	}
+	content Size = Size(Px(Float(0)), ~this.gap);
+	loop(fits + 1, count) {
+		(i);
+		s Size = this.tools:toolSize(i);
+		content = Size(_larger(content.width, s.width), content.height + s.height + this.gap);
+	}
+	box Box = this.style:popup();
+	r Rect = input:popup(more, box:size(content));
+	own Input = this._overlay!input(input, r);
+	if(_leaves(own, r, more) or own:wentDown(KeyPress.escape)) {
+		this.open = Bool(false);
+	}
+	popup Drawn();
+	popup!box(Rect(0, 0, r:size()), box);
+	y Px = box.padding.top;
+	loop(fits + 1, count) {
+		(i);
+		s Size = this.tools:toolSize(i);
+		at Rect = Rect(Point(box.padding.left, y), s);
+		popup!add(at, this.tools!drawTool(i, s, own:within(at)));
+		y = y + s.height + this.gap;
+	}
+	if(this.open) {
+		d!overlay(r, popup);
+	}
+	return d;
+}
+
+// The number of controls that fit in `width`, beside the button when not all
+// do.
+Int _fitting(this Toolbar[P ToolSet, S RowStyle], width Px) {
+	count Int = this.tools:toolCount();
+	fits Int = Int(0);
+	x Px = Px(Float(0));
+	loop(count) {
+		(i);
+		x = x + this.tools:toolSize(i).width;
+		if(x + this.gap + Px(Float(24)) <= width) {
+			fits = i;
+		}
+		if(i == count and x <= width) {
+			fits = count;
+		}
+		x = x + this.gap;
+	}
+	return fits;
+}
+
+// Whether the user pressed outside the popup at `r`, whose own coordinates `own`
+// has, and outside `anchor`. The owner of the anchor handles a press there.
+Bool _leaves(own Input, r Rect, anchor Rect) =>
+	own:pressed() and ~own:pressedIn(Rect(0, 0, r:size())) and ~own:pressedIn(Rect(anchor:origin() + ~r:origin(), anchor:size()));

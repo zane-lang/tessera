@@ -91,6 +91,33 @@ kind TabStyle = TextStyle;
 /// The box of one caption. `state.on` is true for the chosen one.
 Box tab(this TabStyle, state State);
 
+/// The look of rows that scroll.
+kind ListStyle = RowStyle and TrackStyle;
+
+/// The look of a button that opens rows, as `Select` does.
+kind SelectStyle = ButtonStyle and ListStyle;
+
+/// The look of a field that scrolls, as `TextArea` does.
+kind AreaStyle = FieldStyle and TrackStyle;
+
+/// The look of a text field that opens rows, as `Combo` does.
+kind ComboStyle = FieldStyle and ListStyle;
+
+/// The look of a `Group`: the box around its content, below the title.
+kind GroupStyle = TextStyle;
+Box group(this GroupStyle);
+
+/// The look of a `Dialog`, a `Popover`, a `Drawer`, a `Tooltip` or a `Toast`.
+kind PanelStyle = TextStyle;
+/// The box of a popup.
+Box popup(this PanelStyle);
+/// The box of a small panel, such as a tooltip.
+Box note(this PanelStyle);
+/// The box of a large panel, such as a dialog.
+Box panel(this PanelStyle);
+/// The colour in front of the app while a dialog is open.
+Color dim(this PanelStyle);
+
 /// The colours and lengths that the widgets of a program share.
 type Theme = struct {
 	// The fill of a widget at rest.
@@ -236,3 +263,22 @@ Box tab(this DefaultStyle, state State) {
 	}
 	return box;
 }
+
+Box group(this DefaultStyle) => Box{ padding = Insets(12); radii = Radii(this.theme.radius); borderWidth = 1; borderColor = this.theme.raised; }
+
+Box note(this DefaultStyle) {
+	box Box = this:popup();
+	box.padding = Insets(8, 4);
+	box.shadowBlur = Px(Float(6));
+	return box;
+}
+
+Box panel(this DefaultStyle) {
+	box Box = this:popup();
+	box.padding = Insets(16);
+	box.shadowOffset = Point(0, 8);
+	box.shadowBlur = Px(Float(24));
+	return box;
+}
+
+Color dim(this DefaultStyle) => Color(Float(0), Float(0), Float(0), Float(0.5));

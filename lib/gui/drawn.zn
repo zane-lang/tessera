@@ -42,9 +42,10 @@ type _Child = struct {
 	rect Rect;
 	drawn Drawn;
 	opacity Float;
+	scale Float;
 }
 
-_Child(rect Rect, drawn Drawn, opacity Float) => init{ rect; drawn; opacity; }
+_Child(rect Rect, drawn Drawn, opacity Float, scale Float) => init{ rect; drawn; opacity; scale; }
 
 type _Over = struct {
 	child _Child;
@@ -304,19 +305,25 @@ Unit add(this Drawn, r Rect, child Drawn) mut => this!add(r, child, Float(1));
 /// Places a child's drawing at `r` with the alpha of each of its colours
 /// multiplied by `opacity`. Two shapes that overlap in the child show through
 /// each other.
-Unit add(this Drawn, r Rect, child Drawn, opacity Float) mut {
-	if(~r:isFinite()) {
+Unit add(this Drawn, r Rect, child Drawn, opacity Float) mut => this!add(r, child, opacity, Float(1));
+
+/// Places a child's drawing at `r`, drawn `scale` times as large as the child
+/// drew it. `r` is in this drawing's coordinates, so the child draws into
+/// the size of `r` divided by `scale`. The child gets its events from
+/// `input:within(r):scaled(scale)`.
+Unit add(this Drawn, r Rect, child Drawn, opacity Float, scale Float) mut {
+	if(~r:isFinite() or ~_finite(scale) or ~(Float(0) < scale)) {
 		return Unit();
 	}
-	this._items!push(_Item.child(_Child(r, child, opacity)));
+	this._items!push(_Item.child(_Child(r, child, opacity, scale)));
 	return Unit();
 }
 
 /// Shows `child` at `r` as a popup, in front of every widget of the window. No
 /// parent clips it, so `r` may lie outside the widget, and the popup may draw a
-/// shadow around `r`. The popups of a frame
-/// paint in the order of the tree, and those inside a popup paint after it. An
-/// `Overlay` gives the popup its events (design §5.2).
+/// shadow around `r`. The popups of a frame paint in the order of the tree, and
+/// those inside a popup paint after it. An `Overlay` gives the popup its events
+/// (design §5.2).
 Unit overlay(this Drawn, r Rect, child Drawn) mut => this!overlay(r, child, Bool(false), Float(1));
 
 /// Shows a popup with an opacity. While a `modal` popup shows, the keys, the
@@ -325,7 +332,7 @@ Unit overlay(this Drawn, r Rect, child Drawn, modal Bool, opacity Float) mut {
 	if(~r:isFinite()) {
 		return Unit();
 	}
-	this._items!push(_Item.overlay(_Over(_Child(r, child, opacity), modal)));
+	this._items!push(_Item.overlay(_Over(_Child(r, child, opacity, Float(1)), modal)));
 	return Unit();
 }
 
@@ -365,7 +372,7 @@ Bool scrollsAt(this Drawn, p Point) {
 		(item);
 		found = found or match (item) {
 			r scrolling => r:contains(p);
-			c child => c.rect:contains(p) and c.drawn:scrollsAt(p + ~c.rect:origin());
+			c child => c.rect:contains(p) and c.drawn:scrollsAt((p + ~c.rect:origin()) / c.scale);
 			[prim, overlay, pointing, copy, paste] => Bool(false);
 		}
 	}
@@ -384,13 +391,13 @@ _Flat() => init{ prims = List(Primitive); popups = List(_Placed); }
 /// The primitives of `this` in the order that a renderer paints them, in
 /// physical pixels of the window, at `scale` physical pixels per logical
 /// pixel. Each clip rectangle is already cut to those of the drawings around
-/// the primitive, and the popups come last. A glyph's origin lies at a quarter of a pixel along the
-/// line and at a pixel's edge across it.
+/// the primitive, and the popups come last. A glyph's origin lies at a quarter
+/// of a pixel along the line and at a pixel's edge across it.
 List[Primitive] primitives(this Drawn, scale Float) {
 	out List[Primitive] = List(Primitive);
 	in(this:_flatten()) {
 		(p);
-		out!push(_scaled(p, scale));
+		out!push(_snapped(_scaled(p, scale)));
 	}
 	return out;
 }
@@ -417,11 +424,12 @@ Unit _popupsFrom(this _Flat, first Int) mut {
 	return this!_popupsFrom(last + 1);
 }
 
-// Where a drawing lies in the window: its origin, the rectangle that clips it,
-// and its opacity.
+// Where a drawing lies in the window: its origin, its scale, the rectangle that
+// clips it, and its opacity.
 type _Place = struct {
 	x Float;
 	y Float;
+	scale Float;
 	cx0 Float;
 	cy0 Float;
 	cx1 Float;
@@ -429,17 +437,18 @@ type _Place = struct {
 	opacity Float;
 }
 
-_Place.window() => init{ x = Float(0); y = Float(0); cx0 = ~_infinity(); cy0 = ~_infinity(); cx1 = _infinity(); cy1 = _infinity(); opacity = Float(1); }
+_Place.window() => init{ x = Float(0); y = Float(0); scale = Float(1); cx0 = ~_infinity(); cy0 = ~_infinity(); cx1 = _infinity(); cy1 = _infinity(); opacity = Float(1); }
 
 // The place of a child, clipped to its rectangle and to its parent's clip.
 _Place _inside(this _Place, c _Child) {
 	at _Place = this;
-	at.x = this.x + c.rect.x.value;
-	at.y = this.y + c.rect.y.value;
+	at.x = this.x + c.rect.x.value * this.scale;
+	at.y = this.y + c.rect.y.value * this.scale;
+	at.scale = this.scale * c.scale;
 	at.cx0 = math$max(this.cx0, at.x);
 	at.cy0 = math$max(this.cy0, at.y);
-	at.cx1 = math$min(this.cx1, at.x + c.rect.width.value);
-	at.cy1 = math$min(this.cy1, at.y + c.rect.height.value);
+	at.cx1 = math$min(this.cx1, at.x + c.rect.width.value * this.scale);
+	at.cy1 = math$min(this.cy1, at.y + c.rect.height.value * this.scale);
 	at.opacity = this.opacity * c.opacity;
 	return at;
 }
@@ -447,8 +456,9 @@ _Place _inside(this _Place, c _Child) {
 // The place of a popup, which nothing clips.
 _Place _above(this _Place, c _Child) {
 	open _Place = _Place.window();
-	open.x = this.x + c.rect.x.value;
-	open.y = this.y + c.rect.y.value;
+	open.x = this.x + c.rect.x.value * this.scale;
+	open.y = this.y + c.rect.y.value * this.scale;
+	open.scale = this.scale;
 	open.opacity = this.opacity * c.opacity;
 	return open;
 }
@@ -466,7 +476,7 @@ _Placed(drawn Drawn, at _Place, rect Rect, modal Bool) => init{ drawn; at; rect;
 _Placed _popup(at _Place, o _Over) {
 	c _Child = o.child;
 	place _Place = at:_above(c);
-	return _Placed(c.drawn, place, Rect(Px(place.x), Px(place.y), c.rect.width, c.rect.height), o.modal);
+	return _Placed(c.drawn, place, Rect(Px(place.x), Px(place.y), c.rect.width * at.scale, c.rect.height * at.scale), o.modal);
 }
 
 Unit _walk(this _Flat, d Drawn, at _Place) mut {
@@ -491,7 +501,8 @@ Unit _walk(this _Flat, d Drawn, at _Place) mut {
 	return Unit();
 }
 
-Primitive _moved(p Primitive, at _Place) {
+Primitive _moved(from Primitive, at _Place) {
+	p Primitive = _scaled(from, at.scale);
 	q Primitive = p;
 	q.x0 = p.x0 + at.x;
 	q.y0 = p.y0 + at.y;

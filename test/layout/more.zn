@@ -58,7 +58,7 @@ Unit tracks(this Checks) mut {
 	this!check(sameSize(spread:layout$measure(List([layout$Cell(1, 1, 2, 1)]), List([gui$Size(42, 5)])), gui$Size(42, 5)), "a child over two tracks widens both");
 	this!check(show(spread:layout$place(gui$Size(10, 10), List([layout$Cell(3, 1)]), List([gui$Size(9, 5)]))) == "0,0,0,5 " , "a cell outside the grid is empty");
 
-	dock layout$Dock(List([layout$Edge.top, layout$Edge.left, layout$Edge.bottom]), 2);
+	dock layout$Dock(List([gui$Edge.top, gui$Edge.left, gui$Edge.bottom]), 2);
 	parts List[gui$Size] = List([gui$Size(30, 10), gui$Size(20, 10), gui$Size(10, 6), gui$Size(40, 30)]);
 	this!check(sameSize(dock:layout$measure(parts), gui$Size(62, 50)), "a dock measures its strips and its middle");
 	this!check(show(dock:layout$place(gui$Size(100, 80), parts)) == "0,0,100,10 0,12,20,68 22,74,78,6 22,12,78,60 ", "a dock gives the first child its whole edge");

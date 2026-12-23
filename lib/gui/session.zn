@@ -81,7 +81,7 @@ Unit _walk(this _Survey, d Drawn, at _Place) mut {
 				return Unit();
 			}
 			p pointing {
-				local Point = this.pointer + ~Point(Px(at.x), Px(at.y));
+				local Point = (this.pointer + ~Point(Px(at.x), Px(at.y))) / at.scale;
 				if(p.rect:contains(local) and at:_shows(this.pointer)) {
 					this.asked.cursor = p.shape;
 				}
@@ -145,13 +145,15 @@ Input input(this Overlay, input Input, r Rect) mut {
 	if(this._open) {
 		number = input:_numberOf(this._last);
 	}
-	this._last = Rect(input._origin + r:origin(), r:size());
+	scale Float = input._scale;
+	this._last = Rect(input._origin + r:origin() * scale, r.width * scale, r.height * scale);
 	this._open = Bool(true);
 	own Input = input;
 	own.events = input._all;
-	own._from = input._from + input._origin;
-	own._to = input._to + input._origin;
+	own._from = input._from * scale + input._origin;
+	own._to = input._to * scale + input._origin;
 	own._origin = Point(0, 0);
+	own._scale = Float(1);
 	own._covered = Bool(false);
 	if(number == 0) {
 		own.events = List(Event);
@@ -165,7 +167,7 @@ Input input(this Overlay, input Input, r Rect) mut {
 	if(0 < number) {
 		own = own:_beneath(number);
 	}
-	return own:within(this._last);
+	return own:within(this._last):scaled(scale);
 }
 
 /// Forgets the popup's place. A widget calls it when the popup closes.

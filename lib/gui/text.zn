@@ -274,6 +274,56 @@ Point cursor(this TextRun, offset Int) {
 	return at;
 }
 
+// The number of the line on which the cursor at the byte offset `offset`
+// stands.
+Int _lineOf(this TextRun, offset Int) {
+	line Int = Int(1);
+	loop(this._lines:size()) {
+		(n);
+		if(this._stops[this._lines[n].stop].offset <= offset) {
+			line = n;
+		}
+	}
+	return line;
+}
+
+// The number of the last stop on the line `n`.
+Int _lastStop(this TextRun, n Int) {
+	if(n < this._lines:size()) {
+		return this._lines[n + 1].stop - 1;
+	}
+	return this._stops:size();
+}
+
+/// The first and the last cursor position on the line that holds the byte
+/// offset `offset`.
+Int lineStart(this TextRun, offset Int) => this._stops[this._lines[this:_lineOf(offset)].stop].offset;
+Int lineEnd(this TextRun, offset Int) => this._stops[this:_lastStop(this:_lineOf(offset))].offset;
+
+/// The rectangles behind the text between two byte offsets, one for each line.
+/// A line whose end is inside the range has a short space after it.
+List[Rect] between(this TextRun, from Int, to Int) {
+	rects List[Rect] = List(Rect);
+	if(~(from < to)) {
+		return rects;
+	}
+	loop(this:_lineOf(from), this:_lineOf(to)) {
+		(n);
+		first Point = this._stops[this._lines[n].stop].at;
+		last Int = this:_lastStop(n);
+		left Px = first.x;
+		if(n == this:_lineOf(from)) {
+			left = this:cursor(from).x;
+		}
+		right Px = this._stops[last].at.x + this.lineHeight / Float(4);
+		if(n == this:_lineOf(to)) {
+			right = this:cursor(to).x;
+		}
+		rects!push(Rect(left, first.y, right - left, this.lineHeight));
+	}
+	return rects;
+}
+
 /// The byte offset of the cursor position nearest to the point `p`: on the
 /// line at the height of `p`, or on the nearest line.
 Int offsetAt(this TextRun, p Point) {

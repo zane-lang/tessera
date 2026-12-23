@@ -64,21 +64,31 @@ Pixels render(this CpuRenderer, d Drawn, size Size, scale Float) {
 	return canvas:pixels();
 }
 
+// Moves a glyph's origin to the nearest quarter of a pixel along the line, so
+// that the GPU renderer's atlas holds at most four images of a glyph at one
+// size, and to the nearest pixel edge across it, which keeps horizontal stems
+// sharp. Every other primitive stays.
+Primitive _snapped(p Primitive) {
+	if(~(p.shape == Primitive.glyph)) {
+		return p;
+	}
+	q Primitive = p;
+	q.x0 = math$floor(p.x0 * 4.0 + 0.5) / 4.0;
+	q.y0 = math$floor(p.y0 + 0.5);
+	return q;
+}
+
 // The primitive in physical pixels: every coordinate and length times
-// `scale`, angles unchanged. A glyph's origin moves to the nearest quarter of
-// a pixel along the line, so that the GPU renderer's atlas holds at most four
-// images of a glyph at one size, and to the nearest pixel edge across it,
-// which keeps horizontal stems sharp.
+// `s`, angles unchanged.
 Primitive _scaled(p Primitive, s Float) {
+	if(s == Float(1)) {
+		return p;
+	}
 	q Primitive = p;
 	q.x0 = p.x0 * s;
 	q.y0 = p.y0 * s;
 	q.x1 = p.x1 * s;
 	q.y1 = p.y1 * s;
-	if(p.shape == Primitive.glyph) {
-		q.x0 = math$floor(q.x0 * 4.0 + 0.5) / 4.0;
-		q.y0 = math$floor(q.y0 + 0.5);
-	}
 	q.stroke = p.stroke * s;
 	q.blur = p.blur * s;
 	q.gx0 = p.gx0 * s;
@@ -187,7 +197,7 @@ Unit draw(this _Canvas, p Primitive, renderer CpuRenderer) mut {
 	return Unit();
 }
 
-// Draws a glyph from its coverage, at the origin `_scaled` gave it.
+// Draws a glyph from its coverage, at the origin `_snapped` gave it.
 Unit _glyph(this _Canvas, p Primitive, file String) mut {
 	// An infinite or NaN position has no pixel.
 	if(~Rect(Px(p.x0), Px(p.y0), Px(p.r0), Px(p.r0)):isFinite()) {

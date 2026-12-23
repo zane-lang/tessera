@@ -1,0 +1,695 @@
+package gui;
+
+import std.core$;
+import std.math;
+
+/// Content in front of the other widgets, attached to a rectangle such as a
+/// button. The program opens it with `open`. A press outside it, or Escape,
+/// closes it.
+type Popover[W Widget, S PanelStyle] = struct {
+	content W;
+	open Bool;
+	style S;
+	_overlay Overlay;
+}
+
+Popover[W, S](content W Widget, style S PanelStyle) => init{ content; open = Bool(false); style; _overlay = Overlay(); }
+Popover[W, DefaultStyle](content W Widget) => Popover(content, DefaultStyle());
+
+/// Draws the popover next to `anchor`, a rectangle in the coordinates of
+/// `input`. The parent adds the drawing at its own rectangle. A press on the
+/// anchor leaves `open` to the program.
+Drawn draw(this Popover[W Widget, S PanelStyle], anchor Rect, input Input) mut {
+	d Drawn();
+	if(~this.open) {
+		this._overlay!close();
+		return d;
+	}
+	box Box = this.style:popup();
+	extra Size = box:size(Size(0, 0));
+	window Rect = input:window();
+	content Size = this.content:size(Constraints.loose(Size(window.width - extra.width, window.height - extra.height)));
+	r Rect = input:popup(anchor, box:size(content));
+	own Input = this._overlay!input(input, r);
+	if(_leaves(own, r, anchor) or own:wentDown(KeyPress.escape)) {
+		this.open = Bool(false);
+		this._overlay!close();
+		return d;
+	}
+	inner Rect = box:inner(r:size());
+	popup Drawn();
+	popup!box(Rect(0, 0, r:size()), box);
+	popup!add(inner, this.content!draw(inner:size(), own:within(inner)));
+	d!overlay(r, popup);
+	return d;
+}
+
+/// Content in the middle of the window, in front of the dimmed app, which
+/// receives no input. The program opens it with `open`. Escape closes it, and
+/// so does a button of the content through the program.
+type Dialog[W Widget, S PanelStyle] = struct {
+	title String;
+	content W;
+	open Bool;
+	style S;
+	_overlay Overlay;
+	// How far the dialog shows, from 0 to 1.
+	_shown Float;
+}
+
+Dialog[W, S](title String, content W Widget, style S PanelStyle) => init{ title; content; open = Bool(false); style; _overlay = Overlay(); _shown = Float(0); }
+Dialog[W, DefaultStyle](title String, content W Widget) => Dialog(title, content, DefaultStyle());
+
+/// Draws the dialog in the window of `input`. The parent adds the drawing at
+/// its own rectangle.
+Drawn draw(this Dialog[W Widget, S PanelStyle], input Input) mut {
+	d Drawn();
+	shown Float = _toward(this._shown, _openness(this.open), input:delta(), Float(0.12));
+	this._shown = shown;
+	window Rect = input:window();
+	if(~this.open and shown == Float(0) or ~window:isFinite()) {
+		this._overlay!close();
+		return d;
+	}
+	own Input = this._overlay!input(input, window);
+	if(own:wentDown(KeyPress.escape)) {
+		this.open = Bool(false);
+	}
+	box Box = this.style:panel();
+	title TextRun = this.style:text(this.title, unbounded);
+	top Px = Px(Float(0));
+	if(~(this.title == "")) {
+		top = title.lineHeight + Px(Float(12));
+	}
+	margin Size = box:size(Size(32, Px(Float(32)) + top));
+	content Size = this.content:size(Constraints.loose(Size(_larger(Px(Float(0)), window.width - margin.width), _larger(Px(Float(0)), window.height - margin.height))));
+	size Size = box:size(Size(_larger(title.size.width, content.width), top + content.height));
+	r Rect = Rect((window.width - size.width) / Float(2), (window.height - size.height) / Float(2), size);
+	inner Rect = box:inner(size);
+	child Rect = Rect(r.x + inner.x, r.y + inner.y + top, inner.width, inner.height - top);
+	popup Drawn();
+	popup!rect(Rect(0, 0, window:size()), this.style:dim());
+	popup!box(r, box);
+	popup!text(title, Point(r.x + inner.x, r.y + inner.y), this.style:ink(State{}));
+	popup!add(child, this.content!draw(child:size(), own:within(child)));
+	opacity Float = Float(1);
+	if(~this.open) {
+		opacity = shown;
+	}
+	d!overlay(window, popup, this.open, math$max(opacity, shown));
+	return d;
+}
+
+/// A panel that slides in from an edge of the window. A press outside it, or
+/// Escape, closes it.
+type Drawer[W Widget, S PanelStyle] = struct {
+	content W;
+	open Bool;
+	edge Edge;
+	// The width of a drawer at the left or right, or the height of the others.
+	extent Px;
+	style S;
+	_overlay Overlay;
+	_shown Float;
+}
+
+Drawer[W, S](content W Widget, edge Edge, extent Px, style S PanelStyle) => init{ content; open = Bool(false); edge; extent; style; _overlay = Overlay(); _shown = Float(0); }
+Drawer[W, DefaultStyle](content W Widget, edge Edge, extent Px) => Drawer(content, edge, extent, DefaultStyle());
+
+/// Draws the drawer in the window of `input`. The parent adds the drawing at
+/// its own rectangle.
+Drawn draw(this Drawer[W Widget, S PanelStyle], input Input) mut {
+	d Drawn();
+	shown Float = _toward(this._shown, _openness(this.open), input:delta(), Float(0.2));
+	this._shown = shown;
+	window Rect = input:window();
+	if(~this.open and shown == Float(0) or ~window:isFinite()) {
+		this._overlay!close();
+		return d;
+	}
+	own Input = this._overlay!input(input, window);
+	hidden Px = this.extent * (Float(1) - _eased(shown));
+	extent Px = this.extent;
+	r Rect = match (this.edge) {
+		left => Rect(~hidden, 0, extent, window.height);
+		right => Rect(window.width - extent + hidden, 0, extent, window.height);
+		top => Rect(0, ~hidden, window.width, extent);
+		bottom => Rect(0, window.height - extent + hidden, window.width, extent);
+	}
+	if(own:pressed() and ~own:pressedIn(r) or own:wentDown(KeyPress.escape)) {
+		this.open = Bool(false);
+	}
+	box Box = this.style:panel();
+	box.radii = Radii(0);
+	inner Rect = box:inner(r:size());
+	child Rect = Rect(r.x + inner.x, r.y + inner.y, inner:size());
+	popup Drawn();
+	popup!rect(Rect(0, 0, window:size()), this.style:dim():fade(shown));
+	popup!box(r, box);
+	popup!add(child, this.content!draw(child:size(), own:within(child)));
+	d!overlay(window, popup, this.open, Float(1));
+	return d;
+}
+
+/// A short text that shows after the pointer rests on a widget.
+type Tooltip[S PanelStyle] = struct {
+	text String;
+	style S;
+	// The seconds of rest before the text shows, and its largest width.
+	delay Float;
+	width Px;
+	_rest Float;
+}
+
+Tooltip[S](text String, style S PanelStyle) => init{ text; style; delay = Float(0.6); width = Px(Float(240)); _rest = Float(0); }
+Tooltip[DefaultStyle](text String) => Tooltip(text, DefaultStyle());
+
+/// Draws the text next to `anchor`, the rectangle of the widget it describes,
+/// in the coordinates of `input`. The parent adds the drawing at its own
+/// rectangle.
+Drawn draw(this Tooltip[S PanelStyle], anchor Rect, input Input) mut {
+	d Drawn();
+	still Bool = ~_moves(input);
+	shows Bool = this.delay <= this._rest;
+	if(~input:over(anchor) or input:pressed()) {
+		this._rest = Float(0);
+		return d;
+	}
+	// A pointer that moves over the widget starts the wait again, until the text
+	// shows.
+	if(still or shows) {
+		rest Float = this._rest + input:delta();
+		this._rest = rest;
+	}
+	if(~still and ~shows) {
+		this._rest = Float(0);
+	}
+	if(this._rest < this.delay) {
+		return d;
+	}
+	box Box = this.style:note();
+	run TextRun = this.style:text(this.text, this.width);
+	near Rect = Rect(anchor.x, anchor.y - Px(Float(4)), anchor.width, anchor.height + Px(Float(8)));
+	r Rect = input:popup(near, box:size(run.size));
+	popup Drawn();
+	popup!box(Rect(0, 0, r:size()), box);
+	popup!text(run, box:inner(r:size()):origin(), this.style:ink(State{}));
+	d!overlay(r, popup);
+	return d;
+}
+
+/// Messages at the bottom of the window that disappear after some seconds. A
+/// click on a message removes it.
+type Toast[S PanelStyle] = struct {
+	style S;
+	seconds Float;
+	_messages List[_Message];
+	_overlay Overlay;
+}
+
+type _Message = struct {
+	text String;
+	// The seconds that the message has shown.
+	age Float;
+}
+
+_Message(text String) => init{ text; age = Float(0); }
+
+Toast[S](style S PanelStyle) => init{ style; seconds = Float(4); _messages = List(_Message); _overlay = Overlay(); }
+Toast[DefaultStyle]() => Toast(DefaultStyle());
+
+/// Shows `text` below the messages that show already.
+Unit show(this Toast[S PanelStyle], text String) mut {
+	this._messages!push(_Message(text));
+	return Unit();
+}
+
+/// The number of messages that show.
+Int count(this Toast[S PanelStyle]) => this._messages:size();
+
+/// Draws the messages in the window of `input`. The parent adds the drawing at
+/// its own rectangle.
+Drawn draw(this Toast[S PanelStyle], input Input) mut {
+	kept List[_Message] = List(_Message);
+	in(this._messages) {
+		(m);
+		aged _Message = m;
+		aged.age = m.age + input:delta();
+		if(aged.age < this.seconds) {
+			kept!push(aged);
+		}
+	}
+	this._messages = kept;
+	d Drawn();
+	window Rect = input:window();
+	if(kept:size() == 0 or ~window:isFinite()) {
+		this._overlay!close();
+		return d;
+	}
+	box Box = this.style:note();
+	gap Px = Px(Float(6));
+	total Size = Size(Px(Float(0)), ~gap);
+	in(kept) {
+		(m);
+		s Size = box:size(this:_run(m, window).size);
+		total = Size(_larger(total.width, s.width), total.height + s.height + gap);
+	}
+	r Rect = Rect(window.x + (window.width - total.width) / Float(2), window.y + window.height - total.height - Px(Float(16)), total);
+	own Input = this._overlay!input(input, r);
+	popup Drawn();
+	y Px = Px(Float(0));
+	gone Int = Int(0);
+	loop(kept:size()) {
+		(i);
+		run TextRun = this:_run(kept[i], window);
+		s Size = box:size(run.size);
+		at Rect = Rect((total.width - s.width) / Float(2), y, s);
+		if(own:pressedIn(at)) {
+			gone = i;
+		}
+		// A message fades in its last quarter of a second.
+		opacity Float = _part((this.seconds - kept[i].age) / Float(0.25));
+		message Drawn();
+		message!box(Rect(0, 0, s), box);
+		message!text(run, box:inner(s):origin(), this.style:ink(State{}));
+		popup!add(at, message, opacity);
+		y = y + s.height + gap;
+	}
+	if(0 < gone) {
+		this._messages!remove(gone);
+	}
+	d!overlay(r, popup);
+	return d;
+}
+
+TextRun _run(this Toast[S PanelStyle], m _Message, window Rect) => this.style:text(m.text, _smaller(Px(Float(320)), window.width - Px(Float(48))));
+
+/// One command of a `Menu`. `id` is the number that the menu reports, above 0.
+type MenuItem = struct {
+	id Int;
+	caption String;
+	// The text at the right, such as the command's shortcut.
+	hint String;
+	enabled Bool;
+	// Shows a check mark before the caption.
+	on Bool;
+	// A line above this command, which starts a new group.
+	divided Bool;
+	// The commands of a submenu. A command with a submenu opens it and reports
+	// nothing itself.
+	items List[MenuItem];
+}
+
+MenuItem(id Int, caption String) => init{ id; caption; hint = String(""); enabled = Bool(true); on = Bool(false); divided = Bool(false); items = List(MenuItem); }
+MenuItem(id Int, caption String, hint String) => init{ id; caption; hint; enabled = Bool(true); on = Bool(false); divided = Bool(false); items = List(MenuItem); }
+/// A command that opens the submenu `items`.
+MenuItem(caption String, items List[MenuItem]) => init{ id = Int(0); caption; hint = String(""); enabled = Bool(true); on = Bool(false); divided = Bool(false); items; }
+
+/// A list of commands with submenus, attached to a rectangle, or to a point for
+/// a context menu. The arrow keys, Enter and Escape work while it is open.
+type Menu[S RowStyle] = struct {
+	items List[MenuItem];
+	open Bool;
+	style S;
+	// The `id` of the command that the user chose in this frame, or 0.
+	chosen Int;
+	// The highlighted row at each depth, or 0, and the popup of each depth.
+	_path List[Int];
+	_overlays List[Overlay];
+	// 1 or -1 when the user pressed the right or left key in this frame.
+	_turn Int;
+}
+
+Menu[S](items List[MenuItem], style S RowStyle) => init{ items; open = Bool(false); style; chosen = Int(0); _path = List(Int); _overlays = List(Overlay); _turn = Int(0); }
+Menu[DefaultStyle](items List[MenuItem]) => Menu(items, DefaultStyle());
+
+/// Draws the menu next to `anchor`, a rectangle in the coordinates of `input`,
+/// or one without a size for a context menu. The parent adds the drawing at its
+/// own rectangle. A press on the anchor leaves `open` to the program.
+Drawn draw(this Menu[S RowStyle], anchor Rect, input Input) mut {
+	this.chosen = Int(0);
+	this._turn = Int(0);
+	d Drawn();
+	if(~this.open) {
+		this._path = List(Int);
+		this._overlays = List(Overlay);
+		return d;
+	}
+	if(this._path:size() == 0) {
+		this._path!push(Int(0));
+	}
+	// The popup of each depth, from the menu to the deepest open submenu.
+	rects List[Rect] = this:_rects(anchor, input);
+	inside Bool = input:pressedIn(anchor);
+	pressed Bool = Bool(false);
+	depth Int = rects:size();
+	loop(depth) {
+		(level);
+		// The pointer may have closed a submenu at a depth before this one.
+		guard(this._path:size() < level);
+		if(this._overlays:size() < level) {
+			this._overlays!push(Overlay());
+		}
+		r Rect = rects[level];
+		own Input = this._overlays[level]!input(input, r);
+		pressed = pressed or own:pressed();
+		inside = inside or own:pressedIn(Rect(0, 0, r:size()));
+		in(rects) {
+			(other);
+			inside = inside or own:pressedIn(Rect(other:origin() + ~r:origin(), other:size()));
+		}
+		inside = inside or own:pressedIn(Rect(anchor:origin() + ~r:origin(), anchor:size()));
+		if(level == 1) {
+			this!_keys(own);
+		}
+		d!overlay(r, this!_level(level, r:size(), own), level == 1, Float(1));
+	}
+	if(this.chosen < 1 and pressed and ~inside) {
+		this.open = Bool(false);
+	}
+	if(0 < this.chosen) {
+		this.open = Bool(false);
+	}
+	if(~this.open) {
+		// A menu that closes covers nothing in the next frame.
+		this._path = List(Int);
+		this._overlays = List(Overlay);
+		return Drawn();
+	}
+	return d;
+}
+
+// The commands at the depth `level` of the open path.
+List[MenuItem] _itemsAt(this Menu[S RowStyle], level Int) {
+	items List[MenuItem] = this.items;
+	loop(level - 1) {
+		(i);
+		row Int = this._path[i];
+		if(1 <= row and row <= items:size()) {
+			inner List[MenuItem] = items[row].items;
+			items = inner;
+		}
+	}
+	return items;
+}
+
+List[Rect] _rects(this Menu[S RowStyle], anchor Rect, input Input) {
+	rects List[Rect] = List(Rect);
+	rects!push(input:popup(anchor, this:_levelSize(Int(1))));
+	loop(this._path:size() - 1) {
+		(i);
+		parent Rect = rects[i];
+		row Int = this._path[i];
+		if(1 <= row) {
+			y Px = parent.y + this:_rowTop(i, row) - this.style:popup().padding.top;
+			rects!push(_beside(input:window(), parent, y, this:_levelSize(i + 1)));
+		}
+	}
+	return rects;
+}
+
+// Where a submenu of the size `size` fits beside `parent`: at its right, or at
+// its left when only the space there is large enough.
+Rect _beside(window Rect, parent Rect, y Px, size Size) {
+	top Px = _larger(window.y, _smaller(y, window.y + window.height - size.height));
+	right Px = parent.x + parent.width;
+	left Px = parent.x - size.width;
+	if(window.x + window.width < right + size.width and window.x <= left) {
+		return Rect(left, top, size);
+	}
+	return Rect(right, top, size);
+}
+
+Px _menuGap() => Px(Float(9));
+
+Size _levelSize(this Menu[S RowStyle], level Int) {
+	content Size = Size(0, 0);
+	in(this:_itemsAt(level)) {
+		(item);
+		run TextRun = this.style:text(item.caption, unbounded);
+		// A column for the check mark at the left, and one for the hint or the
+		// arrow at the right.
+		width Px = run.lineHeight * Float(2) + run.size.width + _larger(run.lineHeight, this.style:text(item.hint, unbounded).size.width + Px(Float(8)));
+		row Size = this.style:row(State{}):size(Size(width, run.lineHeight));
+		height Px = content.height + row.height;
+		if(item.divided) {
+			height = height + _menuGap();
+		}
+		content = Size(_larger(content.width, row.width), height);
+	}
+	return this.style:popup():size(content);
+}
+
+// The distance from the top of the popup at the depth `level` to the row number
+// `row`.
+Px _rowTop(this Menu[S RowStyle], level Int, row Int) {
+	items List[MenuItem] = this:_itemsAt(level);
+	top Px = this.style:popup().padding.top;
+	loop(math$min(row, items:size())) {
+		(i);
+		if(items[i].divided) {
+			top = top + _menuGap();
+		}
+		if(i < row) {
+			top = top + this:_rowHeight();
+		}
+	}
+	return top;
+}
+
+Px _rowHeight(this Menu[S RowStyle]) => this.style:row(State{}):size(this.style:text("", unbounded).size).height;
+
+// Handles the pointer over the popup at the depth `level`, and draws it.
+Drawn _level(this Menu[S RowStyle], level Int, size Size, own Input) mut {
+	items List[MenuItem] = this:_itemsAt(level);
+	box Box = this.style:popup();
+	inner Rect = box:inner(size);
+	d Drawn();
+	d!box(Rect(0, 0, size), box);
+	moves Bool = _moves(own);
+	loop(items:size()) {
+		(i);
+		item MenuItem = items[i];
+		r Rect = Rect(inner.x, this:_rowTop(level, i), inner.width, this:_rowHeight());
+		if(own:over(r) and (moves or own:pressed())) {
+			this!_highlight(level, i);
+		}
+		if(item.enabled and item.items:size() == 0 and own:releasedIn(r)) {
+			this.chosen = item.id;
+		}
+		if(item.divided) {
+			d!rect(Rect(inner.x, r.y - Px(Float(5)), inner.width, 1), box.borderColor);
+		}
+		lit Bool = Bool(false);
+		if(level <= this._path:size()) {
+			lit = this._path[level] == i;
+		}
+		d!_menuRow(this.style, item, r, State{ hovered = lit and item.enabled; });
+	}
+	return d;
+}
+
+Unit _menuRow(this Drawn, style S RowStyle, item MenuItem, r Rect, state State) mut {
+	box Box = style:row(state);
+	this!box(r, box);
+	ink Color = style:ink(state);
+	if(~item.enabled) {
+		ink = ink:fade(Float(0.4));
+	}
+	run TextRun = style:text(item.caption, unbounded);
+	at Point = Point(r.x + box.padding.left, r.y + _centered(run.size, box, r:size()).y);
+	side Size = Size(run.lineHeight, run.lineHeight);
+	if(item.on) {
+		this!symbol(Symbol.check, Rect(at, side), ink);
+	}
+	this!text(run, at + Point(run.lineHeight * Float(1.4), Px(Float(0))), ink);
+	end Px = r.x + r.width - box.padding.right;
+	if(0 < item.items:size()) {
+		this!symbol(Symbol.right, Rect(Point(end - run.lineHeight, at.y), side), ink);
+		return Unit();
+	}
+	hint TextRun = style:text(item.hint, unbounded);
+	return this!text(hint, Point(end - hint.size.width, at.y), ink:fade(Float(0.6)));
+}
+
+// Highlights the row `row` at the depth `level`, and opens its submenu.
+Unit _highlight(this Menu[S RowStyle], level Int, row Int) mut {
+	if(this._path[level] == row and level < this._path:size()) {
+		return Unit();
+	}
+	path List[Int] = this._path:slice(Int(1), level);
+	path[level] = row;
+	this._path = path;
+	item MenuItem = this:_itemsAt(level)[row];
+	if(item.enabled and 0 < item.items:size()) {
+		this._path!push(Int(0));
+	}
+	return Unit();
+}
+
+Unit _keys(this Menu[S RowStyle], own Input) mut {
+	if(own:wentDown(KeyPress.escape)) {
+		this.open = Bool(false);
+	}
+	if(own:wentDown(KeyPress.right)) {
+		this._turn = Int(1);
+	}
+	if(own:wentDown(KeyPress.left)) {
+		this._turn = ~Int(1);
+	}
+	// The deepest level with a highlighted row takes the keys.
+	level Int = this._path:size();
+	if(1 < level and this._path[level] == 0) {
+		level = level - 1;
+	}
+	items List[MenuItem] = this:_itemsAt(level);
+	row Int = this._path[level];
+	if(own:wentDown(KeyPress.down) or own:wentDown(KeyPress.up)) {
+		next Int = _nextRow(items, row, own:wentDown(KeyPress.down));
+		if(0 < next) {
+			this!_highlight(level, next);
+		}
+		return Unit();
+	}
+	if(own:wentDown(KeyPress.left) and 1 < level) {
+		this._path = this._path:slice(Int(1), level - 1);
+		return Unit();
+	}
+	if(row == 0) {
+		return Unit();
+	}
+	enters Bool = own:wentDown(KeyPress.enter);
+	if((own:wentDown(KeyPress.right) or enters) and level < this._path:size()) {
+		first Int = _nextRow(this:_itemsAt(level + 1), Int(0), Bool(true));
+		if(0 < first) {
+			this!_highlight(level + 1, first);
+		}
+		return Unit();
+	}
+	if(enters and items[row].enabled) {
+		this.chosen = items[row].id;
+	}
+	return Unit();
+}
+
+// The next enabled command after or before the row `row`, or 0.
+Int _nextRow(items List[MenuItem], row Int, down Bool) {
+	count Int = items:size();
+	found Int = Int(0);
+	loop(count) {
+		(i);
+		at Int = row + i;
+		if(~down) {
+			at = row - i;
+		}
+		if(row == 0 and ~down) {
+			at = count + 1 - i;
+		}
+		at = math$mod(at - 1, count) + 1;
+		if(found == 0 and items[at].enabled) {
+			found = at;
+		}
+	}
+	return found;
+}
+
+/// A menu of a `MenuBar`: its title, and its commands.
+type BarMenu = struct {
+	title String;
+	items List[MenuItem];
+}
+
+BarMenu(title String, items List[MenuItem]) => init{ title; items; }
+
+/// A row of menus at the top of a window. While one is open, the pointer opens
+/// the menu whose title it moves to, and the left and right keys change the
+/// menu.
+type MenuBar[S RowStyle] = struct {
+	menus List[BarMenu];
+	style S;
+	// The `id` of the command that the user chose in this frame, or 0.
+	chosen Int;
+	// The number of the open menu, or 0.
+	_open Int;
+	_menu Menu[S];
+}
+
+MenuBar[S](menus List[BarMenu], style S RowStyle) => init{ menus; style; chosen = Int(0); _open = Int(0); _menu = Menu(List(MenuItem), style); }
+MenuBar[DefaultStyle](menus List[BarMenu]) => MenuBar(menus, DefaultStyle());
+
+/// The titles side by side.
+Size size(this MenuBar[S RowStyle], c Constraints) {
+	total Size = Size(0, 0);
+	in(this.menus) {
+		(m);
+		s Size = this:_titleSize(m);
+		total = Size(total.width + s.width, _larger(total.height, s.height));
+	}
+	return c:fit(total);
+}
+
+Size _titleSize(this MenuBar[S RowStyle], m BarMenu) => this.style:row(State{}):size(this.style:text(m.title, unbounded).size);
+
+Drawn draw(this MenuBar[S RowStyle], size Size, input Input) mut {
+	x Px = Px(Float(0));
+	anchors List[Rect] = List(Rect);
+	in(this.menus) {
+		(m);
+		r Rect = Rect(x, 0, this:_titleSize(m).width, size.height);
+		anchors!push(r);
+		x = x + r.width;
+	}
+	before Int = this._open;
+	loop(anchors:size()) {
+		(i);
+		r Rect = anchors[i];
+		if(input:pressedIn(r)) {
+			this._open = i;
+			if(before == i) {
+				this._open = Int(0);
+			}
+		}
+		if(0 < before and _moves(input) and input:over(r) and ~input:pressed()) {
+			this._open = i;
+		}
+	}
+	d Drawn();
+	loop(anchors:size()) {
+		(i);
+		r Rect = anchors[i];
+		state State{ hovered = input:over(r) or i == this._open; }
+		box Box = this.style:row(state);
+		run TextRun = this.style:text(this.menus[i].title, unbounded);
+		d!box(r, box);
+		d!text(run, r:origin() + _centered(run.size, box, r:size()), this.style:ink(state));
+	}
+	open Int = this._open;
+	if(~(open == before)) {
+		this._menu = Menu(List(MenuItem), this.style);
+	}
+	this._menu.open = 0 < open;
+	anchor Rect = Rect(0, 0, 0, 0);
+	if(0 < open) {
+		this._menu.items = this.menus[open].items;
+		anchor = anchors[open];
+	}
+	flat Bool = this._menu._path:size() < 2;
+	menu Drawn = this._menu!draw(anchor, input);
+	this.chosen = this._menu.chosen;
+	d = _barred(d, menu);
+	if(0 < open and ~this._menu.open) {
+		this._open = Int(0);
+	}
+	// The menu is modal, so its own input holds the keys.
+	turn Int = this._menu._turn;
+	if(0 < this._open and flat and ~(turn == 0)) {
+		this._open = math$mod(open - 1 + turn, this.menus:size()) + 1;
+	}
+	return d;
+}
+
+// Whether the pointer moved during the frame.
+Bool _moves(input Input) {
+	by Point = input:mouseDelta();
+	return ~(by.x == Px(Float(0))) or ~(by.y == Px(Float(0)));
+}
