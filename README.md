@@ -47,7 +47,7 @@ cd hello
 zane run
 ```
 
-On Linux, the app links the X11 development files, which [Building and testing](#building-and-testing) installs.
+Before `zane run`, install what the app needs. If its compiler is not installed, `zane new` prints the command that installs it. On Linux, the app also links the X11 development files, which [Building and testing](#building-and-testing) installs.
 
 ## Running an app in a window
 
