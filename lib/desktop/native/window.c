@@ -5,27 +5,31 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(_WIN32)
+#  include <windows.h>
+#elif !defined(__APPLE__)
+#  include <X11/Xlib.h>
+#  include <poll.h>
+#endif
+
 #include <pugl/pugl.h>
 
 #include "view.h"
 
-/* The loop's pace in seconds while the window draws nothing, as when it is
-   hidden. */
-#define FRAME_PERIOD (1.0 / 60.0)
-
 /* The least time from one frame to the next, in seconds, for a display that
    makes no frame wait, as a virtual one. It is shorter than the period of
-   common displays, whose own wait then paces the loop. */
+   common displays, whose own wait then paces consecutive frames. */
 #define SHORTEST_FRAME (1.0 / 250.0)
 
-/* `puglUpdate` returns at once for a shorter wait than this, in seconds. On
-   Windows it also returns this much before the end of a longer one. */
-#define SHORTEST_WAIT 0.002
-#if defined(_WIN32)
-#  define EARLY_RETURN SHORTEST_WAIT
-#else
-#  define EARLY_RETURN 0.0
-#endif
+/* The longest wait for an event, in seconds. A driver's thread that shares the
+   connection to the window system may take an event from it while the loop
+   waits, and the loop finds that event after the wait. */
+#define LONGEST_WAIT 0.1
+
+/* The longest wait while a file dialog is open or the clipboard has not taken a
+   copied text, because neither sends an event when it is done
+   (`tessera_view_is_waiting`), and the period of the resize timer. */
+#define POLL_PERIOD (1.0 / 60.0)
 
 /* The timer that draws while the window system holds the loop, as Windows
    and macOS do while the user resizes a window. */
@@ -35,21 +39,35 @@ typedef struct {
   void *app;
   void (*on_frame)(void *app, zane_span events, double width, double height, double scale, double time);
   tessera_view view;
-  /* When the last frame began, in seconds. */
-  double began;
+  /* When the last frame began, in seconds, and the time of the next frame when no
+     event causes one before. */
+  double began, due;
   bool closed, drew;
 } window;
+
+/* When the next frame may be drawn: at once after an event, or at the time that
+   the app requested, but not too soon after the last frame. */
+static double next_frame(const window *w) {
+  return fmax(w->view.event_count > 0 ? 0.0 : w->due, w->began + SHORTEST_FRAME);
+}
+
+static bool is_due(const window *w) { return next_frame(w) <= puglGetTime(w->view.world); }
 
 static void frame(window *w) {
   tessera_view *v = &w->view;
   if (v->gpu == NULL || v->width == 0 || w->closed) return;
-  tessera_view_poll(v);
   zane_span span = {v->events, v->event_count};
   /* `on_frame` runs no event loop, so no event arrives until it returns. */
   v->event_count = 0;
   w->began = puglGetTime(v->world);
+  v->wake = INFINITY;
   w->on_frame(w->app, span, v->width / v->scale, v->height / v->scale, v->scale, w->began);
   w->drew = true;
+  /* When the window does not show this frame, the time of the next frame depends
+     on the GPU and not on the app: a hidden window would otherwise run its
+     animations without a pause. */
+  double retry = tessera_gpu_retry(v->gpu);
+  w->due = w->began + (isinf(retry) ? v->wake : retry);
   if (tessera_gpu_error(v->gpu) != NULL) w->closed = true;
 }
 
@@ -57,28 +75,50 @@ static PuglStatus on_event(PuglView *view, const PuglEvent *event) {
   window *w = puglGetHandle(view);
   switch (event->type) {
     case PUGL_UPDATE:
-      puglObscureView(view);
+      if (is_due(w)) puglObscureView(view);
       break;
     case PUGL_EXPOSE:
       frame(w);
       break;
     case PUGL_LOOP_ENTER:
-      puglStartTimer(view, RESIZE_TIMER, FRAME_PERIOD);
+      puglStartTimer(view, RESIZE_TIMER, POLL_PERIOD);
       break;
     case PUGL_LOOP_LEAVE:
       puglStopTimer(view, RESIZE_TIMER);
       break;
     case PUGL_TIMER:
-      if (event->timer.id == RESIZE_TIMER) frame(w);
+      if (event->timer.id != RESIZE_TIMER) break;
+      tessera_view_poll(&w->view);
+      if (is_due(w)) frame(w);
       break;
     case PUGL_CLOSE:
       w->closed = true;
       break;
     default:
-      tessera_view_event(&w->view, event);
+      if (tessera_view_event(&w->view, event)) w->due = 0.0;
       break;
   }
   return PUGL_SUCCESS;
+}
+
+/* Waits until an event arrives, but no longer than `seconds`. On X11 and Windows
+   `puglUpdate` would wait to the end also when an event arrives. */
+static void wait_for_event(tessera_view *v, double seconds) {
+#if defined(__APPLE__)
+  puglUpdate(v->world, fmin(seconds, POLL_PERIOD));
+#else
+  int milliseconds = (int)ceil(seconds * 1e3);
+#  if defined(_WIN32)
+  (void)v;
+  MsgWaitForMultipleObjectsEx(0, NULL, (DWORD)milliseconds, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+#  else
+  Display *display = puglGetNativeWorld(v->world);
+  /* `XPending` also sends the requests that Xlib holds back. */
+  if (XPending(display) > 0) return;
+  struct pollfd connection = {.fd = ConnectionNumber(display), .events = POLLIN};
+  poll(&connection, 1, milliseconds);
+#  endif
+#endif
 }
 
 /* Opens the window and runs it until the user closes it. Writes why it
@@ -91,14 +131,18 @@ static void run(window *w, tessera_windows *windows, const char *title, double w
   windows->window = v->gpu;
   windows->view = v;
   puglShow(v->view, PUGL_SHOW_RAISE);
-  /* Each update draws one frame, which waits for the display when it
-     presents. `wait` paces the loop where nothing else does. */
-  double wait = 0.0;
+  /* Whether a frame was due and pugl sent no `PUGL_EXPOSE`, as while the window is
+     hidden. An event ends that. */
+  bool stalled = false;
   while (!w->closed) {
+    tessera_view_poll(v);
+    double longest = tessera_view_is_waiting(v) ? POLL_PERIOD : LONGEST_WAIT;
+    double left = stalled ? longest : fmin(next_frame(w) - puglGetTime(v->world), longest);
     w->drew = false;
-    puglUpdate(v->world, wait);
-    double left = w->began + SHORTEST_FRAME - puglGetTime(v->world);
-    wait = !w->drew ? FRAME_PERIOD : left > 0.0 ? fmax(left, SHORTEST_WAIT) + EARLY_RETURN : 0.0;
+    if (left > 0.0) wait_for_event(v, left);
+    bool due = is_due(w);
+    puglUpdate(v->world, 0.0);
+    stalled = due && !w->drew;
   }
   windows->window = NULL;
   windows->view = NULL;
@@ -131,6 +175,8 @@ void tessera_ask(tessera_windows *windows, int32_t action, zane_bytes title, zan
   if (windows->view != NULL) tessera_view_ask(windows->view, action, title, name, folder, filters);
 }
 
-void tessera_respond(tessera_windows *windows, int32_t cursor, bool copied, zane_bytes text, bool paste) {
-  if (windows->view != NULL) tessera_view_respond(windows->view, cursor, copied, text, paste);
+void tessera_respond(tessera_windows *windows, int32_t cursor, bool copied, zane_bytes text, bool paste, double wake) {
+  if (windows->view == NULL) return;
+  windows->view->wake = wake;
+  tessera_view_respond(windows->view, cursor, copied, text, paste);
 }

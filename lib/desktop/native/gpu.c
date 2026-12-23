@@ -37,6 +37,9 @@ typedef struct {
   WGPUBindGroup group;
 } image_texture;
 
+/* The seconds until another try to draw into a surface that shows nothing. */
+#define HIDDEN_RETRY 0.1
+
 struct tessera_gpu {
   tessera_windows *windows;
   WGPUInstance instance;
@@ -63,8 +66,10 @@ struct tessera_gpu {
   glyph_slot *glyphs;
   size_t glyph_count, glyph_capacity;
   int atlas_x, atlas_y, atlas_row;
-  /* Whether the last frame found the surface lost. */
+  /* Whether the last frame found the surface lost, and when to draw again
+     (`tessera_gpu_retry`). */
   bool lost;
+  double retry;
   char error[TESSERA_ERROR];
 };
 
@@ -251,7 +256,7 @@ static WGPURenderPipeline new_pipeline(tessera_gpu *gpu) {
 }
 
 /* How frames reach the display. Fifo waits for the display, which paces the
-   desktop runner's loop. A host's timer paces an embedded view, and a wait
+   consecutive frames of the desktop runner. A host's timer paces an embedded view, and a wait
    would hold up the host's own window, so a mode that never waits comes
    first there. Mailbox shows whole frames only, and Immediate may tear. */
 static WGPUPresentMode choose_present_mode(const WGPUSurfaceCapabilities *can, bool paced) {
@@ -620,7 +625,10 @@ void tessera_gpu_resize(tessera_gpu *gpu, uint32_t width, uint32_t height) {
   wgpuSurfaceConfigure(gpu->surface, &c);
 }
 
+double tessera_gpu_retry(const tessera_gpu *gpu) { return gpu->retry; }
+
 void tessera_gpu_present(tessera_gpu *gpu, zane_span quads) {
+  gpu->retry = HIDDEN_RETRY;
   if (gpu->width == 0) return;
   WGPUSurfaceTexture current = WGPU_SURFACE_TEXTURE_INIT;
   wgpuSurfaceGetCurrentTexture(gpu->surface, &current);
@@ -630,17 +638,20 @@ void tessera_gpu_present(tessera_gpu *gpu, zane_span quads) {
     bool lost = current.status == WGPUSurfaceGetCurrentTextureStatus_Lost;
     if (lost && gpu->lost)
       report(gpu, "the GPU lost the window's surface", text(""));
-    else if (lost || current.status == WGPUSurfaceGetCurrentTextureStatus_Outdated)
+    else if (lost || current.status == WGPUSurfaceGetCurrentTextureStatus_Outdated) {
       /* The window changed under the surface. The next frame draws into a
          surface configured again. */
       tessera_gpu_resize(gpu, gpu->width, gpu->height);
+      gpu->retry = 0.0;
+    }
     else if (current.status == WGPUSurfaceGetCurrentTextureStatus_Error)
       report(gpu, "the GPU cannot draw into the window", text(""));
-    /* A timeout or a hidden window needs nothing: the next frame may draw. */
+    /* After a timeout, or for a hidden window, a later frame may draw. */
     gpu->lost = lost;
     return;
   }
   gpu->lost = false;
+  gpu->retry = INFINITY;
   WGPUTextureView view = wgpuTextureCreateView(current.texture, NULL);
   draw(gpu, view, (WGPUColor){0, 0, 0, 1}, quads, NULL, NULL);
   wgpuTextureViewRelease(view);
