@@ -122,65 +122,54 @@ A password field is a `TextField` that draws a dot for each character, and a sea
 | Widget | Purpose | Stage |
 | --- | --- | --- |
 | `Knob` | A value on an arc | exists |
-| `Fader` | A value on a line with a decibel scale, as in a mixer | 1 |
-| `XYPad` | Two values from one point on a surface | 1 |
-| `ParamToggle`, `ParamSelect` | A switch and a choice tied to a stepped parameter | 1 |
-| `ValueBox` | A parameter's value as text with its unit, to drag or to type | 1 |
-| `Envelope` | An attack, decay, sustain and release curve with points to drag | 2 |
-| `Keyboard` | Piano keys that play notes and show the held notes | 2 |
-| `PitchWheel`, `ModWheel` | Wheels beside a keyboard; the pitch wheel returns to its centre | 2 |
-| `ModRange` | A ring or a bar that sets how far a modulation moves a knob or a fader | 2 |
-| `MultiSlider` | Many vertical bars that one drag can draw over, as for harmonics | 2 |
-| `StepSequencer` | A grid of steps to switch on, each with a value | 2 |
-| `Curve` | A curve of points with adjustable bends, as for an LFO or a waveshaper | 2 |
-| `FilterCurve` | A frequency response with one draggable point per band, as in an equalizer | 2 |
-| `ParamList` | Every parameter in `ParamsKind.list` with a matching control, as a finished GUI for a new plugin | 2 |
-| `PresetBar` | The preset's name with buttons for the previous and the next preset | 2 |
-| `StripKnob` | A knob drawn from an image that holds one frame for each position; the widget moves the whole image so that `d!add` clips it to one frame. The GPU takes at most 8192 pixels a side, which limits the number of frames in one column | 3 |
-| `ModMatrix` | A table of modulation sources, targets and amounts | 3 |
-| `PianoRoll` | Notes on a grid of time and pitch | 3 |
+| `Fader` | A value on a line with a decibel scale, as in a mixer | exists |
+| `XYPad` | Two values from one point on a surface | exists |
+| `ParamToggle`, `ParamSelect` | A switch and a choice tied to a stepped parameter | exists |
+| `ValueBox` | A parameter's value as text with its unit, to drag or to type | exists |
+| `Envelope` | An attack, decay, sustain and release curve with points to drag | exists |
+| `Keyboard` | Piano keys that play notes and show the held notes | exists |
+| `PitchWheel`, `ModWheel` | Wheels beside a keyboard; the pitch wheel returns to its centre | exists |
+| `ModRange` | A ring or a bar that sets how far a modulation moves a knob or a fader | exists |
+| `MultiSlider` | Many vertical bars that one drag can draw over, as for harmonics | exists |
+| `StepSequencer` | A grid of steps to switch on, each with a value | exists |
+| `Curve` | A curve of points with adjustable bends, as for an LFO or a waveshaper | exists |
+| `FilterCurve` | A frequency response with one draggable point per band, as in an equalizer | exists |
+| `ParamList` | Every parameter in `ParamsKind.list` with a matching control, as a finished GUI for a new plugin | exists |
+| `PresetBar` | The preset's name with buttons for the previous and the next preset | exists |
+| `StripKnob` | A knob drawn from an image that holds one frame for each position; the widget moves the whole image so that `d!add` clips it to one frame. The GPU takes at most 8192 pixels a side, which limits the number of frames in one column | exists |
+| `ModMatrix` | A table of modulation sources, targets and amounts | exists |
+| `PianoRoll` | Notes on a grid of time and pitch | exists |
 
 ## 8. clap: displays
 
 | Widget | Purpose | Stage |
 | --- | --- | --- |
-| `Meter` | A level in decibels with a peak mark, for one or several channels | 1 |
-| `Marks` | Tick marks and labels around a knob or beside a fader | 1 |
-| `Led` | A light that shows a state, such as clipping | 1 |
-| `Plot` | The graph of a function, as for a waveshaper | 2 |
-| `ReductionMeter` | The gain that a compressor removes | 2 |
-| `Waveform` | A recorded sample's shape, with an optional position and selection | 2 |
-| `Scope` | The signal of the last moments | 2 |
-| `Spectrum` | The level of each frequency on a logarithmic scale | 2 |
-| `LoudnessMeter` | Loudness in LUFS | 3 |
-| `Goniometer` | The relation between the left and the right channel | 3 |
-| `Spectrogram` | The spectrum over time, as colours | 3 |
-| `Tuner` | The nearest note and the distance from it | 3 |
+| `Meter` | A level in decibels with a peak mark, for one or several channels | exists |
+| `Marks` | Tick marks and labels around a knob or beside a fader | exists |
+| `Led` | A light that shows a state, such as clipping | exists |
+| `Plot` | The graph of a function, as for a waveshaper | exists |
+| `ReductionMeter` | The gain that a compressor removes | exists |
+| `Waveform` | A recorded sample's shape, with an optional position and selection | exists |
+| `Scope` | The signal of the last moments | exists |
+| `Spectrum` | The level of each frequency on a logarithmic scale | exists |
+| `LoudnessMeter` | Loudness in LUFS | exists |
+| `Goniometer` | The relation between the left and the right channel | exists |
+| `Spectrogram` | The spectrum over time, as colours | exists |
+| `Tuner` | The nearest note and the distance from it | exists |
 
 ## 9. What the widgets share
 
-**Styles.** Each widget takes its look from a style (design §5.7): a kind lists the methods that the style declares, and the widget's type argument names the style's type. `Button`, `TextField`, `TextArea` and `Select` get their background from a `gui$Box` that the style returns. `Text` has no background. `gui$Theme` holds the colours and lengths that `gui$DefaultStyle` draws from. The widgets of `clap` will take styles the same way, with a default style of their own that also draws from a `gui$Theme`, because only the package that declares `gui$DefaultStyle` can add methods to it for a kind.
+**Styles.** Each widget takes its look from a style (design §5.7): a kind lists the methods that the style declares, and the widget's type argument names the style's type. `Button`, `TextField`, `TextArea` and `Select` get their background from a `gui$Box` that the style returns. `Text` has no background. `gui$Theme` holds the colours and lengths that `gui$DefaultStyle` draws from. The widgets of `clap` take styles the same way. Their default style, `widgets$AudioStyle`, also draws from a `gui$Theme`. It is a type of its own because only the package that declares `gui$DefaultStyle` can add methods to it for a kind.
 
 **Audio values.** The audio controls hold a value from 0 to 1, and a scale maps it to the parameter's unit: linear, stepped, decibels, or frequency on a logarithmic axis. `Knob`, `Fader`, `ValueBox`, `Spectrum` and `FilterCurve` share the scales. Each control also offers fine movement with Shift, a reset with a double-click, and steps with the wheel.
 
-## 10. Features the widgets need first
+## 10. Features that are missing
 
 | Missing feature | Needed by |
 | --- | --- |
-| Gesture events in `clap`, which mark a drag's start and end; design §7.2 of `clap` defers them | Every control tied to a parameter |
 | The OS's dialog for opening and saving a file | `PresetBar`, samplers |
-| Values from the audio thread to the GUI; `ParamsKind` carries parameters alone | Every display in §8 |
 
-One part still needs a design decision before the displays of `clap` start:
-
-- **Audio data for displays.** The audio thread must hand levels and samples to the GUI without waiting. `clap` needs a new requirement for it beside `params` and `show`.
-
-## 11. Order of work
-
-1. Give clap's `Knob` a style, and add gestures and audio data to `clap`.
-2. Add the widgets of `clap`, in the order of their stages.
-
-## 12. Research
+## 11. Research
 
 | Source | Status |
 | --- | --- |
