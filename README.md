@@ -59,6 +59,22 @@ The imports name tessera by the key that the program's `zane.coda` gives it.
 
 The runner works on Linux with X11 and on macOS, both on x86-64 and ARM64, and on Windows on x86-64.
 
+## Example application
+
+[`bin/tasks`](bin/tasks) is a task list in a window. The user adds tasks, checks them off, filters them and switches between a dark and a light theme:
+
+![The task list with four tasks, two of them done](docs/tasks.png)
+
+[`main.zn`](bin/tasks/main.zn) holds the app type: it lays out the window with the `layout` package, moves the keyboard focus with Tab and restyles every widget when the user changes the theme. [`list.zn`](bin/tasks/list.zn) holds the rows of the list and a widget that the program defines itself, `RemoveButton`. The program keeps the tasks in memory alone, so closing the window discards them.
+
+`zane` builds and runs it from a checkout of this repository, after the setup in [Building and testing](#building-and-testing):
+
+```sh
+zane run tasks
+```
+
+The example lies in the same project as the library, so it imports `gui`. A program in a project of its own imports `tessera.gui`, as in the section above.
+
 ## Styling widgets
 
 A style is a value whose type declares what the widget draws with. `gui$Button[S ButtonStyle]` holds one, and so do `gui$Toggle` and `gui$TextField`. A widget built without a style takes `gui$DefaultStyle`, so the type of `gui$Button("Play")` is `gui$Button[gui$DefaultStyle]`.

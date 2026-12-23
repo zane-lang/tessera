@@ -1,0 +1,141 @@
+package tasks;
+
+import std.core$;
+import gui$;
+import layout;
+
+/// One task, drawn as a row: a check box with the task's title, and a button
+/// that removes the task.
+type Task = struct {
+	check Checkbox[DefaultStyle];
+	remove RemoveButton;
+}
+
+Task(title String, done Bool) => init{ check = Checkbox(title, done); remove = RemoveButton(); }
+
+Drawn draw(this Task, size Size, input Input) mut {
+	free Constraints = Constraints.loose(size);
+	sizes List[Size] = List([Size(Px(Float(0)), this.check:size(free).height), this.remove:size(free)]);
+	row layout$Flex = layout$Flex.row(8, List([Float(1), Float(0)]), layout$Align.center);
+	inside Rect = layout$Inset(Insets(12, 0)):layout$place(size, size);
+	cells List[Rect] = row:layout$place(inside:size(), sizes);
+	inner Input = input:within(inside);
+	check Drawn = this.check!draw(cells[1]:size(), inner:within(cells[1]));
+	opacity Float = Float(1);
+	if(this.check.on) {
+		opacity = Float(0.55);
+	}
+	content Drawn();
+	content!add(cells[1], check, opacity);
+	content!add(cells[2], this.remove!draw(cells[2]:size(), inner:within(cells[2])));
+	theme Theme = this.check.style.theme;
+	d Drawn();
+	// The row leaves 4 logical pixels free below it, between it and the next.
+	d!rect(Rect(0, 0, size.width, size.height - Px(Float(4))), Radii(theme.radius), theme.surface);
+	d!add(Rect(inside.x, inside.y - Px(Float(2)), inside:size()), content);
+	return d;
+}
+
+Unit restyle(this Task, style DefaultStyle) mut {
+	this.check.style = style;
+	this.remove.ink = style:ink(State{});
+	return Unit();
+}
+
+/// A widget of the program's own: a cross that acts as a button. It has the
+/// `size` and `draw` methods that every widget has.
+type RemoveButton = struct {
+	ink Color;
+	clicked Bool;
+	_click Clickable;
+}
+
+RemoveButton() => init{ ink = Theme.dark.ink; clicked = Bool(false); _click = Clickable(); }
+
+Size size(this RemoveButton, c Constraints) => c:fit(Size(20, 20));
+
+Drawn draw(this RemoveButton, size Size, input Input) mut {
+	r Rect = Rect(0, 0, size);
+	this._click!update(r, input);
+	this.clicked = this._click.clicked;
+	opacity Float = Float(0.4);
+	if(this._click.hovered) {
+		opacity = Float(1);
+	}
+	d Drawn();
+	d!cursor(r, Cursor.hand);
+	d!symbol(Symbol.cross, r:inset(4), this.ink:fade(opacity));
+	return d;
+}
+
+/// The tasks, and the rows that a `gui$VirtualList` shows of them. The methods
+/// `rowCount` and `drawRow` make the type a `gui$RowSet`.
+type TaskRows = struct {
+	tasks List[Task];
+	// The numbers of the tasks that pass the filter, one for each row.
+	_shown List[Int];
+	// The number of the task whose button the user clicked in this frame, or 0.
+	_marked Int;
+}
+
+TaskRows(tasks List[Task]) => init{ tasks; _shown = List(Int); _marked = Int(0); }
+
+Int rowCount(this TaskRows) => this._shown:size();
+
+Drawn drawRow(this TaskRows, row Int, size Size, input Input) mut {
+	number Int = this._shown[row];
+	task Task = this.tasks[number];
+	drawn Drawn = task!draw(size, input);
+	this.tasks[number] = task;
+	if(task.remove.clicked) {
+		this._marked = number;
+	}
+	return drawn;
+}
+
+/// Shows the tasks that the option `filter` picks: 1 for all tasks, 2 for the
+/// open ones and 3 for the done ones.
+Unit show(this TaskRows, filter Int) mut {
+	this._shown = List(Int);
+	loop(this.tasks:size()) {
+		(i);
+		done Bool = this.tasks[i].check.on;
+		if(filter == 1 or filter == 2 and ~done or filter == 3 and done) {
+			this._shown!push(i);
+		}
+	}
+	return Unit();
+}
+
+Unit add(this TaskRows, task Task) mut {
+	this.tasks!push(task);
+	return Unit();
+}
+
+/// Removes the task whose button the user clicked in this frame. The removal
+/// waits until the list has drawn every row, because it renumbers the tasks.
+Unit removeMarked(this TaskRows) mut {
+	number Int = this._marked;
+	if(0 < number) {
+		this.tasks!remove(number);
+		this._marked = Int(0);
+	}
+	return Unit();
+}
+
+Int doneCount(this TaskRows) => this.tasks:filter(Bool(task Task) => task.check.on):size();
+
+Unit removeDone(this TaskRows) mut {
+	this.tasks = this.tasks:filter(Bool(task Task) => ~task.check.on);
+	return Unit();
+}
+
+Unit restyle(this TaskRows, style DefaultStyle) mut {
+	loop(this.tasks:size()) {
+		(i);
+		task Task = this.tasks[i];
+		task!restyle(style);
+		this.tasks[i] = task;
+	}
+	return Unit();
+}
