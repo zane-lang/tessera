@@ -287,8 +287,9 @@ Size size(this Embedded) => this._size;
 
 /// Whether the view needs a frame at `time`, on the clock of `input`: it has an
 /// event, or does not show its last drawing at its size, or that drawing asked
-/// for a frame by then with `gui$animate` or `gui$wake`. A program whose own state
-/// changed, such as a value that the host automates, draws without asking.
+/// for a frame by then with `gui$animate` or `gui$wake`. The view cannot see a
+/// change of the program's own state, such as a value that the host automates, so
+/// the program calls `input` and `draw` after one whatever `isDue` returns.
 /// Returns false while the view is closed or hidden.
 Bool isDue(this Embedded, time Float) mut => Bool(this._view!_isDue(@primitives$Bool(this._due <= time)));
 

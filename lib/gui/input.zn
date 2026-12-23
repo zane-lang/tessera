@@ -152,7 +152,7 @@ _Popup(rect Rect, modal Bool, opened Float) => init{ rect; modal; opened; }
 /// A frame's input without popups, in a window without bounds, as for a test.
 /// `pointer` is the pointer's position when the frame began, and the motions
 /// in `events` move it from there. `time` is the frame's timestamp and `delta`
-/// the time since the previous frame, both in seconds. A runner makes its
+/// the result of `Input.delta`, both in seconds. A runner makes its
 /// inputs with a `Session`.
 Input(pointer Point, events List[Event], time Float, delta Float) =>
 	Input._shown(pointer, events, time, delta, Modifiers{}, Size(unbounded, unbounded), List(_Popup));

@@ -189,7 +189,7 @@ Unit _walk(this _Survey, d Drawn, at _Place) mut {
 	return Unit();
 }
 
-// Collects from the popups from number `first`, as `_Flat` adds them. A popup
+// Collects from the popups from number `first`, as `_flattenAll` adds them. A popup
 // covers the pointer shapes beneath it.
 Unit _popupsFrom(this _Survey, first Int) mut {
 	last Int = this.popups:size();

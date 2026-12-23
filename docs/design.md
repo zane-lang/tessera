@@ -440,7 +440,7 @@ if(this.dialog.picked) {
 
 `FileQuery.open`, `openMany`, `folder` and `save` make the four questions. The dialog returns paths, and the program reads and writes the files itself.
 
-The dialog stays open while the frames go on. A frame may not wait for it, because the host of a plugin runs other windows on the same thread. The dialog's answer is therefore an event, `picked`. It holds the paths, or no path after the user cancelled the dialog. When the system shows no dialog, it holds the reason, which `FileDialog` keeps in `failure`.
+The dialog stays open until the user answers it, while the window keeps handling events. A frame may not wait for it, because the host of a plugin runs other windows on the same thread. The dialog's answer is therefore an event, `picked`. It holds the paths, or no path after the user cancelled the dialog. When the system shows no dialog, it holds the reason, which `FileDialog` keeps in `failure`.
 
 Every widget receives `picked`, and a `FileDialog` takes it only after its own request. The answer therefore has to belong to one request, so the window has at most one dialog. `gui$Session` keeps presses, the wheel, keys, pasted text and dropped files from the widgets between the request and the answer. The user can then click no button that opens a second dialog. Motions and releases still arrive, so a drag ends.
 
@@ -542,7 +542,7 @@ A host-format library draws the app in the host's window with an **embedded view
 | `view!input(time)`, `view:size()` | the `gui$Input` with every event since the last call, and the size that belongs to it |
 | `view!draw(d)` | draws a `gui$Drawn` into the view. Aborts with the reason when the GPU fails |
 
-The host owns the event loop and calls the library on a timer. At each tick, the library calls `view!isDue(time)`, and calls `input`, the app's `frame` and `draw` only when the result is true. When the host changed the app's state, for example by automating a parameter, the library draws a frame without asking. `open` waits until the GPU is ready. `draw` presents a frame without waiting for the display where the GPU offers such a mode, because several plugins share the host's main thread and each wait would hold up all of them. Where the GPU offers none, `draw` waits for the display. The desktop runner does wait, which paces its consecutive frames (§6.1).
+The host owns the event loop and calls the library on a timer. At each tick, the library calls `view!isDue(time)`, and calls `input`, the app's `frame` and `draw` only when the result is true. The view cannot see that the host changed the app's state, for example by automating a parameter, so after such a change the library makes the three calls whatever `isDue` returns. `open` waits until the GPU is ready. `draw` presents a frame without waiting for the display where the GPU offers such a mode, because several plugins share the host's main thread and each wait would hold up all of them. Where the GPU offers none, `draw` waits for the display. The desktop runner does wait, which paces its consecutive frames (§6.1).
 
 The view's C code queues pugl's events in C, and `input` reads the queue. On X11 the events arrive when `isDue` or `input` asks pugl for them, and on Windows and macOS also between two calls, when the host's loop hands them to the view. No C code calls back into Zane, so the view needs no callback context, unlike the runner's loop.
 
