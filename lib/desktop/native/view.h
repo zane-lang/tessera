@@ -51,7 +51,8 @@ bool tessera_view_connect(tessera_view *v, PuglWorldType type, void *handle, Pug
 bool tessera_view_open(tessera_view *v, tessera_windows *windows, double width, double height, bool paced, char *error);
 
 /* Handles the events that a window and an embedded view share: a new size,
-   and the pointer, wheel, key and text events. */
+   the pointer, wheel, key and text events, pasted text, dropped files and the
+   loss of the focus. */
 void tessera_view_event(tessera_view *v, const PuglEvent *event);
 
 /* The text of the last paste, and the URIs of the last drop, which Zane

@@ -258,7 +258,7 @@ State that spans frames lives in the widget structs:
 
 ### 5.1 The core library interprets no events
 
-The core of the library (`gui$Input`, `gui$Drawn` and the runners) interprets nothing. `gui$Input` carries the window's raw events exactly as they arrive: key presses, text input, mouse buttons, movement and wheel. A widget sees every event its parent passes on: `within` only shifts positions, and `outside` holds back what a popup covers (§5.2). Helpers such as `input:pressedIn(r)` are only queries over those events and store no state.
+The core of the library (`gui$Input`, `gui$Drawn` and the runners) interprets nothing. `gui$Input` carries the window's raw events exactly as they arrive: key presses, modifier keys, typed and pasted text, mouse buttons, movement, wheel and dropped files. A widget sees every event its parent passes on: `within` only shifts positions, and `outside` holds back what a popup covers (§5.2). Helpers such as `input:pressedIn(r)` are only queries over those events and store no state.
 
 Widgets interpret events, each by its own rules. A text field's `draw` method marks the field focused when a click lands inside it and then takes the following key presses. A knob's `draw` method starts a drag on a press. Tab is an ordinary key: a text field ignores it, and a form moves the focus between its controls with `input:tab(focused)` (§5.6). Focus stays consistent without global bookkeeping, because each text field drops its focus when a click lands outside it.
 
@@ -585,7 +585,7 @@ The toolchain compiles only C17 from source ([`ffi.md`](https://github.com/zane-
 
 ### 8.1 The CPU renderer
 
-`gui$CpuRenderer` flattens a `gui$Drawn` into one list of primitives in window coordinates, each with its clip rectangle, and draws each primitive except a glyph from a signed distance: a rounded rectangle, an ellipse, a stroked arc and a line segment, with gradients and images as paints over them. For each of these shapes, a pixel's coverage is the part of a one-pixel ramp across the edge that lies inside the shape. A shadow is a rounded rectangle whose coverage falls off smoothly across its blur width instead, and a pixel is clipped by whether its centre lies inside the clip rectangle. The WebGPU renderer (§8.2) evaluates the same distances, so the two renderers draw the same edges.
+`gui$CpuRenderer` flattens a `gui$Drawn` into one list of primitives in window coordinates, each with its clip rectangle, and draws each primitive except a glyph and a strip from a signed distance: a rounded rectangle, an ellipse, a stroked arc and a line segment, with gradients and images as paints over them. For each of these shapes, a pixel's coverage is the part of a one-pixel ramp across the edge that lies inside the shape. A strip, one piece of a filled area (`d!area`), is covered as far as the pixel lies between its upper and its lower edge. A shadow is a rounded rectangle whose coverage falls off smoothly across its blur width instead, and a pixel is clipped by whether its centre lies inside the clip rectangle. The WebGPU renderer (§8.2) evaluates the same distances, so the two renderers draw the same edges.
 
 A glyph's coverage comes from `stb_truetype` instead, for a size of at most 8192 physical pixels per em; a larger glyph does not draw. The renderer moves the baseline to the nearest pixel edge, which keeps horizontal stems sharp, and moves the glyph to the nearest quarter of a pixel along the line, so the WebGPU renderer keeps at most four images of a glyph at one size.
 
