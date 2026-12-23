@@ -25,12 +25,13 @@ Float after(this gui$Session, d gui$Drawn, events List[gui$Event], time Float, s
 	return this!gui$paced(same, this!gui$shown(d).wake);
 }
 
-// A session whose picture `d` rests since the time 0.03.
+// A session whose picture `d` has not changed since the time -0.1, and whose last
+// frame ran at 0.03.
 gui$Session resting(d gui$Drawn) {
 	session gui$Session();
-	session!after(d, Float(0), Bool(false));
-	session!after(d, Float(0.01), Bool(true));
-	session!after(d, Float(0.02), Bool(true));
+	session!after(d, ~Float(0.1), Bool(false));
+	session!after(d, ~Float(0.05), Bool(true));
+	session!after(d, Float(0), Bool(true));
 	session!after(d, Float(0.03), Bool(true));
 	return session;
 }
@@ -53,23 +54,24 @@ Unit rests(this Checks) mut {
 	session gui$Session();
 	this!check(session!after(still, Float(0), no) == 0.0, "a frame follows the first at once");
 	this!check(session!after(still, Float(0.01), yes) == 0.0, "a frame follows one unchanged frame at once");
-	this!check(session!after(still, Float(0.02), yes) == 0.1, "a check follows two unchanged frames");
-	this!check(session!after(still, Float(0.12), yes) == 0.1, "the checks go on");
-	this!check(session!after(still, Float(0.22), no) == 0.0, "a frame follows a changed picture at once");
-	session!after(still, Float(0.23), yes);
-	this!check(session!after(still, Float(0.24), yes) == 0.1, "a picture that stops to change rests");
-	this!check(session!after(still, motion, Float(0.25), yes) == 0.0, "a frame follows an event at once");
-	this!check(session!after(still, Float(0.26), yes) == 0.0, "two unchanged frames follow an event");
-	this!check(session!after(still, Float(0.27), yes) == 0.1, "a picture rests after an event");
-	session!gui$input(none, gui$Size(200, 220), Float(0.3));
+	this!check(session!after(still, Float(0.09), yes) == 0.0, "a picture that changed less than a tenth of a second ago does not rest");
+	this!check(session!after(still, Float(0.11), yes) == 0.1, "a check follows a tenth of a second without a change");
+	this!check(session!after(still, Float(0.21), yes) == 0.1, "the checks go on");
+	this!check(session!after(still, Float(0.31), no) == 0.0, "a frame follows a changed picture at once");
+	this!check(session!after(still, Float(0.5), yes) == 0.0, "one late frame without a change makes no rest");
+	this!check(session!after(still, Float(0.51), yes) == 0.1, "a picture that stops to change rests");
+	this!check(session!after(still, motion, Float(0.52), yes) == 0.0, "a frame follows an event at once");
+	this!check(session!after(still, Float(0.6), yes) == 0.0, "frames follow an event for a tenth of a second");
+	this!check(session!after(still, Float(0.63), yes) == 0.1, "a picture rests after an event");
+	session!gui$input(none, gui$Size(200, 220), Float(0.7));
 	this!check(session!gui$paced(yes, session!gui$shown(still).wake) == 0.0, "a frame follows a new size at once");
 	popped gui$Drawn = still;
 	popped!gui$overlay(gui$Rect(0, 0, 10, 10), gui$Drawn());
 	session = resting(still);
 	this!check(session!after(popped, Float(0.1), yes) == 0.0, "a frame follows a popup that opens at once");
-	session!after(popped, Float(0.11), yes);
-	this!check(session!after(popped, Float(0.12), yes) == 0.1, "a popup that stays rests");
-	this!check(session!after(still, Float(0.13), yes) == 0.0, "a frame follows a popup that closes at once");
+	session!after(popped, Float(0.15), yes);
+	this!check(session!after(popped, Float(0.21), yes) == 0.1, "a popup that stays rests");
+	this!check(session!after(still, Float(0.22), yes) == 0.0, "a frame follows a popup that closes at once");
 
 	// The requests of a picture that rests.
 	soon gui$Drawn = still;
@@ -83,6 +85,29 @@ Unit rests(this Checks) mut {
 	this!check(session!after(later, Float(0.2), yes) == 0.1, "a request after the next check leaves the check");
 	this!check(session!after(now, Float(0.3), yes) == 0.0, "a request for a frame at once counts");
 	this!check(session!after(soon, Float(0.4), no) == 0.0, "a changed picture does not wait for a request");
+
+	// A display with 144 frames a second. The edges of a box lie on whole pixels, so
+	// a box that grows by 40 pixels a second shows each picture for several frames.
+	growing gui$Session();
+	moment Float = Float(0);
+	width Float = Float(10);
+	reached Float = Float(0);
+	changed Float = Float(0);
+	longest Float = Float(0);
+	loop(140) {
+		width = width + 40.0 * growing!gui$input(none, window, moment):gui$delta();
+		box gui$Drawn();
+		box!gui$rect(gui$Rect(0, 0, gui$Px(width), 20), ink());
+		edge Float = box:gui$primitives(Float(1))[1].x1;
+		same Bool = edge == reached;
+		if(~same) {
+			longest = math$max(longest, moment - changed);
+			changed = moment;
+			reached = edge;
+		}
+		moment = moment + math$max(growing!gui$paced(same, growing!gui$shown(box).wake), Float(1) / Float(144));
+	}
+	this!check(longest < 0.035, "an edge that moves slowly takes a step every 25 milliseconds, not after " + String(longest) + " seconds");
 
 	// The time.
 	session = gui$Session();
@@ -113,7 +138,7 @@ Unit rests(this Checks) mut {
 	checked gui$Session();
 	added = Float(0);
 	time Float = Float(0);
-	loop(20) {
+	loop(50) {
 		added = added + checked!gui$input(none, window, time):gui$delta();
 		time = time + checked!gui$paced(yes, checked!gui$shown(still).wake) + 0.004;
 	}

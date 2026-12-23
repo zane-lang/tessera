@@ -99,7 +99,7 @@ Unit?String run(this Desktop, widget W Widget, title String) mut {
 /// closes it. `widget` is the main widget, which fills the window: the runner
 /// calls its `draw` with the window's size, and never calls its `size`. The
 /// runner calls `draw` after each event, while the user resizes the window, and
-/// as long as each frame changes the picture. After two frames in a row without
+/// as long as each frame changes the picture. After a tenth of a second without
 /// a change, it calls `draw` every tenth of a second, or sooner after a
 /// `gui$wake`. The GPU draws a frame only when its picture differs from the
 /// picture that the window shows, so a widget requests no frame for an

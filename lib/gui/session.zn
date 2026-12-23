@@ -26,12 +26,17 @@ type Session = struct {
 	// The number of frames in a row that had none of these and the same picture as
 	// the frame before.
 	_quiet Int;
+	// The time of the last frame that had one of these or a new picture.
+	_changed Float;
 }
 
-// The number of unchanged frames in a row after which the picture rests.
+// The least number of unchanged frames in a row before the picture rests, so one
+// frame that comes late makes no rest.
 Int _restAfter() => Int(2);
 
-// The seconds from one check of a resting picture to the next.
+// The seconds without a change after which the picture rests, and the seconds from
+// one check of a resting picture to the next. An edge that moves slowly stays on
+// the same pixel for several frames, which are no rest.
 Float _checkAfter() => Float(0.1);
 
 // The most time that a check passes to the widgets. A check may come later than
@@ -44,7 +49,7 @@ Float _longestCheck() => Float(0.2);
 // display that shows 60 a second.
 Float _firstStep() => Float(1) / Float(60);
 
-Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _releases = _Releases(); _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); _window = Size(0, 0); _stirred = Bool(true); _quiet = Int(0); }
+Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _releases = _Releases(); _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); _window = Size(0, 0); _stirred = Bool(true); _quiet = Int(0); _changed = Float(0); }
 
 /// A new session for the same widgets, as for a window that closed and opens
 /// again. A press that a widget still holds from the old window ends.
@@ -88,11 +93,15 @@ Input input(this Session, events List[Event], window Size, time Float) mut {
 
 // The delta of a frame that begins `gap` seconds after the previous frame.
 Float _passed(this Session, gap Float) {
-	if(this._quiet < _restAfter()) {
-		return gap;
+	if(this:_isResting()) {
+		return math$min(gap, _longestCheck());
 	}
-	return math$min(gap, _longestCheck());
+	return gap;
 }
+
+// Whether the picture rested after the last frame.
+Bool _isResting(this Session) =>
+	~(this._quiet < _restAfter()) and ~(this._time - this._changed < _checkAfter());
 
 // The events of `events` that reach the widgets while a file dialog may be open.
 List[Event] _admitted(this Session, events List[Event]) mut {
@@ -143,17 +152,19 @@ Requests shown(this Session, d Drawn) mut {
 /// picture before, and `wake` is the widgets' request. The next frame
 /// follows at once after a new picture, an event, a new window size or a change of
 /// the popups, because a widget that drew before the change shows it only then.
-/// After two frames in a row without any of these, the picture rests: the next
+/// After a tenth of a second without any of these, and at least two frames, the
+/// picture rests: the next
 /// frame follows after `wake`, and after a tenth of a second at the latest.
 Float paced(this Session, same Bool, wake Float) mut {
 	this._quiet = this._quiet + 1;
 	if(~same or this._stirred) {
 		this._quiet = Int(0);
+		this._changed = this._time;
 	}
-	if(this._quiet < _restAfter()) {
-		return Float(0);
+	if(this:_isResting()) {
+		return math$min(wake, _checkAfter());
 	}
-	return math$min(wake, _checkAfter());
+	return Float(0);
 }
 
 Bool _samePopups(a List[_Popup], b List[_Popup]) {
