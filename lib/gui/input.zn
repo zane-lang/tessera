@@ -127,10 +127,10 @@ type Input = struct {
 	_modifiers Modifiers;
 	// The modifier keys before the first event of the frame.
 	_before Modifiers;
-	// How many releases of a mouse button the session had seen before the first
+	// The releases of the mouse buttons that the session had seen before the first
 	// event of the frame and after the last event (`_missed`).
-	_releases Int;
-	_releasesAfter Int;
+	_releases _Releases;
+	_releasesAfter _Releases;
 	// The widget's origin and scale in the window, and the window's size.
 	_origin Point;
 	_scale Float;
@@ -176,7 +176,7 @@ Input._shown(pointer Point, events List[Event], time Float, delta Float, modifie
 }
 
 Input._made(events List[Event], from Point, to Point, covered Bool, time Float, delta Float, modifiers Modifiers, origin Point, window Size, all List[Event], popups List[_Popup]) =>
-	init{ events; _from = from; _to = to; _covered = covered; _time = time; _delta = delta; _modifiers = modifiers; _before = modifiers; _releases = Int(0); _releasesAfter = Int(0); _origin = origin; _scale = Float(1); _window = window; _all = all; _popups = popups; }
+	init{ events; _from = from; _to = to; _covered = covered; _time = time; _delta = delta; _modifiers = modifiers; _before = modifiers; _releases = _Releases(); _releasesAfter = _Releases(); _origin = origin; _scale = Float(1); _window = window; _all = all; _popups = popups; }
 
 // The input that the popups after number `last` leave to the widgets beneath
 // them. `this` is in the window's coordinates.
@@ -219,17 +219,45 @@ Modifiers _heldAfter(e Event, held Modifiers) => match (e) {
 	[motion, press, release, wheel, key, text, paste, drop, picked] => held;
 }
 
-// Whether the user let go of a mouse button while the widget received no input,
-// as in a container that leaves the widget undrawn. `seen` is the
-// `_releasesAfter` of the last input that the widget received. A widget
-// that holds a press then drops it, because the user may have ended that press.
-// An input that no session made counts no releases, and so never misses one.
-Bool _missed(this Input, seen Int) => ~(this._releases == seen);
-
-Bool _isRelease(e Event) => match (e) {
-	release => Bool(true);
-	[motion, press, wheel, key, text, paste, modifiers, drop, picked] => Bool(false);
+// How many times the user let go of each mouse button.
+type _Releases = struct {
+	left Int;
+	right Int;
+	middle Int;
 }
+
+_Releases() => init{ left = Int(0); right = Int(0); middle = Int(0); }
+
+Int _of(this _Releases, button MouseButton) => match (button) {
+	left => this.left;
+	right => this.right;
+	middle => this.middle;
+}
+
+// Counts `e` when it is a release.
+Unit _count(this _Releases, e Event) mut => match (e) {
+	c release {
+		if(c.button == MouseButton.left) {
+			this.left = this.left + 1;
+		}
+		if(c.button == MouseButton.right) {
+			this.right = this.right + 1;
+		}
+		if(c.button == MouseButton.middle) {
+			this.middle = this.middle + 1;
+		}
+		return Unit();
+	}
+	[motion, press, wheel, key, text, paste, modifiers, drop, picked] => Unit();
+}
+
+// Whether the user let go of `button` while the widget received no input, as in
+// a container that leaves the widget undrawn. `seen` is the `_releasesAfter` of
+// the last input that the widget received. A widget that holds a press then
+// drops it, because the user may have ended that press. An input that no
+// session made counts no releases, so a widget that receives only such inputs
+// never misses a release.
+Bool _missed(this Input, seen _Releases, button MouseButton) => ~(this._releases:_of(button) == seen:_of(button));
 
 /// The input for a child at `r`: every position shifted by the top-left
 /// corner of `r`. No event is dropped, so a drag that leaves the child

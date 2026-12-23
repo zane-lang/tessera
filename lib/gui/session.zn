@@ -10,7 +10,7 @@ import std.core$;
 type Session = struct {
 	_pointer Point;
 	_modifiers Modifiers;
-	_releases Int;
+	_releases _Releases;
 	_time Float;
 	// Whether a frame has run, so `_time` holds its time.
 	_timed Bool;
@@ -19,13 +19,15 @@ type Session = struct {
 	_asking Bool;
 }
 
-Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _releases = Int(0); _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); }
+Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _releases = _Releases(); _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); }
 
 /// A new session for the same widgets, as for a window that closed and opens
 /// again. A press that a widget still holds from the old window ends.
 Session restarted(this Session) {
 	fresh Session();
-	fresh._releases = this._releases + 1;
+	fresh._releases.left = this._releases.left + 1;
+	fresh._releases.right = this._releases.right + 1;
+	fresh._releases.middle = this._releases.middle + 1;
 	return fresh;
 }
 
@@ -45,9 +47,7 @@ Input input(this Session, events List[Event], window Size, time Float) mut {
 	input._releases = this._releases;
 	in(admitted) {
 		(e);
-		if(_isRelease(e)) {
-			this._releases = this._releases + 1;
-		}
+		this._releases!_count(e);
 	}
 	input._releasesAfter = this._releases;
 	this._pointer = input:pointer();

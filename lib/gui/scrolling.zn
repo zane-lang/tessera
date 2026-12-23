@@ -334,10 +334,10 @@ type Zoom[W Widget] = struct {
 	_button MouseButton;
 	_at Point;
 	// The releases that the last input counted (`Input._missed`).
-	_seen Int;
+	_seen _Releases;
 }
 
-Zoom[W](content W Widget) => init{ content; offset = Point(0, 0); scale = Float(1); smallest = Float(0.1); largest = Float(10); grabs = Bool(true); _panning = Bool(false); _button = MouseButton.left; _at = Point(0, 0); _seen = Int(0); }
+Zoom[W](content W Widget) => init{ content; offset = Point(0, 0); scale = Float(1); smallest = Float(0.1); largest = Float(10); grabs = Bool(true); _panning = Bool(false); _button = MouseButton.left; _at = Point(0, 0); _seen = _Releases(); }
 
 /// Zooms by the factor `by` around the point `center` of the window.
 Unit zoom(this Zoom[W Widget], by Float, center Point) mut {
@@ -383,7 +383,7 @@ Unit _pan(this Zoom[W Widget], e Event, view Rect) mut => match (e) {
 
 Drawn draw(this Zoom[W Widget], size Size, input Input) mut {
 	view Rect = Rect(0, 0, size);
-	this._panning = this._panning and ~input:_missed(this._seen);
+	this._panning = this._panning and ~input:_missed(this._seen, this._button);
 	this._seen = input._releasesAfter;
 	in(input.events) {
 		(e);

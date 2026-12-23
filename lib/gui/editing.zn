@@ -14,14 +14,14 @@ type _Editor = struct {
 	// The pointer selects text.
 	selecting Bool;
 	// The releases that the last input counted (`Input._missed`).
-	seen Int;
+	seen _Releases;
 	// The clipboard requests of this frame.
 	asks Drawn;
 	// Whether Enter and a pasted line feed start a new line.
 	lines Bool;
 }
 
-_Editor(text String, lines Bool) => init{ text; cursor = text:byteCount(); anchor = text:byteCount(); selecting = Bool(false); seen = Int(0); asks = Drawn(); lines; }
+_Editor(text String, lines Bool) => init{ text; cursor = text:byteCount(); anchor = text:byteCount(); selecting = Bool(false); seen = _Releases(); asks = Drawn(); lines; }
 
 // Starts a frame with `text`, which the program may have replaced since the
 // last frame.
@@ -35,7 +35,7 @@ Unit begin(this _Editor, text String) mut {
 
 // Starts a frame with `text` and the frame's input.
 Unit begin(this _Editor, text String, input Input) mut {
-	this.selecting = this.selecting and ~input:_missed(this.seen);
+	this.selecting = this.selecting and ~input:_missed(this.seen, MouseButton.left);
 	this.seen = input._releasesAfter;
 	return this!begin(text);
 }

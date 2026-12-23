@@ -376,7 +376,7 @@ this.save.focused = next == 2;
 
 `gui$Clickable` and `gui$Draggable` hold the state of a click and of a drag. They draw nothing: a widget holds one, calls `update(r, input)` once per frame, and reads its fields, such as `clicked`, `held` and `moved`. `gui$Click` counts the clicks in a row, so a widget finds a double-click in `count`.
 
-A container may leave a widget undrawn while the user holds the button, as `VirtualList` does with a row that scrolls away, and the widget then receives no release. The input therefore counts the releases that the window reported. `Clickable` and `Draggable` compare that count with the count of the last input they received, and forget a press or a drag when it has grown in between. A widget that uses them needs no help from its container.
+A container may leave a widget undrawn while the user holds the button, as `VirtualList` does with a row that scrolls away, and the widget then receives no release. A `gui$Session` therefore counts the releases of each button, and its inputs carry the counts. `Clickable` and `Draggable` compare the count of the left button with the count in the last input they received, and forget a press or a drag when it has grown in between. A widget that uses them needs no help from its container. An input that a test builds without a session counts no releases.
 
 `gui` ships the widgets that programs of every kind use. Controls for audio, such as knobs, live in the `widgets` package of [`clap`](https://github.com/zane-lang/clap). The knobs in this document's examples are widgets that the example's own program defines.
 

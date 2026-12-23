@@ -15,16 +15,16 @@ type Clickable = struct {
 	held Bool;
 	_pressed Bool;
 	// The releases that the last input counted (`Input._missed`).
-	_seen Int;
+	_seen _Releases;
 }
 
-Clickable() => init{ clicked = Bool(false); hovered = Bool(false); held = Bool(false); _pressed = Bool(false); _seen = Int(0); }
+Clickable() => init{ clicked = Bool(false); hovered = Bool(false); held = Bool(false); _pressed = Bool(false); _seen = _Releases(); }
 
 /// Follows the events of one frame. When the user let go of the button in a frame
 /// without a call of `update`, the press has ended without a click.
 Unit update(this Clickable, r Rect, input Input) mut {
 	this.clicked = Bool(false);
-	this._pressed = this._pressed and ~input:_missed(this._seen);
+	this._pressed = this._pressed and ~input:_missed(this._seen, MouseButton.left);
 	this._seen = input._releasesAfter;
 	in(input.events) {
 		(e);
@@ -79,10 +79,10 @@ type Draggable = struct {
 	at Point;
 	count Int;
 	// The releases that the last input counted (`Input._missed`).
-	_seen Int;
+	_seen _Releases;
 }
 
-Draggable() => init{ dragging = Bool(false); started = Bool(false); ended = Bool(false); moved = Point(0, 0); at = Point(0, 0); count = Int(0); _seen = Int(0); }
+Draggable() => init{ dragging = Bool(false); started = Bool(false); ended = Bool(false); moved = Point(0, 0); at = Point(0, 0); count = Int(0); _seen = _Releases(); }
 
 /// Follows the events of one frame in order, so only the motion between the
 /// press and the release counts. When the user let go of the button in a frame
@@ -92,7 +92,7 @@ Unit update(this Draggable, r Rect, input Input) mut {
 	this.started = Bool(false);
 	this.ended = Bool(false);
 	this.moved = Point(0, 0);
-	this.dragging = this.dragging and ~input:_missed(this._seen);
+	this.dragging = this.dragging and ~input:_missed(this._seen, MouseButton.left);
 	this._seen = input._releasesAfter;
 	in(input.events) {
 		(e);
