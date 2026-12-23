@@ -31,7 +31,7 @@ Unicode text shaping is out of scope for the first version, but the text API is 
 | The main UI of a program is an ordinary widget, whose methods a runner calls | A program can hold the whole UI of another program as a widget. Plugin hosts own the event loop, so the UI never may; the same widget then runs on desktop too (§6) |
 | The desktop runner is a package of its own, `desktop`, and `gui` offers renderers a small public interface | `gui` needs no window system and no GPU library, so a plugin or a headless program can use it alone; a renderer outside `gui`, such as one for another GPU library, draws the same primitives and glyphs (§8.3) |
 | Runners are generic over the type of the main widget | A method's subject may be a type parameter, so runners need no dynamic dispatch (§6) |
-| Widgets are value `struct`s, and `gui$Widget`, the kind that runners and containers take, requires a value type; a program may define a `#struct` widget and call it concretely | Widgets need no identity, references or moves; `List[T]` needs a value element type, value siblings can draw in parallel, and snapshots are defined for values (§3.3) |
+| Widgets are value `struct`s, and runners and containers take a `gui$Widget`, which must be of a value type; a program may define a `#struct` widget and call it concretely | Widgets need no identity, references or moves; `List[T]` needs a value element type, value siblings can draw in parallel, and snapshots are defined for values (§3.3) |
 | Images and fonts are value handles into the renderer's tables, loaded through the runner's capability | A value type cannot hold a `#handle`; a stale handle names no table entry and draws nothing, so it cannot corrupt memory (§3.3) |
 | First drawing primitives: UI shapes, arcs, polylines and filled paths | These are the primitives most UI needs (§7) |
 | No Unicode shaping now, but a shaping-ready text API | Unicode can then be added without breaking widgets (§7.1) |
@@ -523,7 +523,7 @@ gui$Drawn draw(this Synth, size gui$Size, input gui$Input) mut {
 }
 ```
 
-Runners are generic over the type of the main widget. They take the same kind as the containers of `gui`, with the two methods of every widget ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.11):
+Runners are generic over the type of the main widget. They take a `gui$Widget`, as the containers of `gui` do, and it requires the two methods of every widget ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.11):
 
 ```zane
 kind Widget = Type;
