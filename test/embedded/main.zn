@@ -57,12 +57,24 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	// A frame with a new picture, whose next input has the time since this one.
 	editor!draw(marked(small, Float(1)));
 	input gui$Input = editor.view!desktop$input(Float(2.5));
-	in(input.events) {
-		(e);
-		log = log + told(e) + " ";
+	delta Float = input:gui$delta();
+	wanted String = String("motion 20,30 press 20,30 1 release 40,30 1 press 20,30 2 release 20,30 2 press 20,30 3 key 97 text a control key 1114144 key 1114145 key 1114144 none key 1114145 ");
+	// The X server hands the view the events a moment after the host sent them.
+	loop(100) {
+		(i);
+		if(~(log == wanted)) {
+			if(1 < i) {
+				host!_wait();
+				input = editor.view!desktop$input(Float(2.5));
+			}
+			in(input.events) {
+				(e);
+				log = log + told(e) + " ";
+			}
+		}
 	}
-	checks!check(log == "motion 20,30 press 20,30 1 release 40,30 1 press 20,30 2 release 20,30 2 press 20,30 3 key 97 text a control key 1114144 key 1114145 key 1114144 none key 1114145 ", "the events arrive in order and in logical pixels, not " + log);
-	checks!check(input:gui$delta() == 0.5, "the delta is the time since the last frame of a picture that changes");
+	checks!check(log == wanted, "the events arrive in order and in logical pixels, not " + log);
+	checks!check(delta == 0.5, "the delta is the time since the last frame of a picture that changes");
 	checks!check(input:gui$pointer().x.value == 20.0, "the pointer follows the motions");
 	checks!check(editor.view!desktop$input(Float(3)).events:size() == 0, "each event arrives once");
 
@@ -160,8 +172,7 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 
 	// Hidden, closed and opened again.
 	editor.view!desktop$setHidden(Bool(true));
-	host!_wait();
-	checks!check(~host!visible(first), "a view hides without another frame");
+	checks!check(host!turnsVisible(first, Bool(false)), "a view hides without another frame");
 	checks!check(~editor.view!desktop$isDue(Float(1000)), "a hidden view needs no frame");
 	checks!check(editor!draw(scene(small)), "a hidden view does not fail to draw");
 	editor.view!desktop$input(Float(4.5));
@@ -169,11 +180,11 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	editor.view!desktop$setHidden(Bool(false));
 	checks!check(editor.view!desktop$isDue(Float(5)), "a view that shows again needs a frame");
 	editor.view!desktop$input(Float(5));
-	checks!check(host!visible(first), "the host's window shows the view again");
+	checks!check(host!turnsVisible(first, Bool(true)), "the host's window shows the view again");
 	editor.view!desktop$setHidden(Bool(true));
 	editor.view!desktop$close();
 	editor.view!desktop$close();
-	checks!check(editor!child() == 0 and ~editor.view!desktop$isOpen(), "a closed view leaves the host's window");
+	checks!check(editor!leaves() and ~editor.view!desktop$isOpen(), "a closed view leaves the host's window");
 	checks!check(editor!open(small), "a closed view opens again");
 	checks!check(editor.view!desktop$input(Float(5.5)):gui$pointer().x.value == 0.0, "a view opened again forgets the pointer");
 	checks!check(editor!shows(small, Float(1.5), 150, 120), "a view that was hidden draws once it is opened again");
@@ -187,7 +198,15 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	editor.view!desktop$resize(large);
 	editor.view!desktop$setHidden(Bool(true));
 	editor.view!desktop$setHidden(Bool(false));
-	checks!check(editor.view!desktop$input(Float(6)).events:size() == 0, "a view without its parent window has no events");
+	arrived Int = editor.view!desktop$input(Float(6)).events:size();
+	loop(100) {
+		(i);
+		if(editor.view!desktop$isOpen()) {
+			host!_wait();
+			arrived = arrived + editor.view!desktop$input(Float(6)).events:size();
+		}
+	}
+	checks!check(arrived == 0, "a view without its parent window has no events");
 	checks!check(~editor.view!desktop$isOpen(), "a view closes when its parent window is gone");
 	checks!check(editor!draw(scene(small)), "a view without its parent window draws nothing");
 	host!destroy(second.parent);

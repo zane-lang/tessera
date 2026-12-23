@@ -31,6 +31,29 @@ Bool _presents(this Editor, d gui$Drawn, size gui$Size) mut {
 	return Bool(false);
 }
 
+// Draws `d` whenever the view needs a frame at `time`, and returns whether the
+// view shows `d` within a second. The first frame may come before the window
+// system's report that it lost the picture.
+Bool _redraws(this Editor, d gui$Drawn, size gui$Size, time Float) mut {
+	cpu gui$CpuRenderer();
+	width Int = Int.truncate(size.width.value);
+	height Int = Int.truncate(size.height.value);
+	wanted List[U8] = cpu:gui$render(d, size, Float(1)).rgba;
+	loop(100) {
+		if(this.view!desktop$isDue(time)) {
+			this.view!desktop$input(time);
+			if(~this!draw(d)) {
+				return Bool(false);
+			}
+		}
+		if(near(this!pixels(width, height), wanted)) {
+			return Bool(true);
+		}
+		this._host!_wait();
+	}
+	return Bool(false);
+}
+
 // Whether the paint that `Host.paint` put over the view is still there
 // after a tenth of a second.
 Bool _isPainted(this Editor) mut {
@@ -66,10 +89,10 @@ Unit run(this Pictures, small gui$Size, large gui$Size) mut {
 	this._checks!check(this._one!_presents(next, small), "a view draws a new picture");
 	this._host!paint(this._one!child());
 	this._host!expose(this._one!child());
-	this._checks!check(this._one!becomesDue(Float(5.06)), "a view needs a frame when the window system lost its picture");
-	this._one.view!desktop$input(Float(5.06));
-	this._one!draw(next);
-	this._checks!check(this._one!_presents(next, small), "a view draws the same picture again when the window system lost it");
+	// The view's next frame is due at 5.032 anyway, so only the lost picture makes it
+	// due at 5.02.
+	this._checks!check(this._one!becomesDue(Float(5.02)), "a view needs a frame when the window system lost its picture");
+	this._checks!check(this._one!_redraws(next, small, Float(5.06)), "a view draws the same picture again when the window system lost it");
 
 	// The second view takes the picture that only the first showed so far.
 	this._host!raise(this._other.parent);

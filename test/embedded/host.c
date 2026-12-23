@@ -10,7 +10,13 @@
 test_host test_windows;
 
 int64_t test_open(test_host *host, int32_t width, int32_t height) {
-  if (host->display == NULL) host->display = XOpenDisplay(NULL);
+  /* Xvfb resets itself when its last client disconnects, and refuses a client
+     that connects during the reset. An earlier program may have caused one, so
+     the function repeats a refused call of `XOpenDisplay` for up to a second. */
+  for (int i = 0; i < 100 && host->display == NULL; i++) {
+    host->display = XOpenDisplay(NULL);
+    if (host->display == NULL) test_wait(host);
+  }
   Display *d = host->display;
   if (d == NULL) return 0;
   /* A window manager would place the window; the test needs it at once. */
