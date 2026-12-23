@@ -73,7 +73,20 @@ Unit expose(this Host, view Int) mut {
 	this!_expose(view);
 	return Unit();
 }
-Bool visible(this Host, view Int) mut => Bool(this!_visible(view));
+
+/// Whether the window system shows `view`, or hides it when `shown` is false,
+/// within a second. The view sends its requests over a connection of its own, so
+/// the X server may answer the host before it handles them.
+Bool turnsVisible(this Host, view Int, shown Bool) mut {
+	loop(100) {
+		if(Bool(this!_visible(view)) == shown) {
+			return Bool(true);
+		}
+		this!_wait();
+	}
+	return Bool(false);
+}
+
 Int width(this Host, view Int) mut => Int(I32(this!_width(view)));
 
 /// The drawing the tests show, which fills `size`.
@@ -108,6 +121,17 @@ Unit place(this Editor, width Int, height Int) mut {
 }
 
 Int child(this Editor) mut => this._host!child(this.parent);
+
+/// Whether the view's window leaves the host's window within a second.
+Bool leaves(this Editor) mut {
+	loop(100) {
+		if(this!child() == 0) {
+			return Bool(true);
+		}
+		this._host!_wait();
+	}
+	return Bool(false);
+}
 
 Bool open(this Editor, size gui$Size) mut {
 	this.view!desktop$open(this.parent, size) ? reason {
