@@ -339,6 +339,7 @@ Drawn draw(this Menu[S RowStyle], anchor Rect, input Input) mut {
 	if(this._path:size() == 0) {
 		this._path!push(Int(0));
 	}
+	this!_forget();
 	// The popup of each depth, from the menu to the deepest open submenu.
 	rects List[Rect] = this:_rects(anchor, input);
 	inside Bool = input:pressedIn(anchor);
@@ -381,6 +382,20 @@ Drawn draw(this Menu[S RowStyle], anchor Rect, input Input) mut {
 		return Drawn();
 	}
 	return d;
+}
+
+// Closes the submenus whose command the program has removed.
+Unit _forget(this Menu[S RowStyle]) mut {
+	loop(this._path:size()) {
+		(level);
+		guard(this._path:size() < level);
+		if(this:_itemsAt(level):size() < this._path[level]) {
+			path List[Int] = this._path:slice(Int(1), level);
+			path[level] = Int(0);
+			this._path = path;
+		}
+	}
+	return Unit();
 }
 
 // The commands at the depth `level` of the open path.
@@ -687,7 +702,11 @@ Drawn draw(this MenuBar[S RowStyle], size Size, input Input) mut {
 	// The menu is modal, so its own input holds the keys.
 	turn Int = this._menu._turn;
 	if(0 < this._open and flat and ~(turn == 0)) {
-		this._open = math$mod(open - 1 + turn, this.menus:size()) + 1;
+		next Int = math$mod(open - 1 + turn, this.menus:size()) + 1;
+		if(~(next == open)) {
+			this._menu = Menu(List(MenuItem), this.style);
+		}
+		this._open = next;
 	}
 	return d;
 }

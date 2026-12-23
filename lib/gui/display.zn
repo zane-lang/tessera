@@ -54,11 +54,10 @@ type RichText[S LinkStyle] = struct {
 	spans List[Span[S]];
 	// The number of the link that the user clicked in this frame, or 0.
 	clicked Int;
-	_click Clickable;
-	_pressed Int;
+	_links _Links;
 }
 
-RichText[S](spans List[Span[S LinkStyle]]) => init{ spans; clicked = Int(0); _click = Clickable(); _pressed = Int(0); }
+RichText[S](spans List[Span[S LinkStyle]]) => init{ spans; clicked = Int(0); _links = _Links(); }
 
 // A word of a span in place.
 type _Word = struct {
@@ -81,25 +80,18 @@ Size size(this RichText[S LinkStyle], c Constraints) {
 
 Drawn draw(this RichText[S LinkStyle], size Size, input Input) mut {
 	d Drawn();
-	hit Int = Int(0);
 	words List[_Word] = this:_words(size.width);
+	this._links!clear();
 	in(words) {
 		(w);
 		link Int = this.spans[w.span].link;
-		if(0 < link and input:over(Rect(w.at, w.run.size))) {
-			hit = link;
+		if(0 < link) {
+			this._links!add(link, Rect(w.at, w.run.size));
 		}
 	}
-	if(input:pressed()) {
-		this._pressed = hit;
-	}
-	this.clicked = Int(0);
-	if(input:released()) {
-		if(hit == this._pressed) {
-			this.clicked = hit;
-		}
-		this._pressed = Int(0);
-	}
+	this._links!update(input);
+	this.clicked = this._links.clicked;
+	hit Int = this._links.hovered;
 	in(words) {
 		(w);
 		span Span[S] = this.spans[w.span];
@@ -115,6 +107,77 @@ Drawn draw(this RichText[S LinkStyle], size Size, input Input) mut {
 		}
 	}
 	return d;
+}
+
+// The rectangles of numbered links in a text, and the link that the user clicks.
+type _Links = struct {
+	hovered Int;
+	clicked Int;
+	_pressed Int;
+	_numbers List[Int];
+	_rects List[Rect];
+}
+
+_Links() => init{ hovered = Int(0); clicked = Int(0); _pressed = Int(0); _numbers = List(Int); _rects = List(Rect); }
+
+Unit clear(this _Links) mut {
+	this._numbers = List(Int);
+	this._rects = List(Rect);
+	return Unit();
+}
+
+Unit add(this _Links, number Int, r Rect) mut {
+	this._numbers!push(number);
+	this._rects!push(r);
+	return Unit();
+}
+
+// The number of the link at `p`, or 0.
+Int _linkAt(this _Links, p Point) {
+	found Int = Int(0);
+	loop(this._rects:size()) {
+		(i);
+		if(this._rects[i]:contains(p)) {
+			found = this._numbers[i];
+		}
+	}
+	return found;
+}
+
+// Follows the events of one frame in order, each at its own position.
+Unit update(this _Links, input Input) mut {
+	this.clicked = Int(0);
+	in(input.events) {
+		(e);
+		this!_follow(e);
+	}
+	this.hovered = Int(0);
+	at Int = this:_linkAt(input:pointer());
+	if(~input._covered) {
+		this.hovered = at;
+	}
+	return Unit();
+}
+
+Unit _follow(this _Links, e Event) mut => match (e) {
+	c press {
+		if(c.button == MouseButton.left) {
+			at Int = this:_linkAt(c.at);
+			this._pressed = at;
+		}
+		return Unit();
+	}
+	c release {
+		at Int = this:_linkAt(c.at);
+		if(c.button == MouseButton.left) {
+			if(0 < at and at == this._pressed and ~c._covered) {
+				this.clicked = at;
+			}
+			this._pressed = Int(0);
+		}
+		return Unit();
+	}
+	[motion, wheel, key, text, paste, modifiers, drop, picked] => Unit();
 }
 
 List[_Word] _words(this RichText[S LinkStyle], width Px) {

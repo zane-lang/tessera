@@ -135,8 +135,12 @@ Unit _put(this _Setting, code Int, offset Int, font Font) mut {
 	}
 	glyph _FontGlyph = font:_glyph(code);
 	advance Px = this.fontSize * glyph.advance;
-	if(~(code == 32) and this.room < this.pen.x + advance and Px(Float(0)) < this.pen.x) {
-		this!_wrap();
+	// The word moves to a new line, and breaks there when the line is still too
+	// short for it.
+	loop(2) {
+		if(~(code == 32) and this.room < this.pen.x + advance and Px(Float(0)) < this.pen.x) {
+			this!_wrap(offset);
+		}
 	}
 	this.stops!push(_Stop(offset, this.pen));
 	this.glyphs!push(Glyph(glyph.glyph, Point(this.pen.x, this.pen.y + this.ascent)));
@@ -163,9 +167,12 @@ Unit _endLine(this _Setting) mut {
 	return Unit();
 }
 
-// Starts a new line, and moves the part of the line after its last space there.
-Unit _wrap(this _Setting) mut {
+// Starts a new line before the character at the byte `offset`, and moves the part
+// of the line after its last space there.
+Unit _wrap(this _Setting, offset Int) mut {
 	if(~this.breaks) {
+		// The cursor may stand at the end of the line too.
+		this.stops!push(_Stop(offset, this.pen));
 		this!_endLine();
 		this.pen = Point(Px(Float(0)), this.pen.y + this.height);
 		return Unit();
@@ -307,16 +314,18 @@ List[Rect] between(this TextRun, from Int, to Int) {
 	if(~(from < to)) {
 		return rects;
 	}
-	loop(this:_lineOf(from), this:_lineOf(to)) {
+	start Int = this:_lineOf(from);
+	end Int = this:_lineOf(to);
+	loop(start, end) {
 		(n);
 		first Point = this._stops[this._lines[n].stop].at;
 		last Int = this:_lastStop(n);
 		left Px = first.x;
-		if(n == this:_lineOf(from)) {
+		if(n == start) {
 			left = this:cursor(from).x;
 		}
 		right Px = this._stops[last].at.x + this.lineHeight / Float(4);
-		if(n == this:_lineOf(to)) {
+		if(n == end) {
 			right = this:cursor(to).x;
 		}
 		rects!push(Rect(left, first.y, right - left, this.lineHeight));

@@ -13,7 +13,10 @@
 #if defined(_WIN32)
 #  define WIN32_LEAN_AND_MEAN
 #  include <windows.h>
-#elif defined(__APPLE__)
+#else
+#  include <unistd.h>
+#endif
+#if defined(__APPLE__)
 /* The archive libpugl-macos-ARCH.a adds these to pugl: a backend whose view
    draws through a Metal layer, and that layer (native/metal.h). */
 const PuglBackend *tessera_metal_backend(void);
@@ -41,7 +44,7 @@ static void add_event(tessera_view *v, int32_t kind, int32_t code, double x, dou
     if (grown == NULL) abort();
     v->events = grown;
   }
-  int32_t count = kind == PRESS || kind == RELEASE ? v->clicks : 0;
+  int32_t count = kind == PRESS || kind == RELEASE ? v->pressed_clicks[code] : 0;
   v->events[v->event_count++] = (tessera_event){kind, code, v->modifiers, count, x, y};
 }
 
@@ -84,10 +87,37 @@ static void count_click(tessera_view *v, int32_t button, double x, double y, dou
                fabs(y - v->pressed_y) <= CLICK_DISTANCE;
   v->clicks = again ? v->clicks + 1 : 1;
   v->pressed_button = button;
+  v->pressed_clicks[button] = v->clicks;
   v->pressed_at = time;
   v->pressed_x = x;
   v->pressed_y = y;
 }
+
+#if !defined(_WIN32)
+/* Removes the host from the URIs of `text` that name this computer, as some
+   programs on Linux write it, and leaves the lines of other hosts out: a path
+   reaches no file there. Returns the new size. */
+static size_t keep_local(char *text, size_t size) {
+  char own[256] = "";
+  gethostname(own, sizeof own - 1);
+  size_t kept = 0;
+  for (size_t line = 0, next; line < size; line = next) {
+    char *end = memchr(text + line, '\n', size - line);
+    next = end != NULL ? (size_t)(end - text) + 1 : size;
+    size_t length = next - line, scheme = strlen("file://"), host = 0;
+    if (length < scheme || memcmp(text + line, "file://", scheme) != 0) continue;
+    while (scheme + host < length && text[line + scheme + host] != '/') host++;
+    const char *name = text + line + scheme;
+    bool local = host == 0 || (host == strlen("localhost") && memcmp(name, "localhost", host) == 0) ||
+                 (host == strlen(own) && memcmp(name, own, host) == 0);
+    if (!local) continue;
+    memmove(text + kept, "file://", scheme);
+    memmove(text + kept + scheme, name + host, length - scheme - host);
+    kept += length - host;
+  }
+  return kept;
+}
+#endif
 
 /* The type of dropped files: one URI per line. */
 #define FILES "text/uri-list"
@@ -119,6 +149,9 @@ static void take(tessera_view *v, const PuglDataEvent *data) {
   char *copy = malloc(size);
   if (received == NULL || copy == NULL) abort();
   memcpy(copy, text, size);
+#if !defined(_WIN32)
+  if (dropped) size = keep_local(copy, size);
+#endif
   *received = (tessera_received){copy, size, NULL};
   tessera_received **last = dropped ? &v->dropped : &v->pasted;
   while (*last != NULL) last = &(*last)->next;
@@ -182,8 +215,19 @@ void tessera_view_ask(tessera_view *v, int32_t action, zane_bytes title, zane_by
   free(query.filters);
 }
 
+/* Puts the copied text on the clipboard. On Windows another program may hold the
+   clipboard for a moment, and a text that the user cut is nowhere else, so the
+   view keeps the text until this works. */
+static void offer_copied(tessera_view *v) {
+  if (v->copied == NULL || v->view == NULL) return;
+  if (puglSetClipboard(v->view, PUGL_CLIPBOARD_GENERAL, "text/plain", v->copied, v->copied_size) != PUGL_SUCCESS) return;
+  free(v->copied);
+  v->copied = NULL;
+}
+
 void tessera_view_poll(tessera_view *v) {
   tessera_answer answer;
+  offer_copied(v);
   if (v->dialog == NULL || !tessera_dialog_poll(v->dialog, &answer)) return;
   tessera_dialog_free(v->dialog);
   v->dialog = NULL;
@@ -203,9 +247,10 @@ void tessera_view_respond(tessera_view *v, int32_t cursor, bool copied, zane_byt
   }
   if (copied) {
     /* pugl's code for macOS reads the text up to a 0 byte. */
-    char *copy = text_of(text);
-    puglSetClipboard(v->view, PUGL_CLIPBOARD_GENERAL, "text/plain", copy, text.size);
-    free(copy);
+    free(v->copied);
+    v->copied = text_of(text);
+    v->copied_size = text.size;
+    offer_copied(v);
   }
   if (paste) puglPaste(v->view);
 }
@@ -352,6 +397,7 @@ void tessera_view_close(tessera_view *v) {
   while (v->pasted != NULL) drop_first(&v->pasted);
   while (v->dropped != NULL) drop_first(&v->dropped);
   free(v->picked.text);
+  free(v->copied);
   *v = (tessera_view){.scale = 1.0, .host_scale = v->host_scale};
 }
 

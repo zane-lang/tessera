@@ -252,9 +252,11 @@ Drawn draw(this Split[A Widget, B Widget, S LineStyle], size Size, input Input) 
 
 // The length of the first child in a space of the length `extent`.
 Px _at(this Split[A Widget, B Widget, S LineStyle], extent Px) {
-	least Px = _smaller(this.least, extent / Float(2));
+	// The line between the children takes one pixel.
+	room Px = _larger(Px(Float(0)), extent - Px(Float(1)));
+	least Px = _smaller(this.least, room / Float(2));
 	at Px = extent * _part(this.part);
-	return _larger(least, _smaller(at, extent - least));
+	return _larger(least, _smaller(at, room - least));
 }
 
 // The area around the line at `at` that takes the drag.
@@ -372,18 +374,27 @@ List[Float] _opened(count Int, open Int) {
 Size size(this Accordion[P SectionSet, S RowStyle], c Constraints) {
 	width Px = c:fill().width;
 	height Px = Px(Float(0));
-	loop(this._shown:size()) {
+	shown List[Float] = this:_parts();
+	loop(shown:size()) {
 		(i);
-		height = height + _headingSize(this.content:sectionTitle(i), this.style).height + this.content:sectionHeight(i, width) * _eased(this._shown[i]);
+		height = height + _headingSize(this.content:sectionTitle(i), this.style).height + this.content:sectionHeight(i, width) * _eased(shown[i]);
 	}
 	return c:fit(Size(width, height));
 }
 
-Drawn draw(this Accordion[P SectionSet, S RowStyle], size Size, input Input) mut {
-	// The program may have added or removed sections.
-	if(~(this._shown:size() == this.content:sectionCount())) {
-		this._shown = _opened(this.content:sectionCount(), this.open);
+// How far each section shows. After the program added or removed sections, each
+// one is open or closed at once.
+List[Float] _parts(this Accordion[P SectionSet, S RowStyle]) {
+	count Int = this.content:sectionCount();
+	if(this._shown:size() == count) {
+		return this._shown;
 	}
+	return _opened(count, this.open);
+}
+
+Drawn draw(this Accordion[P SectionSet, S RowStyle], size Size, input Input) mut {
+	parts List[Float] = this:_parts();
+	this._shown = parts;
 	before Int = this.open;
 	d Drawn();
 	y Px = Px(Float(0));

@@ -261,9 +261,11 @@ Drawn draw(this TextField[S FieldStyle], size Size, input Input) mut {
 	// before this frame's events places the text.
 	padding Px = this.style:field(State{ hovered = input:over(r); focused = this.focused; }).padding.left;
 	this._edit!begin(this.text);
+	held Modifiers = input._before;
 	in(input.events) {
 		(e);
-		this!_apply(e, r, padding, input:modifiers().shift);
+		held = _heldAfter(e, held);
+		this!_apply(e, r, padding, held.shift);
 	}
 	this.text = this._edit.text;
 	state State{ hovered = input:over(r); focused = this.focused; }
@@ -391,9 +393,11 @@ Drawn draw(this TextArea[S AreaStyle], size Size, input Input) mut {
 	}
 	this._edit!begin(this.text);
 	cursor Int = this._edit.cursor;
+	held Modifiers = input._before;
 	in(left.events) {
 		(e);
-		this!_apply(e, r, inner, width, input:modifiers().shift);
+		held = _heldAfter(e, held);
+		this!_apply(e, r, inner, width, held.shift);
 	}
 	changed Bool = ~(this.text == this._edit.text);
 	this.text = this._edit.text;
@@ -576,7 +580,9 @@ Drawn draw(this NumberField[S FieldStyle], size Size, input Input) mut {
 	d Drawn();
 	typing Bool = this._typing;
 	if(typing) {
+		this._field.focused = this.focused;
 		text Drawn = this._field!draw(size, input);
+		this.focused = this._field.focused;
 		ends Bool = input:wentDown(KeyPress.enter) or input:wentDown(KeyPress.tab) or ~this._field.focused;
 		if(ends) {
 			typed String = this._field.text;
@@ -609,6 +615,7 @@ Drawn draw(this NumberField[S FieldStyle], size Size, input Input) mut {
 		this._typing = Bool(true);
 		this._field = TextField(text, this.style);
 		this._field.focused = Bool(true);
+		this.focused = Bool(true);
 		this._field!select(Int(0), text:byteCount());
 	}
 	state State{ hovered = input:over(r); held = this._drag.dragging; focused; }

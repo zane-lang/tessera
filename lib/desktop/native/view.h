@@ -35,6 +35,12 @@ typedef struct tessera_view {
   /* The last press: when, where, of which button, and the clicks so far. */
   double pressed_at, pressed_x, pressed_y;
   int32_t pressed_button, clicks;
+  /* The clicks of the last press of each button, by its number. */
+  int32_t pressed_clicks[4];
+  /* A copied text that the window system has not taken yet, or NULL, and its
+     size. */
+  char *copied;
+  size_t copied_size;
   /* The texts of the pastes and the URIs of the drops that Zane has not taken
      yet, in the order of their events. */
   tessera_received *pasted, *dropped;
@@ -71,7 +77,8 @@ zane_bytes tessera_view_dropped(tessera_view *v);
    nothing. */
 void tessera_view_ask(tessera_view *v, int32_t action, zane_bytes title, zane_bytes name, zane_bytes folder, zane_bytes filters);
 
-/* Adds an event when the file dialog has its answer. Each frame calls it. */
+/* Adds an event when the file dialog has its answer, and offers a copied text to
+   the window system again. Each frame calls it. */
 void tessera_view_poll(tessera_view *v);
 
 /* The answer of the last file dialog, which Zane releases. */

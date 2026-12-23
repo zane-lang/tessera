@@ -72,6 +72,7 @@ Unit tracks(this Checks) mut {
 	this!check(show(weights:layout$place(gui$Size(40, 10), List([layout$Cell(2, 1)]), List([gui$Size(1, 5)]))) == "20,0,20,5 ", "large weights share the space");
 	narrow layout$Masonry(2, 4);
 	this!check(show(narrow:layout$place(gui$Size(10, 10), pair)) == "0,0,20,10 24,0,20,6 ", "a masonry keeps the width of its widest child");
+	this!check(sameSize(layout$Aspect(heavy):layout$measure(gui$Constraints(gui$Size(0, 2), gui$Size(gui$unbounded, 2))), gui$Size(0, 2)), "an extreme ratio stays finite");
 	least gui$Constraints(gui$Size(50, 0), gui$Size(gui$unbounded, gui$unbounded));
 	this!check(sameSize(layout$Aspect(Float(2)):layout$measure(least), gui$Size(50, 25)), "an aspect keeps its ratio at a least width");
 	return Unit();

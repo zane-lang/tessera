@@ -172,6 +172,10 @@ Drawn draw(this ColorPicker[S FieldStyle], size Size, input Input) mut {
 			this._opacity = _part(this._opacities.at.x / size.width);
 		}
 	}
+	if(moved) {
+		text String = this:color():hex();
+		this._field.text = text;
+	}
 	before String = this._field.text;
 	child Drawn = this._field!draw(field:size(), input:within(field));
 	typed Bool = ~(this._field.text == before);
@@ -181,7 +185,7 @@ Drawn draw(this ColorPicker[S FieldStyle], size Size, input Input) mut {
 		this._color = Hsv(read);
 		this._opacity = read.alpha;
 	}
-	if(moved or ~typed and ~this._field.focused) {
+	if(~typed and ~this._field.focused) {
 		text String = this:color():hex();
 		this._field.text = text;
 	}

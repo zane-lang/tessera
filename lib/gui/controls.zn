@@ -131,13 +131,13 @@ Int _arrowed(input Input, now Int, count Int) {
 		return now;
 	}
 	if(input:wentDown(KeyPress.down) or input:wentDown(KeyPress.right)) {
-		if(now == count) {
+		if(count <= now) {
 			return Int(1);
 		}
 		return now + 1;
 	}
 	if(input:wentDown(KeyPress.up) or input:wentDown(KeyPress.left)) {
-		if(now <= 1) {
+		if(now <= 1 or count < now) {
 			return count;
 		}
 		return now - 1;
@@ -449,10 +449,10 @@ type Breadcrumb[S LinkStyle] = struct {
 	style S;
 	// The number of the page that the user clicked in this frame, or 0.
 	clicked Int;
-	_pressed Int;
+	_links _Links;
 }
 
-Breadcrumb[S](pages List[String], style S LinkStyle) => init{ pages; style; clicked = Int(0); _pressed = Int(0); }
+Breadcrumb[S](pages List[String], style S LinkStyle) => init{ pages; style; clicked = Int(0); _links = _Links(); }
 Breadcrumb[DefaultStyle](pages List[String]) => Breadcrumb(pages, DefaultStyle());
 
 Size size(this Breadcrumb[S LinkStyle], c Constraints) {
@@ -471,7 +471,7 @@ Size size(this Breadcrumb[S LinkStyle], c Constraints) {
 Drawn draw(this Breadcrumb[S LinkStyle], size Size, input Input) mut {
 	d Drawn();
 	x Px = Px(Float(0));
-	hit Int = Int(0);
+	this._links!clear();
 	loop(this.pages:size()) {
 		(i);
 		run TextRun = this.style:text(this.pages[i], unbounded);
@@ -484,23 +484,13 @@ Drawn draw(this Breadcrumb[S LinkStyle], size Size, input Input) mut {
 		if(i < this.pages:size()) {
 			color = this.style:link(State{ hovered = input:over(r); });
 			d!cursor(r, Cursor.hand);
-			if(input:over(r)) {
-				hit = i;
-			}
+			this._links!add(i, r);
 		}
 		d!text(run, r:origin(), color);
 		x = x + run.size.width;
 	}
-	if(input:pressed()) {
-		this._pressed = hit;
-	}
-	this.clicked = Int(0);
-	if(input:released()) {
-		if(hit == this._pressed) {
-			this.clicked = hit;
-		}
-		this._pressed = Int(0);
-	}
+	this._links!update(input);
+	this.clicked = this._links.clicked;
 	return d;
 }
 

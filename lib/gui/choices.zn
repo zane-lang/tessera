@@ -95,15 +95,18 @@ Drawn draw(this ListBox[S ListStyle], size Size, input Input) mut {
 	if(input:pressed()) {
 		this.focused = input:pressedIn(view);
 	}
-	hit Int = _rowAt(left, view, this._bar.offset, height, count);
+	held Modifiers = input._before;
 	in(left.events) {
 		(e);
+		held = _heldAfter(e, held);
 		done Unit = match (e) {
-			c press => this!_pressed(c, view, height, input:modifiers());
+			c press => this!_pressed(c, view, height, held);
 			k key => this!_pressed(k);
 			[motion, release, wheel, text, paste, modifiers, drop, picked] => Unit();
 		}
 	}
+	bar Drawn = this._bar!_drawBeside(size, input);
+	hit Int = _rowAt(left, view, this._bar.offset, height, count);
 	d Drawn();
 	range _Rows = _visible(this._bar, height, count);
 	loop(range.first, range.last) {
@@ -113,7 +116,7 @@ Drawn draw(this ListBox[S ListStyle], size Size, input Input) mut {
 		row!_textIn(this.style, this.rows[i], r:size(), State{ hovered = i == hit; on = this.selected[i]; focused = this.focused; });
 		d!add(r, row);
 	}
-	return _barred(d, this._bar!_drawBeside(size, input));
+	return _barred(d, bar);
 }
 
 // One row of text in its box.
@@ -355,6 +358,10 @@ Drawn draw(this _Choices[S ListStyle], options List[String], chosen Int, anchor 
 		this._opened = Bool(true);
 		this!_show(height);
 	}
+	// The program may have removed options.
+	if(count < this.lit) {
+		this.lit = Int(0);
+	}
 	own Input = this._overlay!input(input, r);
 	if(_leaves(own, r, anchor) or own:wentDown(KeyPress.escape)) {
 		this.done = Bool(true);
@@ -382,6 +389,7 @@ Drawn draw(this _Choices[S ListStyle], options List[String], chosen Int, anchor 
 		this.picked = hit;
 		this.done = Bool(true);
 	}
+	bar Drawn = this._bar!_drawBeside(inner:size(), rows);
 	list Drawn();
 	range _Rows = _visible(this._bar, height, count);
 	loop(range.first, range.last) {
@@ -391,7 +399,6 @@ Drawn draw(this _Choices[S ListStyle], options List[String], chosen Int, anchor 
 		row!_textIn(this.style, options[i], at:size(), State{ hovered = i == this.lit; on = i == chosen; });
 		list!add(at, row);
 	}
-	bar Drawn = this._bar!_drawBeside(inner:size(), rows);
 	popup Drawn();
 	popup!box(Rect(0, 0, r:size()), box);
 	popup!add(inner, _barred(list, bar));
@@ -448,7 +455,7 @@ Drawn draw(this Combo[S ComboStyle], size Size, input Input) mut {
 		this._open = Bool(true);
 		this._choices.lit = Int(0);
 	}
-	if(~this._field.focused and input:pressed()) {
+	if(~this._field.focused) {
 		this._open = Bool(false);
 	}
 	open Bool = this._open;

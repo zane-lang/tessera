@@ -125,6 +125,8 @@ type Input = struct {
 	_delta Float;
 	// The modifier keys when the frame ended.
 	_modifiers Modifiers;
+	// The modifier keys before the first event of the frame.
+	_before Modifiers;
 	// The widget's origin and scale in the window, and the window's size.
 	_origin Point;
 	_scale Float;
@@ -165,11 +167,12 @@ Input._shown(pointer Point, events List[Event], time Float, delta Float, modifie
 		held = _heldAfter(e, held);
 	}
 	all Input = Input._made(events, pointer, to, Bool(false), time, delta, held, Point(0, 0), window, events, popups);
+	all._before = modifiers;
 	return all:_beneath(Int(0));
 }
 
 Input._made(events List[Event], from Point, to Point, covered Bool, time Float, delta Float, modifiers Modifiers, origin Point, window Size, all List[Event], popups List[_Popup]) =>
-	init{ events; _from = from; _to = to; _covered = covered; _time = time; _delta = delta; _modifiers = modifiers; _origin = origin; _scale = Float(1); _window = window; _all = all; _popups = popups; }
+	init{ events; _from = from; _to = to; _covered = covered; _time = time; _delta = delta; _modifiers = modifiers; _before = modifiers; _origin = origin; _scale = Float(1); _window = window; _all = all; _popups = popups; }
 
 // The input that the popups after number `last` leave to the widgets beneath
 // them. `this` is in the window's coordinates.

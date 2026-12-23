@@ -376,7 +376,8 @@ String _linesOf(filters List[FileFilter]) {
 }
 
 /// The paths of the files in `uris`, a list with one URI per line, as programs
-/// hand over dragged files. A line that names no file is left out.
+/// hand over dragged files. A line that names no file is left out. A file on the
+/// server `host` gets the path `//host/...`, as Windows writes it.
 List[String] filesOf(uris String) {
 	files List[String] = List(String);
 	in(uris:split("\n")) {
@@ -388,6 +389,10 @@ List[String] filesOf(uris String) {
 		slash Int = rest:indexOf("/");
 		guard(slash == 0);
 		path String = _unescaped(rest:slice(slash, rest:byteCount() - slash + 1));
+		host String = rest:slice(1, slash - 1);
+		if(~(host == "") and ~(host == "localhost")) {
+			path = "//" + host + path;
+		}
 		// A path on Windows starts with a drive, as in /C:/Music.
 		if(2 < path:byteCount()) {
 			if(path:slice(3, 1) == ":") {

@@ -72,17 +72,20 @@ static WCHAR *wide(const char *text) {
   return out;
 }
 
-/* Adds the URI of `path` as a line. */
+/* Adds the URI of `path` as a line: `file:///C:/...`, or `file://server/...` for a
+   path on a network. */
 static void append_path(buffer *b, const WCHAR *path) {
   int size = WideCharToMultiByte(CP_UTF8, 0, path, -1, NULL, 0, NULL, NULL);
   char *text = calloc((size_t)size + 1, 1);
   if (text == NULL) abort();
   WideCharToMultiByte(CP_UTF8, 0, path, -1, text, size, NULL, NULL);
   if (b->size > 0) append_text(b, "\n");
-  append_text(b, "file:///");
+  append_text(b, text[0] == '\\' ? "file:" : "file:///");
   for (const char *c = text; *c != 0; c++) {
     if (*c == '%')
       append_text(b, "%25");
+    else if (*c == '\\')
+      append_text(b, "/");
     else
       append(b, c, 1);
   }

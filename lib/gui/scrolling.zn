@@ -16,9 +16,14 @@ type ScrollBar[S TrackStyle] = struct {
 	style S;
 	_drag Draggable;
 	_exact Px;
+	// The part to show once the lengths are known, after a `reveal` before the
+	// first frame.
+	_waits Bool;
+	_from Px;
+	_to Px;
 }
 
-ScrollBar[S](style S TrackStyle, vertical Bool) => init{ offset = Px(Float(0)); view = Px(Float(0)); content = Px(Float(0)); vertical; style; _drag = Draggable(); _exact = Px(Float(0)); }
+ScrollBar[S](style S TrackStyle, vertical Bool) => init{ offset = Px(Float(0)); view = Px(Float(0)); content = Px(Float(0)); vertical; style; _drag = Draggable(); _exact = Px(Float(0)); _waits = Bool(false); _from = Px(Float(0)); _to = Px(Float(0)); }
 ScrollBar[DefaultStyle]() => ScrollBar(DefaultStyle(), Bool(true));
 
 /// Whether the content's length exceeds the view's.
@@ -28,6 +33,13 @@ Bool overflows(this ScrollBar[S TrackStyle]) => this.view < this.content;
 Unit measure(this ScrollBar[S TrackStyle], view Px, content Px) mut {
 	this.view = view;
 	this.content = content;
+	waits Bool = this._waits and Px(Float(0)) < view;
+	if(waits) {
+		from Px = this._from;
+		to Px = this._to;
+		this._waits = Bool(false);
+		this!reveal(from, to);
+	}
 	return this!scroll(Px(Float(0)));
 }
 
@@ -41,6 +53,12 @@ Unit scroll(this ScrollBar[S TrackStyle], by Px) mut {
 /// Scrolls by the least distance that shows the content between `from` and
 /// `to`.
 Unit reveal(this ScrollBar[S TrackStyle], from Px, to Px) mut {
+	if(~(Px(Float(0)) < this.view)) {
+		this._waits = Bool(true);
+		this._from = from;
+		this._to = to;
+		return Unit();
+	}
 	if(this.offset + this.view < to) {
 		this!scroll(to - this.view - this.offset);
 	}
@@ -63,6 +81,8 @@ Size size(this ScrollBar[S TrackStyle], c Constraints) {
 Drawn draw(this ScrollBar[S TrackStyle], size Size, input Input) mut {
 	d Drawn();
 	if(~this:overflows()) {
+		// The release of a drag still ends it.
+		this._drag!update(Rect(0, 0, 0, 0), input);
 		return d;
 	}
 	r Rect = Rect(0, 0, size);
@@ -228,13 +248,17 @@ Drawn draw(this VirtualList[P RowSet, S TrackStyle], size Size, input Input) mut
 	this.bar!measure(size.height, height * Float(this.rows:rowCount()));
 	left Input = _besideBar(this.bar, input:inside(view), size);
 	d Drawn();
+	// The user aims at the rows where the last frame showed them.
+	seen Px = this.bar.offset;
+	bar Drawn = this.bar!_drawBeside(size, input);
 	range _Rows = _visible(this.bar, height, this.rows:rowCount());
 	loop(range.first, range.last) {
 		(i);
 		r Rect = Rect(Px(Float(0)), height * Float(i - 1) - this.bar.offset, size.width, height);
-		d!add(r, this.rows!drawRow(i, r:size(), left:within(r)));
+		from Rect = Rect(Px(Float(0)), height * Float(i - 1) - seen, size.width, height);
+		d!add(r, this.rows!drawRow(i, r:size(), left:within(from)));
 	}
-	return _barred(d, this.bar!_drawBeside(size, input));
+	return _barred(d, bar);
 }
 
 // The numbers of the first and the last visible row.
@@ -306,9 +330,12 @@ type Zoom[W Widget] = struct {
 	// take presses of their own turns off.
 	grabs Bool;
 	_panning Bool;
+	// The button of the drag, and the pointer when the drag was last seen.
+	_button MouseButton;
+	_at Point;
 }
 
-Zoom[W](content W Widget) => init{ content; offset = Point(0, 0); scale = Float(1); smallest = Float(0.1); largest = Float(10); grabs = Bool(true); _panning = Bool(false); }
+Zoom[W](content W Widget) => init{ content; offset = Point(0, 0); scale = Float(1); smallest = Float(0.1); largest = Float(10); grabs = Bool(true); _panning = Bool(false); _button = MouseButton.left; _at = Point(0, 0); }
 
 /// Zooms by the factor `by` around the point `center` of the window.
 Unit zoom(this Zoom[W Widget], by Float, center Point) mut {
@@ -324,17 +351,39 @@ Unit zoom(this Zoom[W Widget], by Float, center Point) mut {
 
 Size size(this Zoom[W Widget], c Constraints) => c:fit(this.content:size(c:loosen()));
 
+// Follows the events of a frame in order, so only the motion between the press
+// and the release pans.
+Unit _pan(this Zoom[W Widget], e Event, view Rect) mut => match (e) {
+	c press {
+		grabs Bool = c.button == MouseButton.middle or c.button == MouseButton.left and this.grabs;
+		if(~this._panning and grabs and view:contains(c.at)) {
+			this._panning = Bool(true);
+			this._button = c.button;
+			this._at = c.at;
+		}
+		return Unit();
+	}
+	p motion {
+		if(this._panning) {
+			this.offset = this.offset + p + ~this._at;
+			this._at = p;
+		}
+		return Unit();
+	}
+	c release {
+		if(c.button == this._button) {
+			this._panning = Bool(false);
+		}
+		return Unit();
+	}
+	[wheel, key, text, paste, modifiers, drop, picked] => Unit();
+}
+
 Drawn draw(this Zoom[W Widget], size Size, input Input) mut {
 	view Rect = Rect(0, 0, size);
-	pressed Bool = this.grabs and input:pressedIn(view) or input:pressedIn(view, MouseButton.middle);
-	if(this._panning or pressed) {
-		this.offset = this.offset + input:mouseDelta();
-	}
-	if(pressed) {
-		this._panning = Bool(true);
-	}
-	if(input:released() or input:released(MouseButton.middle)) {
-		this._panning = Bool(false);
+	in(input.events) {
+		(e);
+		this!_pan(e, view);
 	}
 	whole Size = this.content:size(Constraints.loose(Size(unbounded, unbounded)));
 	origin Point = this.offset;

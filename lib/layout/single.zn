@@ -69,8 +69,8 @@ Float _ratio(ratio Float) {
 gui$Size measure(this Aspect, c gui$Constraints) => c:gui$fit(this:_fitted(c:gui$fill(), c:gui$boundedWidth(), c:gui$boundedHeight()));
 
 gui$Size _fitted(this Aspect, space gui$Size, byWidth Bool, byHeight Bool) {
-	tall gui$Size = gui$Size(space.width, space.width / this.ratio);
-	wide gui$Size = gui$Size(space.height * this.ratio, space.height);
+	tall gui$Size = _finiteOrEmpty(gui$Size(space.width, space.width / this.ratio));
+	wide gui$Size = _finiteOrEmpty(gui$Size(space.height * this.ratio, space.height));
 	if(~byWidth and ~byHeight and wide.width < tall.width) {
 		return tall;
 	}
@@ -81,6 +81,14 @@ gui$Size _fitted(this Aspect, space gui$Size, byWidth Bool, byHeight Bool) {
 		return wide;
 	}
 	return tall;
+}
+
+// An extreme ratio leaves no finite size.
+gui$Size _finiteOrEmpty(size gui$Size) {
+	if(size.width < gui$unbounded and size.height < gui$unbounded) {
+		return size;
+	}
+	return gui$Size(0, 0);
 }
 
 /// The child's rectangle in a container of the size `size`. In an unbounded
