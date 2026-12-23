@@ -72,7 +72,7 @@ Widgets compose through fields. A composite widget holds its parts as typed fiel
 ```zane
 type ChannelStrip = struct {
     gain Knob;
-    mute StandardButton;
+    mute Button[DefaultStyle];
 }
 ```
 
@@ -318,12 +318,12 @@ A widget's look comes from its style, a value that the widget holds in its publi
 
 `gui$State` holds the widget's interaction state: `hovered`, `held`, `focused` and `on`. The widget's `size` method asks for the box in the default state, so the padding of the other states does not change the widget's natural size.
 
-The methods of `ButtonStyle`, `ToggleStyle` and `FieldStyle` have different names, apart from `text`, so one type can style every widget of a program. `gui$Standard` is such a type. It draws from a `gui$Theme`, which holds four colours, a corner radius and a font size, and `Theme.dark` and `Theme.light` are the themes that `gui` ships.
+The methods of `ButtonStyle`, `ToggleStyle` and `FieldStyle` have different names, apart from `text`, so one type can style every widget of a program. `gui$DefaultStyle` is such a type. It draws from a `gui$Theme`, which holds four colours, a corner radius and a font size, and `Theme.dark` and `Theme.light` are the themes that `gui` ships.
 
 | Decision | Reason |
 | --- | --- |
 | The style is a type argument | The compiler checks that a style declares every method, and each look has one definition. Zane has no dynamic dispatch, so a field cannot hold a style of any type |
-| A kind requires methods, not associated constants | A style with fields, such as `gui$Standard`, changes while the program runs, and a method may depend on the state |
+| A kind requires methods, not associated constants | A style with fields, such as `gui$DefaultStyle`, changes while the program runs, and a method may depend on the state |
 | The widget holds the style | A parent calls `size` and `draw` without a style |
 | A style lays out the text instead of returning a `gui$Font` | A `Font` holds an entry for each character it maps, and a style that held or returned one would copy that list |
 

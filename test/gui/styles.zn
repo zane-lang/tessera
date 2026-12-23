@@ -3,13 +3,13 @@ package test;
 import std.core$;
 import gui;
 
-// A style that keeps the standard text and changes the colours, the corners
+// A style that keeps the default text and changes the colours, the corners
 // and the padding.
 type Danger = struct {
-	base gui$Standard;
+	base gui$DefaultStyle;
 }
 
-Danger() => init{ base = gui$Standard(); }
+Danger() => init{ base = gui$DefaultStyle(); }
 
 gui$TextRun text(this Danger, text String) => this.base:gui$text(text);
 gui$Color buttonInk(this Danger, state gui$State) => gui$Color.rgb(255, 255, 255);
@@ -28,10 +28,10 @@ gui$Box button(this Danger, state gui$State) {
 // A style for a switch and a field. The field's padding grows on the left while
 // the pointer is over it, and differs above and below.
 type Paper = struct {
-	base gui$Standard;
+	base gui$DefaultStyle;
 }
 
-Paper() => init{ base = gui$Standard(gui$Theme.light); }
+Paper() => init{ base = gui$DefaultStyle(gui$Theme.light); }
 
 gui$Size toggleSize(this Paper) => gui$Size(30, 30);
 gui$Color toggleThumb(this Paper, state gui$State) => ink();
@@ -92,15 +92,15 @@ Unit styles(this Checks) mut {
 	this!golden("button-danger-held", shown(delete!gui$draw(size, clickFrame(gui$Point(10, 10), Bool(true))), size));
 
 	// The style is a field, so a program changes the theme while it runs.
-	light gui$Standard(gui$Theme.light);
+	light gui$DefaultStyle(gui$Theme.light);
 	wide gui$Size(72, 28);
-	button gui$StandardButton = gui$Button("Play");
+	button gui$Button[gui$DefaultStyle] = gui$Button("Play");
 	button.style = light;
 	this!golden("button-light", shown(button!gui$draw(wide, idle()), wide));
 	small gui$Size(40, 22);
-	toggle gui$StandardToggle = gui$Toggle(Bool(true), light);
+	toggle gui$Toggle[gui$DefaultStyle] = gui$Toggle(Bool(true), light);
 	this!golden("toggle-light", shown(toggle!gui$draw(small, idle()), small));
-	field gui$StandardField = gui$TextField("Name", light);
+	field gui$TextField[gui$DefaultStyle] = gui$TextField("Name", light);
 	long gui$Size = field:gui$size(room);
 	field!gui$draw(long, clickFrame(gui$Point(20, 10), Bool(true)));
 	this!golden("field-light", shown(field!gui$draw(long, idle()), long));

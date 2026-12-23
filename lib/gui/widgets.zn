@@ -19,10 +19,8 @@ type Button[S ButtonStyle] = struct {
 
 Button[S](caption String, style S ButtonStyle) => init{ caption; style; clicked = Bool(false); _held = Bool(false); }
 
-alias StandardButton = Button[Standard];
-
-/// A button in the standard style.
-Button[Standard](caption String) => Button(caption, Standard());
+/// A button in the default style.
+Button[DefaultStyle](caption String) => Button(caption, DefaultStyle());
 
 /// The caption's size with the style's padding, where the constraints allow it.
 Size size(this Button[S ButtonStyle], c Constraints) => c:fit(this.style:button(State{}):size(this.style:text(this.caption).size));
@@ -61,10 +59,8 @@ type Toggle[S ToggleStyle] = struct {
 
 Toggle[S](on Bool, style S ToggleStyle) => init{ on; style; }
 
-alias StandardToggle = Toggle[Standard];
-
-/// A switch in the standard style.
-Toggle[Standard](on Bool) => Toggle(on, Standard());
+/// A switch in the default style.
+Toggle[DefaultStyle](on Bool) => Toggle(on, DefaultStyle());
 
 /// The style's size for a switch, where the constraints allow it.
 Size size(this Toggle[S ToggleStyle], c Constraints) => c:fit(this.style:toggleSize());
@@ -101,10 +97,8 @@ type TextField[S FieldStyle] = struct {
 
 TextField[S](text String, style S FieldStyle) => init{ text; style; focused = Bool(false); _cursor = text:byteCount(); _scroll = Px(Float(0)); }
 
-alias StandardField = TextField[Standard];
-
-/// A field in the standard style.
-TextField[Standard](text String) => TextField(text, Standard());
+/// A field in the default style.
+TextField[DefaultStyle](text String) => TextField(text, DefaultStyle());
 
 /// The cursor's position, a byte offset into the text. After the parent
 /// replaces `text`, it is the start of the character the old position falls

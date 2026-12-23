@@ -158,7 +158,7 @@ A password field is a `TextField` that draws a dot for each character, and a sea
 
 ## 9. What the widgets share
 
-**Styles.** Each widget takes its look from a style (design §5.7): a kind lists the methods that the style declares, and the widget's type argument names the style's type. `Button`, `TextField`, `TextArea` and `Select` get their background from a `gui$Box` that the style returns. `Text` has no background. `gui$Theme` holds the colours and lengths that `gui$Standard` draws from. The widgets of `clap` will take styles the same way, with a standard style of their own that also draws from a `gui$Theme`, because only the package that declares `gui$Standard` can add methods to it for a kind.
+**Styles.** Each widget takes its look from a style (design §5.7): a kind lists the methods that the style declares, and the widget's type argument names the style's type. `Button`, `TextField`, `TextArea` and `Select` get their background from a `gui$Box` that the style returns. `Text` has no background. `gui$Theme` holds the colours and lengths that `gui$DefaultStyle` draws from. The widgets of `clap` will take styles the same way, with a default style of their own that also draws from a `gui$Theme`, because only the package that declares `gui$DefaultStyle` can add methods to it for a kind.
 
 **Audio values.** The audio controls hold a value from 0 to 1, and a scale maps it to the parameter's unit: linear, stepped, decibels, or frequency on a logarithmic axis. `Knob`, `Fader`, `ValueBox`, `Spectrum` and `FilterCurve` share the scales. Each control also offers fine movement with Shift, a reset with a double-click, and steps with the wheel.
 
