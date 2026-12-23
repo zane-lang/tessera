@@ -325,7 +325,24 @@ bool tessera_view_event(tessera_view *v, const PuglEvent *event) {
     default:
       break;
   }
-  return v->width != width || v->height != height || v->scale != scale;
+  bool lost = event->type == PUGL_EXPOSE || v->width != width || v->height != height || v->scale != scale;
+  if (lost) v->stale = true;
+  return lost;
+}
+
+bool tessera_view_shows(tessera_view *v, zane_span quads) {
+  size_t size = quads.count * sizeof(tessera_quad);
+  /* A quad has no padding, so equal quads have equal bytes. */
+  if (!v->stale && v->shown_count == quads.count && (size == 0 || memcmp(v->shown, quads.data, size) == 0)) return true;
+  if (quads.count > v->shown_capacity) {
+    free(v->shown);
+    v->shown_capacity = quads.count * 2;
+    v->shown = malloc(v->shown_capacity * sizeof(tessera_quad));
+    if (v->shown == NULL) abort();
+  }
+  if (size > 0) memcpy(v->shown, quads.data, size);
+  v->shown_count = quads.count;
+  return false;
 }
 
 bool tessera_view_connect(tessera_view *v, PuglWorldType type, void *handle, PuglEventFunc on_event, char *error) {
@@ -390,6 +407,7 @@ bool tessera_view_open(tessera_view *v, tessera_windows *windows, double width, 
     snprintf(error, TESSERA_ERROR, "the window cannot open: %s", puglStrerror(status));
     return false;
   }
+  v->stale = true;
   return open_gpu(v, windows, paced, error);
 }
 
@@ -399,6 +417,7 @@ void tessera_view_close(tessera_view *v) {
   if (v->view != NULL) puglFreeView(v->view);
   if (v->world != NULL) puglFreeWorld(v->world);
   free(v->events);
+  free(v->shown);
   while (v->pasted != NULL) drop_first(&v->pasted);
   while (v->dropped != NULL) drop_first(&v->dropped);
   free(v->picked.text);

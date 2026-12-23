@@ -292,7 +292,7 @@ A parent that draws a popup itself, without `overlay`, passes the widgets beneat
 
 ### 5.3 The runner keeps no widget state
 
-The runner keeps the pointer's position, the modifier keys, the number of releases of a mouse button and the last frame's popups in a `gui$Session`, and nothing that belongs to a widget. Each frame, the runner reads the clock, collects the window's events into a `gui$Input`, calls `app!frame(input, size)` with the window's size, and renders the returned `gui$Drawn`. `session!input(events, size, time)` makes the input, and `session!shown(d)` records the popups of the drawing.
+The runner keeps the pointer's position, the modifier keys, the number of releases of a mouse button and the last frame's popups in a `gui$Session`, and nothing that belongs to a widget. Each frame, the runner reads the clock, collects the window's events into a `gui$Input`, calls `app!frame(input, size)` with the window's size, and renders the returned `gui$Drawn`. `session!input(events, size, time)` makes the input, `session!shown(d)` records the popups of the drawing, and `session!paced(same, wake)` returns the time of the next frame (§5.4).
 
 A widget sends the runner a request through its drawing, the only output of `draw`, and `shown` returns the requests:
 
@@ -302,23 +302,32 @@ A widget sends the runner a request through its drawing, the only output of `dra
 | `d!copy(text)` | the clipboard holds `text` |
 | `d!paste()` | the clipboard's text arrives in a later frame, as the event `paste` |
 | `d!askForFiles(query)` | the system's file dialog opens, and its answer arrives in a later frame, as the event `picked` (§5.8) |
-| `d!animate()` | another frame follows as soon as the display can show one (§5.4) |
-| `d!wake(seconds)` | another frame follows after `seconds`, or sooner after an event or an earlier request (§5.4) |
+| `d!wake(seconds)` | another frame follows after `seconds` at the latest (§5.4) |
 
 `d!scrolls(r)` is a mark for a scrolling parent, not for the runner: the widget uses the wheel over `r`. A parent draws its child first, and leaves the wheel to the child when `child:scrollsAt(p)` is true at the pointer.
 
 ### 5.4 The frame's time arrives in the input
 
-The runner draws a frame only when the picture may differ from the previous frame's, so a window that nobody touches uses no processor time. A frame has four causes:
+A widget never requests a redraw. The runner runs the app's `frame`, turns the drawing into the list of quads that the GPU draws, and compares the list with the quads that the window shows. It draws only when the two differ. A frame that the runner only compares costs the processor time of the widgets' `draw` methods and no GPU time.
 
-- **An event or a new window size.** One more frame follows each of them, and also each change of the popups, because a widget that drew before another widget handled the event shows the change only then.
-- **`d!animate()`.** A widget calls it in every frame of an animation, and the runner draws the next frame as soon as the display can show it. `Spinner`, for example, always calls it, and `Collapse` calls it until its content has its full height.
-- **`d!wake(seconds)`.** A widget that waits for a time to pass calls it in every frame of the wait. A `Tooltip` requests the frame that shows its text in this way. When the drawing holds several requests, the runner follows the earliest.
-- **The window system**, when it lost a part of the window's picture.
+The runner sets the time of the next frame after each one (`session!paced`):
 
-The runner cannot see a change that comes from elsewhere, such as a level that the audio thread measures. A widget that shows one calls `d!animate()`, or `d!wake(seconds)` for fewer frames, in every frame. A program that adds samples to a plot between two events makes one of these calls too.
+- **At once**, after an event, a new window size, a change of the popups or a new picture. A widget that drew before another widget handled the event shows the change in this next frame. As long as each frame changes the picture, the frames follow each other at the speed of the display, so a `Spinner` turns without a request.
+- **After a tenth of a second**, once two frames in a row had none of these causes. The picture then rests, and each such frame is a **check**. A check finds a change without an event, such as a level that the audio thread measures or a sample that the program added to a plot. An animation that starts by itself therefore begins at most a tenth of a second late.
+- **Sooner than the next check**, when a widget called `d!wake(seconds)`. The call is optional and gives a change an exact time: a `Tooltip` requests the frame that shows its text. When the drawing holds several requests, the runner follows the earliest. A widget repeats the call in every frame of the wait.
 
-The runner reads a monotonic clock once per frame and stores the reading in the frame's `gui$Input`. A widget reads it with `input:time()`, the frame's timestamp, and `input:delta()`, the time since the previous frame. `delta` is 0 in the first frame and in a frame that ends a rest: more than a tenth of a second without frames, after a frame that needed no other within that time. An animation that starts after a rest therefore starts at its beginning, however long the rest was. A plugin host whose timer draws a frame at least every tenth of a second makes no rest, so a meter that falls by `input:delta()` falls there without a request. With a slower timer, the meter needs `d!animate()` in every frame while it falls. Both are queries over the input, like `input:pressedIn(r)`, so `input:within(r)` passes them to a child unchanged. An animated knob advances by `input:delta()` and calls `d!animate()`, and a widget measures a hold or a double-click window by storing `input:time()` at the press and comparing a later frame's `input:time()` with it. A timestamp serves those cross-frame measurements without drift: a widget that summed deltas instead would accumulate their rounding.
+Some changes make the runner draw a picture although its quads are the same: a new window size, a frame that the GPU could not show, and a message of the window system that it lost a part of the picture. A hidden window runs no frames.
+
+The edges of rectangles lie on whole pixels (§7), so a slow animation may show the same picture for several frames, and the runner would take that for a rest. The library's own animations, such as `Collapse` and a `Progress` without a value, call `d!wake` with 1/60 of a second while they move, so their frames keep following each other.
+
+The runner reads a monotonic clock once per frame and stores the reading in the frame's `gui$Input`. A widget reads it with `input:time()`, the frame's timestamp, and `input:delta()`, the time since the previous frame. Both are queries over the input, like `input:pressedIn(r)`, so `input:within(r)` passes them to a child unchanged. `delta` is 0 in the first frame. Checks pass their time too, so a value that adds up the deltas while the picture stands still follows the clock, such as the 1.5 seconds for which a level meter holds a peak. Two limits apply while the picture rests:
+
+- A check passes at most 0.2 seconds, so a value does not jump after a window was hidden for an hour.
+- A frame with an event passes at most 1/60 of a second, so an animation that the event starts begins at its beginning.
+
+An animation that starts at a check, without an event, would jump, because the delta of that frame holds the time since the last check. The library's own animations therefore limit the step with which a value leaves its resting place to 1/60 of a second.
+
+A widget measures a hold or a double-click window by storing `input:time()` at the press and comparing a later frame's `input:time()` with it. A timestamp serves those cross-frame measurements without drift: a widget that summed deltas instead would accumulate their rounding.
 
 The runner reads the clock where it already runs C. The desktop runner reads pugl's clock (`puglGetTime`) and a host-format library reads the platform's clock in its C glue, so a frame calls no clock of its own. Time therefore reaches widgets the way events and the window's size do:
 
@@ -510,7 +519,7 @@ Unit?@primitives$String main(desktop desktop$Desktop) {
 
 `desktop$Windows` holds the GPU renderer's tables: `desktop!load(pixels)` adds an image and `desktop!loadFont(file)` adds a font (§3.3, §7.1). `desktop!render(d, size, scale)` draws a `gui$Drawn` on the GPU into pixels, without a window.
 
-The runner waits until a frame is due (§5.4). Consecutive frames, as in an animation, follow the display's own rate, and at most 250 a second on a display that makes no frame wait. When the window does not show a frame, as while another window covers it on macOS, the runner draws another after a tenth of a second. A wheel's line scrolls 48 logical pixels. The window is black where the app draws nothing.
+The runner waits until a frame is due (§5.4). Consecutive frames that change the picture, as in an animation, follow the display's own rate, and at most 250 a second on a display that makes no frame wait. When the window does not show a frame, as while another window covers it on macOS, the runner draws another after a tenth of a second. A wheel's line scrolls 48 logical pixels. The window is black where the app draws nothing.
 
 The runner supports Linux with X11 and macOS, both on x86-64 and ARM64, and Windows on x86-64. wgpu-native enters every build as an `archive` row. pugl compiles from source on Linux and Windows. Its macOS code is Objective-C, which the toolchain does not compile, so pugl is an `archive` row there too. tessera's own releases hold these archives ([`native/`](../native/README.md)).
 
@@ -540,11 +549,11 @@ A host-format library draws the app in the host's window with an **embedded view
 | `view!isOpen()` | whether the view is open. After the host destroyed the parent window, the view closes at the next `input` |
 | `view!resize(size)`, `view!setHidden(hidden)` | resize, hide and show the view |
 | `view!scale()`, `view!setScale(scale)` | the physical pixels per logical pixel: the host's scale, or the window system's when the host sets none |
-| `view!isDue(time)` | whether the view needs a frame at `time`, for one of the reasons of §5.4; false while the view is closed or hidden |
+| `view!isDue(time)` | whether the view needs a frame at `time`: after an event, at the time that §5.4 sets, which is a tenth of a second after the last frame at the latest, or when the view does not show its last picture; false while the view is closed or hidden |
 | `view!input(time)`, `view:size()` | the `gui$Input` with every event since the last call, and the size that belongs to it |
-| `view!draw(d)` | draws a `gui$Drawn` into the view. Aborts with the reason when the GPU fails |
+| `view!draw(d)` | draws a `gui$Drawn` into the view, and leaves the GPU alone when the view shows the same picture already. Aborts with the reason when the GPU fails |
 
-The host owns the event loop and calls the library on a timer. At each tick, the library calls `view!isDue(time)`, and calls `input`, the app's `frame` and `draw` only when the result is true. The view cannot see that the host changed the app's state, for example by automating a parameter, so after such a change the library makes the three calls whatever `isDue` returns. `open` waits until the GPU is ready. `draw` presents a frame without waiting for the display where the GPU offers such a mode, because several plugins share the host's main thread and each wait would hold up all of them. Where the GPU offers none, `draw` waits for the display. The desktop runner does wait, which paces its consecutive frames (§6.1).
+The host owns the event loop and calls the library on a timer. At each tick, the library calls `view!isDue(time)`, and calls `input`, the app's `frame` and `draw` only when the result is true. A change of the app's state without an event, such as a parameter that the host automates, shows at the next check, a tenth of a second later at the latest. A library may also make the three calls at every tick without `isDue`. The view then shows such a change at the next tick, each tick passes its time to the widgets, and `draw` still leaves the GPU alone while the picture does not change. Each view compares a drawing with its own last picture, so several open views do not affect each other. `open` waits until the GPU is ready. `draw` presents a frame without waiting for the display where the GPU offers such a mode, because several plugins share the host's main thread and each wait would hold up all of them. Where the GPU offers none, `draw` waits for the display. The desktop runner does wait, which paces its consecutive frames (§6.1).
 
 The view's C code queues pugl's events in C, and `input` reads the queue. On X11 the events arrive when `isDue` or `input` asks pugl for them, and on Windows and macOS also between two calls, when the host's loop hands them to the view. No C code calls back into Zane, so the view needs no callback context, unlike the runner's loop.
 

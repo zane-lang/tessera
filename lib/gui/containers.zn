@@ -4,21 +4,29 @@ import std.core$;
 import std.math;
 
 // The part of a value's way to `goal` that a frame of `delta` seconds covers,
-// where the whole way takes `seconds`.
+// where the whole way from 0 to 1 takes `seconds`. A value at 0 or 1 rests, and
+// `delta` then holds time from before the change of the goal. Its first step
+// is therefore at most that of one frame.
 Float _toward(value Float, goal Float, delta Float, seconds Float) {
-	by Float = delta / seconds;
+	passed Float = delta;
+	if(value == Float(0) or value == Float(1)) {
+		passed = math$min(delta, _firstStep());
+	}
+	by Float = passed / seconds;
 	if(value < goal) {
 		return math$min(goal, value + by);
 	}
 	return math$max(goal, value - by);
 }
 
-// Asks for another frame after a value went from `before` to `now` on its way to
-// `goal`. The frame after the last step shows the parent's layout for the size
-// that the widget has then.
+// Requests the next frame of a value that went from `before` to `now` on its way
+// to `goal`. A slow start moves the edges of a rectangle by less than a pixel, so
+// several frames may show the same picture, and without the request the runner
+// would take that for a rest. The frame after the last step shows the parent's
+// layout for the size that the widget has then.
 Unit _follow(this Drawn, before Float, now Float, goal Float) mut {
 	if(~(now == goal) or ~(now == before)) {
-		this!animate();
+		this!wake(_firstStep());
 	}
 	return Unit();
 }

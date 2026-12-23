@@ -22,6 +22,7 @@ type Windows = #extern{ cType = "tessera_windows"; global = "tessera_desktop"; }
 @primitives$String _dropped(this Windows) mut foreign "tessera_dropped";
 @primitives$String _picked(this Windows) mut foreign "tessera_picked";
 @primitives$Unit _ask(this Windows, action @primitives$I32, title @primitives$String, name @primitives$String, folder @primitives$String, filters @primitives$String) mut foreign "tessera_ask";
+@primitives$Bool _isShown(this Windows, quads @primitives$List[_Quad]) mut foreign "tessera_is_shown";
 @primitives$Unit _respond(this Windows, cursor @primitives$I32, copied @primitives$Bool, text @primitives$String, paste @primitives$Bool, wake @primitives$F64) mut foreign "tessera_respond";
 
 /// Runs apps in windows and draws on the GPU, with the images and fonts that
@@ -96,10 +97,11 @@ Unit?String run(this Desktop, app A App, title String) mut {
 
 /// Opens a window of `size` with `title` and runs `app` in it until the user
 /// closes it. The app's `frame` runs after each event, while the user resizes the
-/// window, and when its last drawing holds a request for another frame, made with
-/// `gui$animate` or `gui$wake`. The runner cannot see a change that comes from
-/// elsewhere, such as from another thread that measures a level. An app that
-/// shows such a level therefore makes a request in each frame.
+/// window, and as long as each frame changes the picture. While the picture stays
+/// the same, `frame` runs every tenth of a second, or sooner after a `gui$wake`.
+/// The runner draws a frame only when its picture differs from the picture that the
+/// window shows, so an app requests no frame for an animation or for a level that
+/// another thread measures.
 /// Aborts with the reason when the window cannot open or the GPU fails. One
 /// window runs at a time.
 Unit?String run(this Desktop, app A App, title String, size Size) mut {
@@ -140,7 +142,7 @@ Running[A](app A App, windows &Windows) => init{ _app = app; _windows = windows;
 	onFrame [@primitives$Unit|this Running[A], @primitives$List[_RawEvent], @primitives$F64, @primitives$F64, @primitives$F64, @primitives$F64] mut
 ) mut foreign "tessera_run";
 
-// Runs one frame of the app and draws it.
+// Runs one frame of the app, and draws it when the window shows another picture.
 Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, scale Float, time Float) mut {
 	events List[Event] = List(Event);
 	loop(Int(raw:size())) {
@@ -159,14 +161,18 @@ Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, sca
 	}
 	d Drawn = this._app!frame(this._session!input(events, size, time), size);
 	asked Requests = this._session!shown(d);
-	this._windows!_respond(_number(asked.cursor.number), @primitives$Bool(asked.copied), asked.text, @primitives$Bool(asked.paste), asked.wake);
+	quads @primitives$List[_Quad] = _quads(d, scale);
+	same Bool = Bool(this._windows!_isShown(quads));
+	wake Float = this._session!paced(same, asked.wake);
+	this._windows!_respond(_number(asked.cursor.number), @primitives$Bool(asked.copied), asked.text, @primitives$Bool(asked.paste), wake);
 	in(asked.files) {
 		(query);
 		this._windows!_ask(_number(query.action.number), _line(query.title), _line(query.name), query.folder, _linesOf(query.filters));
 	}
-	quads @primitives$List[_Quad] = _quads(d, scale);
-	this._windows!_prepare(quads, Bool(false));
-	this._windows!_present(quads);
+	if(~same) {
+		this._windows!_prepare(quads, Bool(false));
+		this._windows!_present(quads);
+	}
 	return Unit();
 }
 
@@ -215,7 +221,7 @@ type View = #handle{ cType = "tessera_embedded"; free = "tessera_embedded_free";
 @primitives$Unit _resize(this View, width @primitives$F64, height @primitives$F64) mut foreign "tessera_embedded_resize";
 @primitives$Unit _setHidden(this View, hidden @primitives$Bool) mut foreign "tessera_embedded_set_hidden";
 @primitives$Bool _isOpen(this View) mut foreign "tessera_embedded_is_open";
-@primitives$Bool _isDue(this View, asked @primitives$Bool) mut foreign "tessera_embedded_is_due";
+@primitives$Bool _isDue(this View, reached @primitives$Bool) mut foreign "tessera_embedded_is_due";
 _Collected _update(this View) mut foreign "tessera_embedded_update";
 _RawEvent _event(this View) mut foreign "tessera_embedded_event";
 @primitives$String _pasted(this View) mut foreign "tessera_embedded_pasted";
@@ -224,6 +230,7 @@ _RawEvent _event(this View) mut foreign "tessera_embedded_event";
 @primitives$Unit _ask(this View, action @primitives$I32, title @primitives$String, name @primitives$String, folder @primitives$String, filters @primitives$String) mut foreign "tessera_embedded_ask";
 @primitives$Unit _respond(this View, cursor @primitives$I32, copied @primitives$Bool, text @primitives$String, paste @primitives$Bool) mut foreign "tessera_embedded_respond";
 @primitives$Bool _begin(this View) mut foreign "tessera_embedded_begin";
+@primitives$Bool _isShown(this View, quads @primitives$List[_Quad]) mut foreign "tessera_embedded_is_shown";
 @primitives$String _end(this View) mut foreign "tessera_embedded_end";
 
 // The `tessera_collected` of desktop.h.
@@ -287,11 +294,13 @@ Unit setHidden(this Embedded, hidden Bool) mut {
 Size size(this Embedded) => this._size;
 
 /// Whether the view needs a frame at `time`, on the clock of `input`: it has an
-/// event, or does not show its last drawing at its size, or that drawing holds a
-/// request for a frame by then, made with `gui$animate` or `gui$wake`. The view cannot see a
-/// change of the program's own state, such as a value that the host automates, so
-/// the program calls `input` and `draw` after one whatever `isDue` returns.
-/// Returns false while the view is closed or hidden.
+/// event, or does not show its last drawing at its size, or the next frame is due.
+/// The next frame is due at once while the picture changes, and a tenth of a
+/// second after the last frame while the picture stays the same, or sooner after a
+/// `gui$wake`. A program that calls `input` and `draw` only when `isDue` returns
+/// true therefore shows a change of its own state, such as a value that the host
+/// automates, after a tenth of a second at the latest. It may also call them
+/// earlier. Returns false while the view is closed or hidden.
 Bool isDue(this Embedded, time Float) mut => Bool(this._view!_isDue(@primitives$Bool(this._due <= time)));
 
 /// Collects the events that the view received since the last call into the
@@ -325,8 +334,9 @@ Input input(this Embedded, time Float) mut {
 	return this._session!input(events, this._size, time);
 }
 
-/// Draws `d` into the view. Draws nothing while the view is closed or hidden,
-/// or before the window system has reported its size.
+/// Draws `d` into the view, or does nothing when the view shows the same picture
+/// already. Draws nothing while the view is closed or hidden, or before the window
+/// system has reported its size.
 /// Aborts with the reason when the GPU fails, after which the view draws
 /// again once it was closed and opened.
 Unit?String draw(this Embedded, d Drawn) mut {
@@ -334,15 +344,18 @@ Unit?String draw(this Embedded, d Drawn) mut {
 		return Unit();
 	}
 	asked Requests = this._session!shown(d);
-	this._due = this._time + asked.wake;
+	quads @primitives$List[_Quad] = _quads(d, Float(this._view!_scale()));
+	same Bool = Bool(this._view!_isShown(quads));
+	this._due = this._time + this._session!paced(same, asked.wake);
 	this._view!_respond(_number(asked.cursor.number), @primitives$Bool(asked.copied), asked.text, @primitives$Bool(asked.paste));
 	in(asked.files) {
 		(query);
 		this._view!_ask(_number(query.action.number), _line(query.title), _line(query.name), query.folder, _linesOf(query.filters));
 	}
-	quads @primitives$List[_Quad] = _quads(d, Float(this._view!_scale()));
-	this._windows!_prepare(quads, Bool(false));
-	this._windows!_present(quads);
+	if(~same) {
+		this._windows!_prepare(quads, Bool(false));
+		this._windows!_present(quads);
+	}
 	failure String = String(this._view!_end());
 	if(0 < failure:byteCount()) {
 		abort failure;

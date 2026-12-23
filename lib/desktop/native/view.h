@@ -51,8 +51,14 @@ typedef struct tessera_view {
   double drag_x, drag_y;
   /* The pointer's shape. */
   int32_t cursor;
-  /* The seconds until the next frame, as the app requested in the last frame of
-     the desktop runner's window (`tessera_respond`). */
+  /* The quads of the last frame drawn (`tessera_view_shows`). */
+  tessera_quad *shown;
+  size_t shown_count, shown_capacity;
+  /* Whether the window system may show another picture than `shown`, or a picture of
+     another size, so the next frame has to draw. */
+  bool stale;
+  /* The seconds until the next frame, as the last frame of the desktop runner's
+     window set them (`tessera_respond`). */
   double wake;
 } tessera_view;
 
@@ -67,9 +73,14 @@ bool tessera_view_connect(tessera_view *v, PuglWorldType type, void *handle, Pug
 bool tessera_view_open(tessera_view *v, tessera_windows *windows, double width, double height, bool paced, char *error);
 
 /* Handles the events that a window and an embedded view share: a new size,
-   the pointer, wheel, key and text events, pasted text, dropped files and the
-   loss of the focus. Returns true when the size or the scale changed. */
+   the pointer, wheel, key and text events, pasted text, dropped files, the
+   loss of the focus and the loss of a part of the picture. Returns true when the
+   view has to draw again: after that loss, or a change of the size or the scale. */
 bool tessera_view_event(tessera_view *v, const PuglEvent *event);
+
+/* Returns true when the view shows `quads` already. Otherwise it keeps a copy of
+   them, which the caller then draws. The caller sets `stale` when that fails. */
+bool tessera_view_shows(tessera_view *v, zane_span quads);
 
 /* Takes the text of the oldest paste, and the URIs of the oldest drop, that Zane
    has not taken. Zane releases them. */

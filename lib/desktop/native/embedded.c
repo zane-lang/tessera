@@ -32,8 +32,6 @@ struct tessera_embedded {
   bool hidden;
   /* Whether pugl still has to report the size after a change. */
   bool unreported;
-  /* Whether the window system shows no frame of the view's current size. */
-  bool stale;
   /* The time on pugl's clock until which the GPU has no surface to draw into
      (`tessera_gpu_retry`). */
   double retry_at;
@@ -73,10 +71,7 @@ static void unguard(void) {
 static PuglStatus on_event(PuglView *view, const PuglEvent *event) {
   tessera_embedded *e = puglGetHandle(view);
   if (event->type == PUGL_CONFIGURE) e->unreported = false;
-  if (tessera_view_event(&e->view, event) || event->type == PUGL_EXPOSE) {
-    e->stale = true;
-    e->retry_at = 0.0;
-  }
+  if (tessera_view_event(&e->view, event)) e->retry_at = 0.0;
   return PUGL_SUCCESS;
 }
 
@@ -177,7 +172,6 @@ zane_bytes tessera_embedded_open(tessera_embedded *e, int64_t parent, double wid
     tessera_view_close(&e->view);
   } else if (tessera_view_open(&e->view, e->windows, width, height, false, error)) {
     set_size(e);
-    e->stale = true;
     e->retry_at = 0.0;
     e->hidden = false;
     show(e);
@@ -208,7 +202,7 @@ void tessera_embedded_resize(tessera_embedded *e, double width, double height) {
 
 void tessera_embedded_set_hidden(tessera_embedded *e, bool hidden) {
   e->hidden = hidden;
-  if (!hidden) e->stale = true;
+  if (!hidden) e->view.stale = true;
   if (!is_open(e)) return;
   guard(e);
   show(e);
@@ -237,11 +231,11 @@ static void collect(tessera_embedded *e) {
     tessera_view_poll(v);
 }
 
-bool tessera_embedded_is_due(tessera_embedded *e, bool asked) {
+bool tessera_embedded_is_due(tessera_embedded *e, bool reached) {
   collect(e);
   if (!is_open(e) || e->hidden) return false;
   if (e->view.event_count > e->next_event) return true;
-  return (asked || e->stale) && puglGetTime(e->view.world) >= e->retry_at;
+  return (reached || e->view.stale) && puglGetTime(e->view.world) >= e->retry_at;
 }
 
 tessera_collected tessera_embedded_update(tessera_embedded *e) {
@@ -291,12 +285,14 @@ bool tessera_embedded_begin(tessera_embedded *e) {
   return true;
 }
 
+bool tessera_embedded_is_shown(tessera_embedded *e, zane_span quads) { return tessera_view_shows(&e->view, quads); }
+
 zane_bytes tessera_embedded_end(tessera_embedded *e) {
   e->windows->window = e->outer;
   e->outer = NULL;
   double retry = tessera_gpu_retry(e->view.gpu);
-  e->stale = !isinf(retry);
-  e->retry_at = e->stale ? puglGetTime(e->view.world) + retry : 0.0;
+  e->view.stale = !isinf(retry);
+  e->retry_at = e->view.stale ? puglGetTime(e->view.world) + retry : 0.0;
   const char *error = tessera_gpu_error(e->view.gpu);
   return tessera_reason(error != NULL ? error : "");
 }
