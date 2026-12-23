@@ -114,11 +114,13 @@ type _Links = struct {
 	hovered Int;
 	clicked Int;
 	_pressed Int;
+	// The releases that the last input counted (`Input._missed`).
+	_seen _Releases;
 	_numbers List[Int];
 	_rects List[Rect];
 }
 
-_Links() => init{ hovered = Int(0); clicked = Int(0); _pressed = Int(0); _numbers = List(Int); _rects = List(Rect); }
+_Links() => init{ hovered = Int(0); clicked = Int(0); _pressed = Int(0); _seen = _Releases(); _numbers = List(Int); _rects = List(Rect); }
 
 Unit clear(this _Links) mut {
 	this._numbers = List(Int);
@@ -147,6 +149,10 @@ Int _linkAt(this _Links, p Point) {
 // Follows the events of one frame in order, each at its own position.
 Unit update(this _Links, input Input) mut {
 	this.clicked = Int(0);
+	if(input:_missed(this._seen, MouseButton.left)) {
+		this._pressed = Int(0);
+	}
+	this._seen = input._releasesAfter;
 	in(input.events) {
 		(e);
 		this!_follow(e);

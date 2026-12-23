@@ -245,7 +245,7 @@ Unit?String open(this Embedded, parent Int, size Size) mut {
 	}
 	this._size = size;
 	this._abandoned = this._abandoned or this._session:isAsking();
-	this._session = Session();
+	this._session = this._session:restarted();
 	return Unit();
 }
 
@@ -655,7 +655,8 @@ Bool _fill(this Windows, quads @primitives$List[_Quad], offscreen Bool) mut {
 			}
 		}
 		x Float = Float(F32(q.x0));
-		coverage String = glyphCoverage(file, Int(I32(q.glyph)), Float(F32(q.r0)), x - math$floor(x));
+		y Float = Float(F32(q.y0));
+		coverage String = glyphCoverage(file, Int(I32(q.glyph)), Float(F32(q.r0)), x - math$floor(x), y - math$floor(y), Float(F32(q.r1)));
 		placed Bool = Bool(this!_place(quads, @primitives$I32(next), coverage, @primitives$Bool(offscreen)));
 		fits = fits and placed;
 	}

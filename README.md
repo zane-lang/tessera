@@ -2,15 +2,30 @@
 
 tessera is a widget-based, immediate-mode GUI library for [Zane](https://github.com/zane-lang). Users define every widget, layouts included, and one app type runs both as a desktop program and as a plugin that a host loads.
 
-The design divides the library into three packages:
+With tessera, a complete desktop app like this task list takes fewer than 400 lines of Zane:
+
+<a href="bin/tasks"><img src="docs/tasks.png" width="460" alt="A task list window with a text field, a filter, four tasks and a progress bar"></a>
+
+The user adds tasks, checks them off, filters them and switches between a dark and a light theme. [`main.zn`](bin/tasks/main.zn) holds the app and lays out the window, and [`list.zn`](bin/tasks/list.zn) holds the rows and `RemoveButton`, a widget that the program defines itself. To run the app from a checkout of this repository, follow the setup in [Building and testing](#building-and-testing), then:
+
+```sh
+zane run tasks
+```
+
+The app lies in the same project as the library, so it imports `gui$`. A program in a project of its own imports `tessera.gui$`, as in [Running an app in a window](#running-an-app-in-a-window), which starts from a smaller app.
+
+## Packages
+
+The design divides the library into four packages:
 
 | Package | Contents |
 | --- | --- |
 | `gui` | The widget protocol: `gui$Drawn`, `gui$Input`, `gui$Constraints`, the length type `gui$Px`, the drawing primitives, the text API, the CPU renderer, and the interface that other renderers use |
 | `desktop` | The desktop runner `desktop$Desktop`, which opens a window, runs an app in it and draws on the GPU, and the view `desktop$Embedded`, which draws in the window of a plugin host; it imports `gui` |
 | `layout` | Optional layout helpers, such as `layout$Row`, that turn measured sizes into rectangles; `gui` never depends on them |
+| `plot` | Plots of data, such as `plot$Plot`, with axes, series and a readout; it imports `gui` |
 
-[`docs/design.md`](docs/design.md) records the design, the decisions behind it and the order of implementation. The repository builds steps 1 to 6 of the design's §10: the `gui` package holds the geometry types, the draw list `gui$Drawn` with its drawing primitives, the CPU renderer `gui$CpuRenderer`, which draws a `gui$Drawn` into pixels that golden-image tests compare, `gui$Constraints`, `gui$Input`, text layout with `gui$TextRun` and `gui$standardFont`, and the widgets listed below. A widget with a style draws in the look that its style declares. The `desktop` package holds the runner `desktop$Desktop`, which opens a window and draws on the GPU, and `desktop$Embedded`, which does the same inside a host's window. The `layout` package holds the layouts.
+[`docs/design.md`](docs/design.md) records the design, the decisions behind it and the order of implementation. The repository builds steps 1 to 6 of the design's §10: the `gui` package holds the geometry types, the draw list `gui$Drawn` with its drawing primitives, the CPU renderer `gui$CpuRenderer`, which draws a `gui$Drawn` into pixels that golden-image tests compare, `gui$Constraints`, `gui$Input`, text layout with `gui$TextRun` and `gui$standardFont`, and the widgets listed below. A widget with a style draws in the look that its style declares. The `desktop` package holds the runner `desktop$Desktop`, which opens a window and draws on the GPU, and `desktop$Embedded`, which does the same inside a host's window. The `layout` package holds the layouts, and the `plot` package the plots.
 
 | Group | Widgets and layouts |
 | --- | --- |
@@ -19,6 +34,7 @@ The design divides the library into three packages:
 | Text and display | `Text`, `RichText`, `Icon`, `Picture`, `Divider`, `Progress`, `Spinner`, `Badge`, `Breadcrumb` |
 | Containers | `Scroll`, `ScrollBar`, `Pages`, `Tabs`, `Split`, `Collapse`, `Accordion`, `Group`, `Toolbar`, `Zoom`, `Enabled`, and the decoration `Box` |
 | Popups | `Popover`, `Dialog`, `Drawer`, `Tooltip`, `Toast`, `Menu`, `MenuBar` |
+| Plots | `Plot`, `ColorBar`, `Sparkline`, `Pie` |
 | Layouts | `Row`, `Column`, `Flex`, `Stack`, `Grid`, `Tracks`, `Wrap`, `Dock`, `Masonry`, `Radial`, `Inset`, `Place`, `Aspect`, `Limit` |
 
 ## Running an app in a window
@@ -93,6 +109,21 @@ Box button(this Danger, state State) {
 delete Button[Danger] = Button("Delete", Danger());
 ```
 
+## Drawing plots
+
+`plot$Plot` is a widget that draws a list of series. The constructor of a series names where its data comes from: `Series.points` and `Series.samples` draw the values of a dataset, and `Series.function` draws the graph of a function. The example needs the import `tessera.plot$` beside those of the app above.
+
+```zane
+measured Series = Series.points(times, heights):named("measured"):scattered();
+model Series = Series.function(Float(t Float) => 20.0 - 4.905 * t * t):named("model");
+fall Plot[ChartStyle] = Plot(List([measured, model]));
+fall.title = String("A falling ball");
+fall.x.title = String("time (s)");
+fall.y.title = String("height (m)");
+```
+
+A program draws the plot as every other widget, with `d!add(place, fall!draw(place:size(), input:within(place)))`. A drag moves the view, the wheel zooms, and a double-click shows all the data. `Plot.function(f, range)` makes a plot of one function, and `fall:png(size, scale)` gives the bytes of a PNG file. [`docs/widgets.md`](docs/widgets.md#7-tessera-plots) lists the kinds of series, the axes and the interactions.
+
 ## Building and testing
 
 tessera builds with the [`zane`](https://github.com/zane-lang/zane) command; [`.github/workflows/test.yml`](.github/workflows/test.yml) shows how CI installs it. The `zane-version` row of `zane.coda` pins the compiler, and `zane` fetches the standard library from source:
@@ -110,7 +141,7 @@ sudo apt-get install libx11-dev libxcursor-dev libxrandr-dev libxext-dev mesa-vu
 
 A build for another architecture needs that architecture's X11 files, and a C compiler that finds them in `ZANE_CC`.
 
-The test package `test/desktop` draws scenes on the GPU and compares them with the CPU renderer's pixels. The test package `test/embedded` embeds views in the windows of an X11 host that it plays, so it runs on Linux alone. The test package `test/layout` checks the rectangles the layouts compute. The test package `test/gui` draws scenes with the CPU renderer and compares each image with a PNG file in `test/gui/golden/`. A check fails when a channel of any pixel differs by more than 2. A failing check writes the image it drew as `NAME.actual.png` beside the golden image. When the golden image is missing, the check writes it from the run and fails, so a person looks at every new image before it becomes the reference.
+The test package `test/desktop` draws scenes on the GPU and compares them with the CPU renderer's pixels. The test package `test/embedded` embeds views in the windows of an X11 host that it plays, so it runs on Linux alone. The test package `test/layout` checks the rectangles the layouts compute. The test package `test/gui` draws scenes with the CPU renderer and compares each image with a PNG file in `test/gui/golden/`. The test package `test/plot` does the same for plots, with the images in `test/plot/golden/`, and checks their ticks, statistics and interactions. A check fails when a channel of any pixel differs by more than 2. A failing check writes the image it drew as `NAME.actual.png` beside the golden image. When the golden image is missing, the check writes it from the run and fails, so a person looks at every new image before it becomes the reference.
 
 A widget with state is a value `struct` with a `size` method and a `draw` method, and a widget without state may be a plain function:
 

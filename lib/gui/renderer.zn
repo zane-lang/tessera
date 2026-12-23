@@ -67,15 +67,25 @@ Pixels render(this CpuRenderer, d Drawn, size Size, scale Float) {
 // Moves a glyph's origin to the nearest quarter of a pixel along the line, so
 // that the GPU renderer's atlas holds at most four images of a glyph at one
 // size, and to the nearest pixel edge across it, which keeps horizontal stems
-// sharp. Every other primitive stays.
+// sharp. A slanted glyph moves to a quarter of a pixel on both axes. Every other
+// primitive stays.
 Primitive _snapped(p Primitive) {
 	if(~(p.shape == Primitive.glyph)) {
 		return p;
 	}
 	q Primitive = p;
-	q.x0 = math$floor(p.x0 * 4.0 + 0.5) / 4.0;
-	q.y0 = math$floor(p.y0 + 0.5);
+	q.x0 = _nearest(p.x0, math$abs(math$cos(p.r1)));
+	q.y0 = _nearest(p.y0, math$abs(math$sin(p.r1)));
 	return q;
+}
+
+// `v` at the nearest quarter, or at the nearest integer when `along`, the part of
+// the text's direction on this axis, is 0.
+Float _nearest(v Float, along Float) {
+	if(along < 0.000001) {
+		return math$floor(v + 0.5);
+	}
+	return math$floor(v * 4.0 + 0.5) / 4.0;
 }
 
 // The primitive in physical pixels: every coordinate and length times
@@ -100,11 +110,8 @@ Primitive _scaled(p Primitive, s Float) {
 	q.cy0 = p.cy0 * s;
 	q.cx1 = p.cx1 * s;
 	q.cy1 = p.cy1 * s;
-	if(p.shape == Primitive.arc) {
-		q.r0 = p.r0 * s;
-	}
-	if(~(p.shape == Primitive.arc)) {
-		q.r0 = p.r0 * s;
+	q.r0 = p.r0 * s;
+	if(~(p.shape == Primitive.arc or p.shape == Primitive.glyph)) {
 		q.r1 = p.r1 * s;
 		q.r2 = p.r2 * s;
 		q.r3 = p.r3 * s;
@@ -208,8 +215,9 @@ Unit _glyph(this _Canvas, p Primitive, file String) mut {
 		return Unit();
 	}
 	left Float = math$floor(p.x0);
-	baseline Int = Int.truncate(p.y0);
-	bitmap String = glyphCoverage(file, p.glyph, p.r0, p.x0 - left);
+	top Float = math$floor(p.y0);
+	baseline Int = Int.truncate(top);
+	bitmap String = glyphCoverage(file, p.glyph, p.r0, p.x0 - left, p.y0 - top, p.r1);
 	if(bitmap:byteCount() < 16) {
 		return Unit();
 	}

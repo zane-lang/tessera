@@ -19,14 +19,14 @@ enum { ATLAS_SIDE = 2048, LARGEST_SIDE = 8192 };
 
 tessera_windows tessera_desktop;
 
-/* A glyph in the atlas: the font, the glyph, the size and the quarter of a
-   pixel its origin lies at, and where the atlas holds it. `font` is 0 in an
+/* A glyph in the atlas: the font, the glyph, the size, the angle it is turned by
+   and the quarters of a pixel its origin lies at, and where the atlas holds it. `font` is 0 in an
    empty slot of the table. */
 typedef struct { int left, top, width, height; } tessera_glyph_box;
 
 typedef struct {
   int32_t font, glyph;
-  float size;
+  float size, turn;
   int quarter;
   tessera_glyph_box box;
   int x, y;
@@ -397,14 +397,17 @@ const char *tessera_gpu_error(const tessera_gpu *gpu) { return gpu->error[0] == 
 
 /* Glyphs. */
 
-static size_t glyph_place(const glyph_slot *slots, size_t capacity, int32_t font, int32_t glyph, float size, int quarter) {
-  uint32_t bits;
+static size_t glyph_place(const glyph_slot *slots, size_t capacity, int32_t font, int32_t glyph, float size, float turn, int quarter) {
+  uint32_t bits, turned;
   memcpy(&bits, &size, sizeof bits);
-  uint64_t hash = ((uint64_t)(uint32_t)glyph << 32 | bits) ^ ((uint64_t)(uint32_t)font << 2 | (uint64_t)quarter) * 0x9E3779B97F4A7C15u;
+  memcpy(&turned, &turn, sizeof turned);
+  uint64_t hash = ((uint64_t)(uint32_t)glyph << 32 | bits) ^ ((uint64_t)(uint32_t)font << 4 | (uint64_t)quarter) * 0x9E3779B97F4A7C15u;
+  hash ^= (uint64_t)turned * 0x94D049BB133111EBu;
   hash = (hash ^ hash >> 31) * 0xBF58476D1CE4E5B9u;
   size_t at = (size_t)(hash ^ hash >> 29) & (capacity - 1);
   while (slots[at].font != 0 &&
-         !(slots[at].font == font && slots[at].glyph == glyph && slots[at].size == size && slots[at].quarter == quarter))
+         !(slots[at].font == font && slots[at].glyph == glyph && slots[at].size == size && slots[at].turn == turn &&
+           slots[at].quarter == quarter))
     at = (at + 1) & (capacity - 1);
   return at;
 }
@@ -422,7 +425,7 @@ static void grow_glyphs(tessera_gpu *gpu) {
   if (slots == NULL) abort();
   for (size_t i = 0; i < gpu->glyph_capacity; i++) {
     glyph_slot *g = &gpu->glyphs[i];
-    if (g->font != 0) slots[glyph_place(slots, capacity, g->font, g->glyph, g->size, g->quarter)] = *g;
+    if (g->font != 0) slots[glyph_place(slots, capacity, g->font, g->glyph, g->size, g->turn, g->quarter)] = *g;
   }
   free(gpu->glyphs);
   gpu->glyphs = slots;
@@ -446,15 +449,16 @@ static bool take_place(tessera_gpu *gpu, tessera_glyph_box box, int *x, int *y) 
 }
 
 /* Whether `q` is a glyph that `prepare` looks for in the atlas, and the
-   quarter of a pixel its origin lies at. */
+   quarters of a pixel its origin lies at: across in the low two bits, and down
+   in the two above. `r1` is the angle it is turned by. */
 static bool wants_glyph(const tessera_quad *q, int *quarter) {
-  if (q->shape != SHAPE_GLYPH || !(fabsf(q->x0) <= 1e6f && fabsf(q->y0) <= 1e6f) || q->font < 1) return false;
-  *quarter = (int)((q->x0 - floorf(q->x0)) * 4.0f) & 3;
+  if (q->shape != SHAPE_GLYPH || !(fabsf(q->x0) <= 1e6f && fabsf(q->y0) <= 1e6f) || !isfinite(q->r1) || q->font < 1) return false;
+  *quarter = ((int)((q->x0 - floorf(q->x0)) * 4.0f) & 3) | ((int)((q->y0 - floorf(q->y0)) * 4.0f) & 3) << 2;
   return true;
 }
 
 static glyph_slot *slot_of(tessera_gpu *gpu, const tessera_quad *q, int quarter) {
-  return &gpu->glyphs[glyph_place(gpu->glyphs, gpu->glyph_capacity, q->font, q->glyph, q->r0, quarter)];
+  return &gpu->glyphs[glyph_place(gpu->glyphs, gpu->glyph_capacity, q->font, q->glyph, q->r0, q->r1, quarter)];
 }
 
 static int32_t read_int(const uint8_t *at) {
@@ -465,7 +469,7 @@ static int32_t read_int(const uint8_t *at) {
    in font.zn describes. False when the atlas is full. A glyph without
    pixels, or larger than the whole atlas, gets a box of no width. */
 static bool add_glyph(tessera_gpu *gpu, const tessera_quad *q, int quarter, zane_bytes coverage) {
-  glyph_slot made = {.font = q->font, .glyph = q->glyph, .size = q->r0, .quarter = quarter};
+  glyph_slot made = {.font = q->font, .glyph = q->glyph, .size = q->r0, .turn = q->r1, .quarter = quarter};
   if (coverage.size > 16) {
     tessera_glyph_box box = {read_int(coverage.data), read_int(coverage.data + 4), read_int(coverage.data + 8), read_int(coverage.data + 12)};
     if (box.width > 0 && box.height > 0 && box.width <= ATLAS_SIDE && box.height <= ATLAS_SIDE &&

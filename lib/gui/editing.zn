@@ -13,13 +13,15 @@ type _Editor = struct {
 	anchor Int;
 	// The pointer selects text.
 	selecting Bool;
+	// The releases that the last input counted (`Input._missed`).
+	seen _Releases;
 	// The clipboard requests of this frame.
 	asks Drawn;
 	// Whether Enter and a pasted line feed start a new line.
 	lines Bool;
 }
 
-_Editor(text String, lines Bool) => init{ text; cursor = text:byteCount(); anchor = text:byteCount(); selecting = Bool(false); asks = Drawn(); lines; }
+_Editor(text String, lines Bool) => init{ text; cursor = text:byteCount(); anchor = text:byteCount(); selecting = Bool(false); seen = _Releases(); asks = Drawn(); lines; }
 
 // Starts a frame with `text`, which the program may have replaced since the
 // last frame.
@@ -29,6 +31,13 @@ Unit begin(this _Editor, text String) mut {
 	this.anchor = _nearCursor(text, this.anchor);
 	this.asks = Drawn();
 	return Unit();
+}
+
+// Starts a frame with `text` and the frame's input.
+Unit begin(this _Editor, text String, input Input) mut {
+	this.selecting = this.selecting and ~input:_missed(this.seen, MouseButton.left);
+	this.seen = input._releasesAfter;
+	return this!begin(text);
 }
 
 // The cursor position at `offset` in `text`, or before it.
@@ -260,7 +269,7 @@ Drawn draw(this TextField[S FieldStyle], size Size, input Input) mut {
 	// The user clicked on the field as the last frame showed it, so the state
 	// before this frame's events places the text.
 	padding Px = this.style:field(State{ hovered = input:over(r); focused = this.focused; }).padding.left;
-	this._edit!begin(this.text);
+	this._edit!begin(this.text, input);
 	held Modifiers = input._before;
 	in(input.events) {
 		(e);
@@ -391,7 +400,7 @@ Drawn draw(this TextArea[S AreaStyle], size Size, input Input) mut {
 	if(this._bar:overflows() and input:pressedIn(bar)) {
 		left = input:outside(bar);
 	}
-	this._edit!begin(this.text);
+	this._edit!begin(this.text, input);
 	cursor Int = this._edit.cursor;
 	held Modifiers = input._before;
 	in(left.events) {
