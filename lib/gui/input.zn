@@ -526,7 +526,7 @@ List[String] droppedIn(this Input, r Rect) {
 Float time(this Input) => this._time;
 
 /// The time since the previous frame of an animation, in seconds. A frame has a
-/// delta of 0 unless the frame before it asked for another at once
+/// delta of 0 unless a widget requested it in the frame before
 /// (`Drawn.animate`), so an animation that starts after a rest starts at its
 /// beginning (design §5.4).
 Float delta(this Input) => this._delta;

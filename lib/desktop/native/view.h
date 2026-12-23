@@ -51,8 +51,8 @@ typedef struct tessera_view {
   double drag_x, drag_y;
   /* The pointer's shape. */
   int32_t cursor;
-  /* The seconds until the next frame that the last frame of the desktop runner's
-     window asked for (`tessera_respond`). */
+  /* The seconds until the next frame, as the app requested in the last frame of
+     the desktop runner's window (`tessera_respond`). */
   double wake;
 } tessera_view;
 

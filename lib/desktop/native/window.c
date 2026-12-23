@@ -26,7 +26,8 @@
    waits, and the loop finds that event after the wait. */
 #define LONGEST_WAIT 0.1
 
-/* The longest wait while something is on its way that sends no event
+/* The longest wait while a file dialog is open or the clipboard has not taken a
+   copied text, because neither sends an event when it is done
    (`tessera_view_is_waiting`), and the period of the resize timer. */
 #define POLL_PERIOD (1.0 / 60.0)
 
@@ -44,8 +45,8 @@ typedef struct {
   bool closed, drew;
 } window;
 
-/* When the next frame may be drawn: at once after an event, or when the last frame
-   asked for it, but not too soon after the last frame. */
+/* When the next frame may be drawn: at once after an event, or at the time that
+   the app requested, but not too soon after the last frame. */
 static double next_frame(const window *w) {
   return fmax(w->view.event_count > 0 ? 0.0 : w->due, w->began + SHORTEST_FRAME);
 }
@@ -62,8 +63,9 @@ static void frame(window *w) {
   v->wake = INFINITY;
   w->on_frame(w->app, span, v->width / v->scale, v->height / v->scale, v->scale, w->began);
   w->drew = true;
-  /* A window that does not show this frame has to try again, and no sooner: a
-     hidden window would otherwise run its animations without a pause. */
+  /* When the window does not show this frame, the time of the next frame depends
+     on the GPU and not on the app: a hidden window would otherwise run its
+     animations without a pause. */
   double retry = tessera_gpu_retry(v->gpu);
   w->due = w->began + (isinf(retry) ? v->wake : retry);
   if (tessera_gpu_error(v->gpu) != NULL) w->closed = true;
@@ -129,7 +131,7 @@ static void run(window *w, tessera_windows *windows, const char *title, double w
   windows->window = v->gpu;
   windows->view = v;
   puglShow(v->view, PUGL_SHOW_RAISE);
-  /* Whether a frame was due and pugl did not ask for it, as while the window is
+  /* Whether a frame was due and pugl sent no `PUGL_EXPOSE`, as while the window is
      hidden. An event ends that. */
   bool stalled = false;
   while (!w->closed) {

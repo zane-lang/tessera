@@ -213,7 +213,7 @@ type Toast[S PanelStyle] = struct {
 
 type _Message = struct {
 	text String;
-	// Whether a frame has drawn the message, and the time of the first one.
+	// Whether a frame has drawn the message, and the time of the first such frame.
 	drawn Bool;
 	since Float;
 }

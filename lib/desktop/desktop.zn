@@ -96,9 +96,10 @@ Unit?String run(this Desktop, app A App, title String) mut {
 
 /// Opens a window of `size` with `title` and runs `app` in it until the user
 /// closes it. The app's `frame` runs after each event, while the user resizes the
-/// window, and when its last drawing asked for another frame with
-/// `gui$animate` or `gui$wake`. An app that shows something the runner cannot
-/// see change, such as a level that another thread measures, asks in each frame.
+/// window, and when its last drawing holds a request for another frame, made with
+/// `gui$animate` or `gui$wake`. The runner cannot see a change that comes from
+/// elsewhere, such as from another thread that measures a level. An app that
+/// shows such a level therefore makes a request in each frame.
 /// Aborts with the reason when the window cannot open or the GPU fails. One
 /// window runs at a time.
 Unit?String run(this Desktop, app A App, title String, size Size) mut {
@@ -286,8 +287,8 @@ Unit setHidden(this Embedded, hidden Bool) mut {
 Size size(this Embedded) => this._size;
 
 /// Whether the view needs a frame at `time`, on the clock of `input`: it has an
-/// event, or does not show its last drawing at its size, or that drawing asked
-/// for a frame by then with `gui$animate` or `gui$wake`. The view cannot see a
+/// event, or does not show its last drawing at its size, or that drawing holds a
+/// request for a frame by then, made with `gui$animate` or `gui$wake`. The view cannot see a
 /// change of the program's own state, such as a value that the host automates, so
 /// the program calls `input` and `draw` after one whatever `isDue` returns.
 /// Returns false while the view is closed or hidden.

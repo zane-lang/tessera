@@ -425,9 +425,9 @@ Unit askForFiles(this Drawn, query FileQuery) mut {
 /// or a request (design §5.4).
 Unit animate(this Drawn) mut => this!wake(Float(0));
 
-/// Asks for another frame after `seconds`, or sooner when something else causes
-/// one. A widget that waits for a time to pass calls it in every frame of the
-/// wait. An infinite time asks for nothing.
+/// Asks for another frame after `seconds`, or sooner after an event or an earlier
+/// request. A widget that waits for a time to pass calls it in every frame of the
+/// wait. An infinite time requests no frame.
 Unit wake(this Drawn, seconds Float) mut {
 	this._items!push(_Item.wake(seconds));
 	return Unit();
@@ -466,8 +466,8 @@ List[Primitive] primitives(this Drawn, scale Float) {
 	return prims;
 }
 
-// Appends the primitives of the popups, in the order they were found. A popup
-// inside one of them comes after all of them, and so on.
+// Appends the primitives of the popups, in the order they were found. The
+// popups inside them come after all of them, at every level.
 Unit _flattenAll(this List[Primitive], popups List[_Placed]) mut {
 	inner List[_Placed] = List(_Placed);
 	in(popups) {

@@ -303,22 +303,22 @@ A widget sends the runner a request through its drawing, the only output of `dra
 | `d!paste()` | the clipboard's text arrives in a later frame, as the event `paste` |
 | `d!askForFiles(query)` | the system's file dialog opens, and its answer arrives in a later frame, as the event `picked` (§5.8) |
 | `d!animate()` | another frame follows as soon as the display can show one (§5.4) |
-| `d!wake(seconds)` | another frame follows after `seconds`, or sooner when something else causes one (§5.4) |
+| `d!wake(seconds)` | another frame follows after `seconds`, or sooner after an event or an earlier request (§5.4) |
 
 `d!scrolls(r)` is a mark for a scrolling parent, not for the runner: the widget uses the wheel over `r`. A parent draws its child first, and leaves the wheel to the child when `child:scrollsAt(p)` is true at the pointer.
 
 ### 5.4 The frame's time arrives in the input
 
-The runner draws a frame only when the picture may differ from the last one, so a window that nobody touches uses no processor time. Four things cause a frame:
+The runner draws a frame only when the picture may differ from the previous frame's, so a window that nobody touches uses no processor time. A frame has four causes:
 
 - **An event or a new window size.** One more frame follows each of them, and also each change of the popups, because a widget that drew before another widget handled the event shows the change only then.
 - **`d!animate()`.** A widget calls it in every frame of an animation, and the runner draws the next frame as soon as the display can show it. `Spinner`, for example, always calls it, and `Collapse` calls it until its content has its full height.
-- **`d!wake(seconds)`.** A widget that waits for a time to pass calls it in every frame of the wait. A `Tooltip` asks in this way for the frame that shows its text. When several widgets ask, the earliest request counts.
+- **`d!wake(seconds)`.** A widget that waits for a time to pass calls it in every frame of the wait. A `Tooltip` requests the frame that shows its text in this way. When the drawing holds several requests, the runner follows the earliest.
 - **The window system**, when it lost a part of the window's picture.
 
 The runner cannot see a change that comes from elsewhere, such as a level that the audio thread measures. A widget that shows one calls `d!animate()`, or `d!wake(seconds)` for fewer frames, in every frame.
 
-The runner reads a monotonic clock once per frame and stores the reading in the frame's `gui$Input`. A widget reads it with `input:time()`, the frame's timestamp, and `input:delta()`, the time since the previous frame of an animation. `delta` is 0 in the first frame and in a frame that ends a rest: a time without frames, which begins when a frame asks for no other within a tenth of a second. An animation that starts after a rest therefore starts at its beginning, however long the rest was. Both are queries over the input, like `input:pressedIn(r)`, so `input:within(r)` passes them to a child unchanged. An animated knob advances by `input:delta()` and calls `d!animate()`, and a widget measures a hold or a double-click window by storing `input:time()` at the press and comparing a later frame's `input:time()` with it. A timestamp serves those cross-frame measurements without drift: a widget that summed deltas instead would accumulate their rounding.
+The runner reads a monotonic clock once per frame and stores the reading in the frame's `gui$Input`. A widget reads it with `input:time()`, the frame's timestamp, and `input:delta()`, the time since the previous frame of an animation. `delta` is 0 in the first frame and in a frame that ends a rest: a time without frames, which begins after a frame whose widgets request no other within a tenth of a second. An animation that starts after a rest therefore starts at its beginning, however long the rest was. Both are queries over the input, like `input:pressedIn(r)`, so `input:within(r)` passes them to a child unchanged. An animated knob advances by `input:delta()` and calls `d!animate()`, and a widget measures a hold or a double-click window by storing `input:time()` at the press and comparing a later frame's `input:time()` with it. A timestamp serves those cross-frame measurements without drift: a widget that summed deltas instead would accumulate their rounding.
 
 The runner reads the clock where it already runs C. The desktop runner reads pugl's clock (`puglGetTime`) and a host-format library reads the platform's clock in its C glue, so a frame calls no clock of its own. Time therefore reaches widgets the way events and the window's size do:
 
@@ -508,7 +508,7 @@ Unit?@primitives$String main(desktop desktop$Desktop) {
 
 `desktop$Windows` holds the GPU renderer's tables: `desktop!load(pixels)` adds an image and `desktop!loadFont(file)` adds a font (§3.3, §7.1). `desktop!render(d, size, scale)` draws a `gui$Drawn` on the GPU into pixels, without a window.
 
-The runner waits until a frame is due (§5.4). Consecutive frames, as in an animation, follow the display's own rate, and at most 250 a second on a display that makes no frame wait. When the window does not show a frame, as while another window covers it on macOS, the runner tries again after a tenth of a second. A wheel's line scrolls 48 logical pixels. The window is black where the app draws nothing.
+The runner waits until a frame is due (§5.4). Consecutive frames, as in an animation, follow the display's own rate, and at most 250 a second on a display that makes no frame wait. When the window does not show a frame, as while another window covers it on macOS, the runner draws another after a tenth of a second. A wheel's line scrolls 48 logical pixels. The window is black where the app draws nothing.
 
 The runner supports Linux with X11 and macOS, both on x86-64 and ARM64, and Windows on x86-64. wgpu-native enters every build as an `archive` row. pugl compiles from source on Linux and Windows. Its macOS code is Objective-C, which the toolchain does not compile, so pugl is an `archive` row there too. tessera's own releases hold these archives ([`native/`](../native/README.md)).
 

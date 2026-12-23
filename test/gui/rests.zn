@@ -18,7 +18,7 @@ Float restOf(d gui$Drawn) {
 Bool endless(seconds Float) => seconds == Float(1) / Float(0);
 Bool nearly(a Float, b Float) => math$max(a - b, b - a) < 0.000001;
 
-/// When a runner has to draw again: after an event, and when a widget asks.
+/// When a runner has to draw again: after an event, and at the time that a widget requested.
 Unit rests(this Checks) mut {
 	window gui$Size(300, 220);
 	place gui$Rect(0, 0, window);

@@ -48,8 +48,8 @@ int32_t tessera_load_image(tessera_windows *windows, int32_t width, int32_t heig
 int32_t tessera_load_font(tessera_windows *windows, zane_bytes file);
 
 /* Opens a window of `width` by `height` logical pixels and calls `on_frame`
-   for each frame: after events, after a change of the window, and when the frame
-   before asked for it (`tessera_respond`). It passes `app`, the frame's events,
+   for each frame: after events, after a change of the window, and at the time that
+   the app requested (`tessera_respond`). It passes `app`, the frame's events,
    the window's size in logical pixels, its physical pixels per logical pixel and
    the time in seconds. It returns when the user closes the window. `on_frame`
    draws through `tessera_present`. The result is empty, or why the window could

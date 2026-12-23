@@ -19,13 +19,16 @@ type Session = struct {
 	_asking Bool;
 	// The window's size in the last frame.
 	_window Size;
-	// Whether the last input held something new, which one more frame follows.
+	// Whether the last input held an event or a new window size, which one more
+	// frame follows.
 	_stirred Bool;
-	// Whether the last frame asked for the next one within `_restAfter()`.
+	// Whether a widget of the last frame requested another frame within
+	// `_restAfter()`.
 	_moving Bool;
 }
 
-// A frame that asks for the next one after more seconds than this begins a rest.
+// A rest begins after a frame whose widgets request no other frame within this
+// many seconds.
 Float _restAfter() => Float(0.1);
 
 Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); _window = Size(0, 0); _stirred = Bool(true); _moving = Bool(true); }
@@ -36,8 +39,8 @@ Bool isAsking(this Session) => this._asking;
 /// The input of the next frame in a window of the size `window`. `time` is the
 /// frame's time in seconds, of any clock that never runs backwards. The first
 /// frame has a delta of 0, and so has a frame that ends a rest: a time in which
-/// the runner drew nothing, because the frame before asked for no other within a
-/// tenth of a second.
+/// the runner drew nothing, because the widgets of the frame before requested no
+/// other within a tenth of a second.
 Input input(this Session, events List[Event], window Size, time Float) mut {
 	delta Float = Float(0);
 	if(this._timed and this._moving) {
