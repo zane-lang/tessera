@@ -95,6 +95,24 @@ Unit nested(this Checks) mut {
 	]), Float(0), Float(0)):gui$withoutTab();
 	this!check(~both:gui$wentDown(gui$KeyPress.tab) and both:gui$wentDown(gui$KeyPress.enter), "an input without tab keeps the other keys");
 
+	// The user opens a dialog of the child, so its form has the only focus that
+	// Tab moves.
+	session gui$Session();
+	dialog gui$Overlay();
+	place gui$Rect(50, 50, 200, 200);
+	tab List[gui$Event] = List([gui$Event.key(gui$KeyPress(gui$KeyPress.tab, Bool(true)))]);
+	in(List([Float(1), Float(2), Float(3)])) {
+		(time);
+		above gui$Input = session!gui$input(tab, window, time);
+		content gui$Input = dialog!gui$input(above:gui$withoutTab(), place);
+		open Bool = Float(1) < time;
+		this!check(above:gui$wentDown(gui$KeyPress.tab) == ~open, "a dialog of a nested widget keeps tab from the parent");
+		this!check(content:gui$wentDown(gui$KeyPress.tab) == open, "a dialog of a nested widget receives tab");
+		picture gui$Drawn();
+		picture!gui$overlay(dialog, gui$Drawn(), Bool(true), Float(1));
+		session!gui$shown(picture);
+	}
+
 	scroll gui$Scroll[tasklist$TaskList, gui$DefaultStyle] = gui$Scroll(tasklist$TaskList());
 	natural gui$Size = scroll:gui$size(gui$Constraints.loose(gui$Size(gui$unbounded, gui$unbounded)));
 	this!check(natural.width == gui$Px(Float(460)) and natural.height == gui$Px(Float(560)), "a main widget has a finite size in a scrolling container");

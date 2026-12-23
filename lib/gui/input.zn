@@ -479,7 +479,9 @@ Bool wentDown(this Input, code Int) {
 
 /// The input for a child whose keyboard focus the parent moves: it leaves out
 /// Tab, so the child does not move the focus a second time (design §5.6). Every
-/// other key stays.
+/// other key stays. A popup of the child still receives Tab: a modal popup, such
+/// as a `Dialog`, takes the keys from the parent, so the form in the popup moves
+/// its own focus.
 Input withoutTab(this Input) {
 	left Input = this;
 	left.events = List(Event);
