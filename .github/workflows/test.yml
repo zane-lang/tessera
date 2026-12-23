@@ -62,6 +62,10 @@ jobs:
       # needs a build of its own.
       - name: Build the example application
         run: zane build tasks
+      # The template that `zane new` copies builds against this checkout.
+      - name: Build the template
+        run: zane build
+        working-directory: templates/app
       # A program that does not import `desktop` links none of its libraries.
       # `test/desktop` shows that the search finds them where they are.
       - name: Check what the test programs link

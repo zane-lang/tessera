@@ -1,0 +1,35 @@
+package app;
+
+import std.core$;
+import tessera.desktop$;
+import tessera.gui$;
+
+/// The app, which counts clicks: the state of every widget in the window.
+type Counter = struct {
+	button Button[DefaultStyle];
+	clicks Int;
+}
+
+Counter() => init{ button = Button("Click me"); clicks = Int(0); }
+
+/// `desktop$Desktop` calls `frame` once for each frame, with the user's
+/// input since the previous frame, and shows the result in the window.
+Drawn frame(this Counter, input Input, size Size) mut {
+	free Constraints = Constraints.loose(size);
+	place Rect = Rect(Point(20, 20), this.button:size(free));
+	d Drawn();
+	d!rect(Rect(0, 0, size), Color.rgb(24, 26, 32));
+	d!add(place, this.button!draw(place:size(), input:within(place)));
+	if(this.button.clicked) {
+		this.clicks = this.clicks + 1;
+	}
+	d!text("Clicks: " + String(this.clicks), standardFont, 16, Point(20, 80), Color.rgb(230, 232, 238));
+	return d;
+}
+
+Unit?@primitives$String main(desktop Desktop) {
+	ran Unit = desktop!run(Counter(), "Counter", Size(320, 160)) ? reason {
+		abort @primitives$String(reason);
+	}
+	return ran;
+}

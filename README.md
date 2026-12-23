@@ -37,6 +37,18 @@ The design divides the library into four packages:
 | Plots | `Plot`, `ColorBar`, `Sparkline`, `Pie` |
 | Layouts | `Row`, `Column`, `Flex`, `Stack`, `Grid`, `Tracks`, `Wrap`, `Dock`, `Masonry`, `Radial`, `Inset`, `Place`, `Aspect`, `Limit` |
 
+## Starting an app
+
+`zane new` creates a project from the template [`templates/app`](templates/app), a window with a button that counts clicks:
+
+```sh
+zane new https://github.com/zane-lang/tessera hello
+cd hello
+zane run
+```
+
+On Linux, the app links the X11 development files, which [Building and testing](#building-and-testing) installs.
+
 ## Running an app in a window
 
 An app is a value type with a `frame` method. `desktop$Desktop` runs it:
@@ -140,6 +152,8 @@ sudo apt-get install libx11-dev libxcursor-dev libxrandr-dev libxext-dev mesa-vu
 ```
 
 A build for another architecture needs that architecture's X11 files, and a C compiler that finds them in `ZANE_CC`.
+
+[`templates/app`](templates/app) is a project of its own whose manifest names this checkout as `../..`, so `zane build` in that directory builds the template with tessera's current code. When a change here moves `std` to another version, change the template's `zane.coda` and `zane-lock.coda` too, because tessera and the template must use the same version.
 
 The test package `test/desktop` draws scenes on the GPU and compares them with the CPU renderer's pixels. The test package `test/embedded` embeds views in the windows of an X11 host that it plays, so it runs on Linux alone. The test package `test/layout` checks the rectangles the layouts compute. The test package `test/gui` draws scenes with the CPU renderer and compares each image with a PNG file in `test/gui/golden/`. The test package `test/plot` does the same for plots, with the images in `test/plot/golden/`, and checks their ticks, statistics and interactions. A check fails when a channel of any pixel differs by more than 2. A failing check writes the image it drew as `NAME.actual.png` beside the golden image. When the golden image is missing, the check writes it from the run and fails, so a person looks at every new image before it becomes the reference.
 
