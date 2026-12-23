@@ -212,7 +212,7 @@ Unit _cells(this Drawn, s Series, x Axis, y Axis, size Size, map ColorMap) mut {
 			to Px = _whole(Px(_across(size.width.value * x:position(s._from + s._wide * Float(lastColumn)), size)));
 			mean Float = s:_mean(row, lastRow, column, lastColumn);
 			guard(~_finite(mean) or ~_finite(to.value) or ~_finite(top.value) or ~_finite(bottom.value));
-			// A cell reaches a pixel under the next ones, so no background shows between
+			// A cell reaches a pixel under its neighbours, so no background shows between
 			// them at a fractional scale.
 			extraX Px = _none();
 			extraY Px = _none();

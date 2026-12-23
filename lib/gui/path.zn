@@ -131,8 +131,8 @@ _Strip(x0 Float, top0 Float, bottom0 Float, x1 Float, top1 Float, bottom1 Float)
 
 // The inside of the path as strips. A vertical line through each corner and each
 // crossing of two edges cuts the path into columns. Inside a column no two edges
-// cross, so the path is inside between the first and the second edge from the top,
-// between the third and the fourth, and so on.
+// cross, so the inside of the path lies between the first and the second edge from the
+// top, and between each later pair of edges.
 List[_Strip] _strips(this Path) {
 	sides List[_Side] = this:_sides();
 	cuts List[Float] = _cuts(sides);

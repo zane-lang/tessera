@@ -47,7 +47,7 @@ type Series = struct {
 	line Bool;
 	width Px;
 	dashed Bool;
-	// The line keeps the height of a point up to the next one.
+	// The line keeps the height of a point up to the next point.
 	steps Bool;
 	marker Marker;
 	// Whether the space between the line and the value `baseline` has a light fill.
@@ -66,7 +66,8 @@ type Series = struct {
 	_map ColorMap;
 	_mapped Bool;
 	_kind _Kind;
-	// The x coordinates, or, for evenly spaced values, the first one and the distance.
+	// The x coordinates, or, for evenly spaced values, the first x coordinate and the
+	// distance.
 	_even Bool;
 	_from Float;
 	_step Float;
@@ -74,7 +75,7 @@ type Series = struct {
 	_ys List[Float];
 	// The number of dropped points that still stand at the start of the lists.
 	_dropped Int;
-	// Whether no x coordinate lies before the one in front of it.
+	// Whether the x coordinates never decrease from one point to the next.
 	_ordered Bool;
 	// The lower and the upper value at each x: of a band, an error bar, or a box.
 	_lows List[Float];
@@ -96,7 +97,7 @@ type Series = struct {
 	_parameters List[Float];
 	// The view that the values of a function belong to.
 	_sampled List[Float];
-	// A number that changes with the data, and what the series knows about it.
+	// A number that changes with the data, and the extent of that version of the data.
 	_version Int;
 	_known _Known;
 	_drawing _Drawing;
@@ -190,7 +191,7 @@ Bool _isOrdered(xs List[Float]) {
 }
 
 /// Points with the x coordinates `xs` and the y coordinates `ys`. The lists have
-/// the same length, and the values after the end of the shorter one are left out.
+/// the same length, and the values after the end of the shorter list are left out.
 Series.points(xs List[Float], ys List[Float]) {
 	if(xs:size() == ys:size()) {
 		return Series._made(_Kind.curve, xs, ys);
@@ -220,7 +221,7 @@ Series.samples(values List[Float], from Float, to Float) {
 	return series;
 }
 
-/// Values at 1, 2, 3 and so on.
+/// Values at the whole numbers from 1.
 Series.samples(values List[Float]) => Series.samples(values, Float(1), Float(values:size()));
 
 /// The graph of `f`. The plot calls `f` for about four values in each pixel column
@@ -349,8 +350,8 @@ Series._between(drawn _Kind, xs List[Float], lows List[Float], highs List[Float]
 }
 
 /// A grid of values drawn as colours. `values` holds the grid row by row, each with
-/// `columns` values, from the lowest row upwards. The middle of the first cell lies
-/// at 1 on both axes, that of the next one at 2, and so on.
+/// `columns` values, from the lowest row upwards. The middle of a cell lies
+/// at the numbers of its column and its row, counted from 1.
 Series.heatmap(values List[Float], columns Int) {
 	across Int = math$max(columns, Int(1));
 	rows Int = values:size() / across;
@@ -369,7 +370,7 @@ Series.heatmap(values List[Float], columns Int, x Range, y Range) {
 	return series;
 }
 
-/// One box for each group of values, at 1, 2, 3 and so on. A box runs from the
+/// One box for each group of values, at the whole numbers from 1. A box runs from the
 /// first to the third quartile, with a line at the median. The thin lines reach the
 /// last values within one and a half times the height of the box, and a dot stands
 /// for each value outside them.
@@ -408,7 +409,7 @@ Series.boxes(groups List[List[Float]]) {
 	return series;
 }
 
-/// The series with a name, which the legend and the readout show.
+/// The series with the name `name`, which the legend and the readout show.
 Series named(this Series, name String) {
 	changed Series = this;
 	changed.name = name;
@@ -464,7 +465,7 @@ Series dashedLine(this Series) {
 	return changed;
 }
 
-/// The line in steps: it keeps the height of a point up to the next one.
+/// The line in steps: it keeps the height of a point up to the next point.
 Series stepped(this Series) {
 	changed Series = this;
 	changed.steps = Bool(true);
@@ -828,8 +829,8 @@ Int _before(this Series, x Float) {
 	return low;
 }
 
-// The numbers of the points from the last one before the range of `axis` to the
-// first one after it.
+// The numbers of the points from the last point before the range of `axis` to
+// the first point after it.
 List[Int] _span(this Series, axis Axis) {
 	if(~this:_isOrdered()) {
 		return List([Int(1), this:count()]);

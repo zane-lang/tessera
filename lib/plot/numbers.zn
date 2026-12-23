@@ -38,7 +38,7 @@ Range with(this Range, other Range) => Range(math$min(this.from, other.from), ma
 
 /// The lowest and the highest value in each of `count` equal parts of `values`,
 /// from the place `from` to the place `to`, where 0 is the start of the list and 1
-/// its end. A part shares the first value of the next one, so a line through the
+/// its end. A part shares the first value of the next part, so a line through the
 /// parts has no gaps. It draws a list with far more values than pixels.
 List[Range] extremes(values List[Float], from Float, to Float, count Int) {
 	parts List[Range] = List(Range);

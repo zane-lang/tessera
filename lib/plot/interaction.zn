@@ -4,8 +4,8 @@ import std.core$;
 import std.math;
 import gui$;
 
-// What the user does with a plot. The events of a frame refer to the places that the
-// last frame drew.
+// The drags, clicks and wheel turns of the user on a plot. The events of a frame
+// refer to the places that the last frame drew.
 
 Unit _react(this Plot[S PlotStyle], size Size, input Input) mut {
 	this.selected = Bool(false);
@@ -62,8 +62,8 @@ Unit _react(this Plot[S PlotStyle], size Size, input Input) mut {
 
 Point _inField(this Plot[S PlotStyle], p Point) => p + ~this._field:origin();
 
-// Which axes a drag or the wheel at `p` moves: those of the plot area, or the one
-// whose numbers lie there.
+// Which axes a drag or the wheel at `p` moves: every axis in the plot area, or
+// the axis whose numbers lie there.
 _Mode _modeAt(this Plot[S PlotStyle], p Point) {
 	field Rect = this._field;
 	inside Bool = ~(p.x < _none()) and p.x < field.width;
@@ -409,7 +409,7 @@ Float _snapped(this Plot[S PlotStyle], at Float) {
 	return found;
 }
 
-// What the series `number` has at the x coordinate `at`: one reading, or none.
+// The reading of the series `number` at the x coordinate `at`, or an empty list.
 List[_Reading] _readingAt(this Plot[S PlotStyle], number Int, at Float) {
 	nothing List[_Reading] = List(_Reading);
 	y Axis = this:_axisOf(this.series[number].right);

@@ -172,9 +172,9 @@ A plot calls a function for about four values in each pixel column, and again wh
 | Readout | The values under the pointer | exists |
 | Legend | The name of each series, with a click that hides or shows the series | exists |
 | Annotations | Horizontal and vertical lines, shaded ranges, and text at a point of the data | exists |
-| Live data | A series that takes new samples and keeps the last ones, under an axis that follows the newest sample | exists |
+| Live data | A series that takes new samples and drops its oldest samples, under an axis that follows the newest sample | exists |
 | Reduction | A line with more than three points for each pixel column draws the first, the lowest, the highest and the last point of each column | exists |
-| Selection | While the program turns selection on, a drag chooses a range or a box instead of moving the view, and the program reads the chosen range of the data | exists |
+| Selection | While the program turns selection on, the user chooses a range or a box with a drag, which then leaves the view in place, and the program reads the chosen range of the data | exists |
 | Draggable points and lines | Thresholds and curves that the user edits | exists |
 | PNG export | An image file of a plot, drawn by the CPU renderer | exists |
 

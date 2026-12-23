@@ -4,7 +4,8 @@ import std.core$;
 import std.math;
 import gui$;
 
-/// What a drag over the plot area chooses. With `none` a drag moves the view.
+/// The shape of the selection that the user makes with a drag over the plot area.
+/// With `none`, a drag moves the view.
 type Selecting = enum [ none, range, box ];
 
 Selecting.number Int {
@@ -27,7 +28,7 @@ type Selection = struct {
 
 Selection() => init{ active = Bool(false); x = Range.empty; y = Range.empty; }
 
-// What a drag does until it ends.
+// The effect of a drag until it ends.
 type _Mode = enum [ idle, moving, movingX, movingY, movingRight, annotation, point, choosing ];
 
 _Mode.number Int {

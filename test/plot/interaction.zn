@@ -229,7 +229,7 @@ Unit oddData(this Checks) mut {
 
 Float _million() => Float(1000000.0);
 
-// Whether every primitive of the plot and its readout is near the window.
+// Whether no primitive of the plot or its readout lies far outside the window.
 Bool draws(this Plot[ChartStyle]) mut {
 	this!draw(frame(), still());
 	d gui$Drawn = this!draw(frame(), hover(gui$Point(240, 150)));

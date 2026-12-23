@@ -74,7 +74,7 @@ Axis.logarithmic(title String, range Range) => Axis._made(_Scale.logarithmic, ti
 Axis.time(title String) => Axis._made(_Scale.time, title, Range(Float(0), Float(86400)), Bool(true));
 Axis.time(title String, range Range) => Axis._made(_Scale.time, title, range, Bool(false));
 
-/// Names in a row. The first name stands at the value 1, the second at 2, and so on.
+/// Names in a row. Each name stands at its number in the list, counted from 1.
 Axis.categories(title String, names List[String]) {
 	axis Axis = Axis._made(_Scale.categories, title, Range(Float(0.5), Float(names:size()) + 0.5), Bool(true));
 	axis.names = names;
@@ -118,8 +118,8 @@ Unit _pan(this Axis, by Float) mut => this!_take(this:value(~by), this:value(Flo
 // Makes the range `factor` times as long and keeps the value at the position `at`.
 Unit _zoom(this Axis, at Float, factor Float) mut => this!_take(this:value(at - at * factor), this:value(at + (Float(1) - at) * factor));
 
-// Takes a range that the user chose, unless the axis is locked or its numbers
-// cannot tell the two ends apart.
+// Takes a range that the user chose, unless the axis is locked or the two
+// ends are too close for a `Float` to separate the values between them.
 Unit _take(this Axis, from Float, to Float) mut {
 	largest Float = math$max(math$abs(from), math$abs(to));
 	apart Bool = largest * 0.000000000001 < to - from and to - from < _power(Int(300));
