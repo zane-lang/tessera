@@ -37,14 +37,6 @@ Drawn draw(this Task, size Size, input Input) mut {
 	return d;
 }
 
-/// Ends a press on a control of a row that the list does not draw. The controls
-/// receive a release beside them, so it counts as no click.
-Unit release(this Task) mut {
-	beside Point = Point(~1, ~1);
-	this!draw(Size(0, 0), Input(beside, List([Event.release(Click(beside, MouseButton.left))]), Float(0), Float(0)));
-	return Unit();
-}
-
 Unit restyle(this Task, style DefaultStyle) mut {
 	this.check.style = style;
 	this.remove.ink = style:ink(State{});
@@ -83,13 +75,11 @@ type TaskRows = struct {
 	tasks List[Task];
 	// The numbers of the tasks that pass the filter, one for each row.
 	_shown List[Int];
-	// The numbers of the tasks whose rows the list drew in this frame.
-	_drawn List[Int];
 	// The number of the task whose button the user clicked in this frame, or 0.
 	_marked Int;
 }
 
-TaskRows(tasks List[Task]) => init{ tasks; _shown = List(Int); _drawn = List(Int); _marked = Int(0); }
+TaskRows(tasks List[Task]) => init{ tasks; _shown = List(Int); _marked = Int(0); }
 
 Int rowCount(this TaskRows) => this._shown:size();
 
@@ -98,7 +88,6 @@ Drawn drawRow(this TaskRows, row Int, size Size, input Input) mut {
 	task Task = this.tasks[number];
 	drawn Drawn = task!draw(size, input);
 	this.tasks[number] = task;
-	this._drawn!push(number);
 	if(task.remove.clicked) {
 		this._marked = number;
 	}
@@ -109,7 +98,6 @@ Drawn drawRow(this TaskRows, row Int, size Size, input Input) mut {
 /// tasks and 3 for done tasks.
 Unit show(this TaskRows, filter Int) mut {
 	this._shown = List(Int);
-	this._drawn = List(Int);
 	loop(this.tasks:size()) {
 		(i);
 		done Bool = this.tasks[i].check.on;
@@ -125,20 +113,9 @@ Unit add(this TaskRows, task Task) mut {
 	return Unit();
 }
 
-/// Finishes a frame after the list has drawn its rows. It passes a release of
-/// the mouse button on to the tasks without a drawn row, and removes the task
-/// whose button the user clicked. The removal comes last, because it renumbers
-/// the tasks.
-Unit finish(this TaskRows, input Input) mut {
-	if(input:released()) {
-		loop(this.tasks:size()) {
-			(i);
-			guard(this._drawn:contains(i));
-			task Task = this.tasks[i];
-			task!release();
-			this.tasks[i] = task;
-		}
-	}
+/// Removes the task whose button the user clicked in this frame. The removal
+/// waits until the list has drawn every row, because it renumbers the tasks.
+Unit removeMarked(this TaskRows) mut {
 	number Int = this._marked;
 	if(0 < number) {
 		this.tasks!remove(number);

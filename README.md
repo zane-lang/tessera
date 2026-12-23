@@ -4,7 +4,7 @@ tessera is a widget-based, immediate-mode GUI library for [Zane](https://github.
 
 With tessera, a complete desktop app like this task list takes fewer than 400 lines of Zane:
 
-[![A task list window with a text field, a filter, four tasks and a progress bar](docs/tasks.png)](bin/tasks)
+<a href="bin/tasks"><img src="docs/tasks.png" width="460" alt="A task list window with a text field, a filter, four tasks and a progress bar"></a>
 
 The user adds tasks, checks them off, filters them and switches between a dark and a light theme. [`main.zn`](bin/tasks/main.zn) holds the app and lays out the window, and [`list.zn`](bin/tasks/list.zn) holds the rows and `RemoveButton`, a widget that the program defines itself. To run the app from a checkout of this repository, follow the setup in [Building and testing](#building-and-testing), then:
 

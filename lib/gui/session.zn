@@ -3,13 +3,14 @@ package gui;
 import std.core$;
 
 /// What a runner keeps from one frame to the next: the pointer, the modifier
-/// keys, the time, and the popups that the last frame showed. A runner makes
+/// keys, the number of releases of a mouse button, the time, and the popups that the last frame showed. A runner makes
 /// each frame's input with `input`, and calls `shown` with the frame's drawing.
 /// From a request for a file dialog to the dialog's answer, the widgets receive
 /// no press, wheel or key event (design §5.8).
 type Session = struct {
 	_pointer Point;
 	_modifiers Modifiers;
+	_releases _Releases;
 	_time Float;
 	// Whether a frame has run, so `_time` holds its time.
 	_timed Bool;
@@ -18,7 +19,17 @@ type Session = struct {
 	_asking Bool;
 }
 
-Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); }
+Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _releases = _Releases(); _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); }
+
+/// A new session for the same widgets, as for a window that closed and opens
+/// again. A press that a widget still holds from the old window ends.
+Session restarted(this Session) {
+	fresh Session();
+	fresh._releases.left = this._releases.left + 1;
+	fresh._releases.right = this._releases.right + 1;
+	fresh._releases.middle = this._releases.middle + 1;
+	return fresh;
+}
 
 /// Whether the runner still has to pass on the answer of a file dialog.
 Bool isAsking(this Session) => this._asking;
@@ -33,6 +44,12 @@ Input input(this Session, events List[Event], window Size, time Float) mut {
 	}
 	admitted List[Event] = this!_admitted(events);
 	input Input = Input._shown(this._pointer, admitted, time, delta, this._modifiers, window, this._popups);
+	input._releases = this._releases;
+	in(admitted) {
+		(e);
+		this._releases!_count(e);
+	}
+	input._releasesAfter = this._releases;
 	this._pointer = input:pointer();
 	this._modifiers = input:modifiers();
 	this._time = time;

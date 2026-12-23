@@ -232,7 +232,7 @@ Unit?String open(this Embedded, parent Int, size Size) mut {
 	}
 	this._size = size;
 	this._abandoned = this._abandoned or this._session:isAsking();
-	this._session = Session();
+	this._session = this._session:restarted();
 	return Unit();
 }
 
