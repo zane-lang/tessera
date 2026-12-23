@@ -137,10 +137,6 @@ gui$Input clickFrame(at gui$Point, down Bool) {
 	return gui$Input(at, events, Float(0), Float(0));
 }
 
-// A frame in which the pointer moves.
-gui$Input dragFrame(from gui$Point, to gui$Point) =>
-	gui$Input(from, List([gui$Event.motion(to)]), Float(0), Float(0));
-
 // A widget's drawing over the paper background.
 gui$Pixels shown(drawn gui$Drawn, size gui$Size) {
 	d gui$Drawn = backdrop(size);
