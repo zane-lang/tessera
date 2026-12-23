@@ -4,58 +4,120 @@ import std.core$;
 import std.math;
 import gui;
 
-// The seconds until the next frame that a session reports for `d`, after a frame
-// without an event.
-Float restOf(d gui$Drawn) {
+// The seconds after which the widgets of `d` request a frame.
+Float requestOf(d gui$Drawn) {
 	session gui$Session();
-	window gui$Size = gui$Size(300, 220);
-	session!gui$input(List(gui$Event), window, Float(0));
-	session!gui$shown(d);
-	session!gui$input(List(gui$Event), window, Float(0.01));
+	session!gui$input(List(gui$Event), gui$Size(300, 220), Float(0));
 	return session!gui$shown(d).wake;
+}
+
+Float requestFor(glide gui$Glide) {
+	d gui$Drawn();
+	d!gui$follow(glide);
+	return requestOf(d);
+}
+
+// Runs a frame that draws `d` without an event, and returns the seconds until the
+// next frame. `same` is whether the window shows its picture already.
+Float after(this gui$Session, d gui$Drawn, time Float, same Bool) mut => this!after(d, List(gui$Event), time, same);
+Float after(this gui$Session, d gui$Drawn, events List[gui$Event], time Float, same Bool) mut {
+	this!gui$input(events, gui$Size(300, 220), time);
+	return this!gui$paced(same, this!gui$shown(d).wake);
+}
+
+// A session whose picture `d` rests since the time 0.03.
+gui$Session resting(d gui$Drawn) {
+	session gui$Session();
+	session!after(d, Float(0), Bool(false));
+	session!after(d, Float(0.01), Bool(true));
+	session!after(d, Float(0.02), Bool(true));
+	session!after(d, Float(0.03), Bool(true));
+	return session;
 }
 
 Bool endless(seconds Float) => seconds == Float(1) / Float(0);
 Bool nearly(a Float, b Float) => math$max(a - b, b - a) < 0.000001;
 
-/// When a runner has to draw again: after an event, and at the time that a widget requested.
+/// When a runner runs the next frame, and the time that a frame passes to the widgets.
 Unit rests(this Checks) mut {
 	window gui$Size(300, 220);
 	place gui$Rect(0, 0, window);
 	none List[gui$Event] = List(gui$Event);
+	motion List[gui$Event] = moveTo(gui$Point(5, 5));
 	still gui$Drawn();
 	still!gui$rect(place, ink());
+	yes Bool = Bool(true);
+	no Bool = Bool(false);
 
-	// The session.
+	// The pace.
 	session gui$Session();
-	session!gui$input(none, window, Float(0));
-	this!check(session!gui$shown(still).wake == 0.0, "one more frame follows the first");
-	session!gui$input(none, window, Float(0.01));
-	this!check(endless(session!gui$shown(still).wake), "a drawing that asks for nothing rests");
-	this!check(session!gui$input(moveTo(gui$Point(5, 5)), window, Float(9)):gui$delta() == 0.0, "a rest passes no time");
-	this!check(session!gui$shown(still).wake == 0.0, "one more frame follows an event");
-	this!check(session!gui$input(none, window, Float(9.5)):gui$delta() == 0.5, "the frame after an event has the time since the event's");
-	this!check(endless(session!gui$shown(still).wake), "a second frame without an event rests");
-	session!gui$input(none, gui$Size(200, 220), Float(10));
-	this!check(session!gui$shown(still).wake == 0.0, "one more frame follows a new size");
-	session!gui$input(none, gui$Size(200, 220), Float(10.01));
+	this!check(session!after(still, Float(0), no) == 0.0, "a frame follows the first at once");
+	this!check(session!after(still, Float(0.01), yes) == 0.0, "a frame follows one unchanged frame at once");
+	this!check(session!after(still, Float(0.02), yes) == 0.1, "a check follows two unchanged frames");
+	this!check(session!after(still, Float(0.12), yes) == 0.1, "the checks go on");
+	this!check(session!after(still, Float(0.22), no) == 0.0, "a frame follows a changed picture at once");
+	session!after(still, Float(0.23), yes);
+	this!check(session!after(still, Float(0.24), yes) == 0.1, "a picture that stops to change rests");
+	this!check(session!after(still, motion, Float(0.25), yes) == 0.0, "a frame follows an event at once");
+	this!check(session!after(still, Float(0.26), yes) == 0.0, "two unchanged frames follow an event");
+	this!check(session!after(still, Float(0.27), yes) == 0.1, "a picture rests after an event");
+	session!gui$input(none, gui$Size(200, 220), Float(0.3));
+	this!check(session!gui$paced(yes, session!gui$shown(still).wake) == 0.0, "a frame follows a new size at once");
 	popped gui$Drawn = still;
 	popped!gui$overlay(gui$Rect(0, 0, 10, 10), gui$Drawn());
-	this!check(session!gui$shown(popped).wake == 0.0, "one more frame follows a popup that opens");
-	session!gui$input(none, gui$Size(200, 220), Float(10.02));
-	this!check(endless(session!gui$shown(popped).wake), "a popup that stays rests");
-	session!gui$input(none, gui$Size(200, 220), Float(10.03));
-	this!check(session!gui$shown(still).wake == 0.0, "one more frame follows a popup that closes");
+	session = resting(still);
+	this!check(session!after(popped, Float(0.1), yes) == 0.0, "a frame follows a popup that opens at once");
+	session!after(popped, Float(0.11), yes);
+	this!check(session!after(popped, Float(0.12), yes) == 0.1, "a popup that stays rests");
+	this!check(session!after(still, Float(0.13), yes) == 0.0, "a frame follows a popup that closes at once");
 
-	// A plugin host's timer draws at each tick, also when no widget needs a frame.
+	// The requests of a picture that rests.
+	soon gui$Drawn = still;
+	soon!gui$wake(Float(0.03));
+	later gui$Drawn = still;
+	later!gui$wake(Float(2));
+	now gui$Drawn = still;
+	now!gui$wake(Float(0));
+	session = resting(still);
+	this!check(session!after(soon, Float(0.1), yes) == 0.03, "a request before the next check counts");
+	this!check(session!after(later, Float(0.2), yes) == 0.1, "a request after the next check leaves the check");
+	this!check(session!after(now, Float(0.3), yes) == 0.0, "a request for a frame at once counts");
+	this!check(session!after(soon, Float(0.4), no) == 0.0, "a changed picture does not wait for a request");
+
+	// The time.
 	session = gui$Session();
-	session!gui$input(none, window, Float(0));
-	session!gui$shown(still);
-	session!gui$input(none, window, Float(0.0625));
-	this!check(endless(session!gui$shown(still).wake), "a drawing at a tick rests too");
-	this!check(session!gui$input(none, window, Float(0.125)):gui$delta() == 0.0625, "ticks without a rest between them pass time");
-	session!gui$shown(still);
-	this!check(session!gui$input(none, window, Float(0.5)):gui$delta() == 0.0, "a timer that pauses makes a rest");
+	this!check(session!gui$input(motion, window, Float(9)):gui$delta() == 0.0, "the first frame passes no time");
+	session!gui$paced(no, session!gui$shown(still).wake);
+	this!check(session!gui$input(none, window, Float(9.5)):gui$delta() == 0.5, "a picture that changes passes the whole time");
+	session = resting(still);
+	this!check(nearly(session!gui$input(none, window, Float(0.13)):gui$delta(), Float(0.1)), "a check passes the time since the last one");
+	session = resting(still);
+	this!check(nearly(session!gui$input(none, window, Float(0.15)):gui$delta(), Float(0.12)), "a late check loses no time");
+	session = resting(still);
+	this!check(session!gui$input(none, window, Float(60)):gui$delta() == 0.2, "a long pause passes the time of one check");
+	session = resting(still);
+	this!check(nearly(session!gui$input(motion, window, Float(0.13)):gui$delta(), Float(0.1)), "an event after a rest loses no time");
+	session!gui$paced(yes, session!gui$shown(still).wake);
+	this!check(nearly(session!gui$input(motion, window, Float(0.18)):gui$delta(), Float(0.05)), "the next event passes its time too");
+
+	// A plugin host's timer runs a frame at each tick. A peak that holds for 1.5
+	// seconds adds up the deltas while the picture stands still.
+	ticking gui$Session();
+	added Float = Float(0);
+	loop(101) {
+		(i);
+		added = added + ticking!gui$input(none, window, Float(i) * 0.016):gui$delta();
+		ticking!gui$paced(yes, ticking!gui$shown(still).wake);
+	}
+	this!check(nearly(added, Float(1.6)), "the ticks of a host pass 1.6 seconds, not " + String(added));
+	checked gui$Session();
+	added = Float(0);
+	time Float = Float(0);
+	loop(20) {
+		added = added + checked!gui$input(none, window, time):gui$delta();
+		time = time + checked!gui$paced(yes, checked!gui$shown(still).wake) + 0.004;
+	}
+	this!check(1.0 < added and nearly(added + checked!gui$input(none, window, time):gui$delta(), time), "the checks pass the whole time, not " + String(added));
 
 	// The primitives.
 	row gui$Drawn();
@@ -80,66 +142,90 @@ Unit rests(this Checks) mut {
 	asking!gui$wake(Float(3));
 	outer gui$Drawn();
 	outer!gui$add(gui$Rect(0, 0, 10, 10), asking);
-	this!check(restOf(outer) == 0.5, "the earliest request of a child counts");
+	this!check(requestOf(outer) == 0.5, "the earliest request of a child counts");
 	late gui$Drawn();
 	late!gui$wake(~Float(1));
-	this!check(restOf(late) == 0.0, "a request for the past is one for now");
-	moving gui$Drawn();
-	moving!gui$animate();
-	session = gui$Session();
-	session!gui$input(none, window, Float(0));
-	session!gui$shown(moving);
-	this!check(session!gui$input(none, window, Float(0.25)):gui$delta() == 0.25, "an animation measures the time between its frames");
-	session!gui$shown(outer);
-	this!check(session!gui$input(none, window, Float(0.75)):gui$delta() == 0.0, "a long wait passes no time");
+	this!check(requestOf(late) == 0.0, "a request for the past is one for now");
 
 	// The widgets.
 	at gui$Input = gui$Input(gui$Point(~10, ~10), none, Float(5), Float(0));
 	small gui$Size(60, 24);
 	bar gui$Progress[gui$DefaultStyle] = gui$Progress(Float(0.4));
-	this!check(endless(restOf(bar!gui$draw(small, at))), "a progress bar with a value rests");
+	this!check(endless(requestOf(bar!gui$draw(small, at))), "a progress bar with a value requests nothing");
 	bar.known = Bool(false);
-	this!check(restOf(bar!gui$draw(small, at)) == 0.0, "a progress bar without a value moves");
-	spinner gui$Spinner[gui$DefaultStyle] = gui$Spinner();
-	this!check(restOf(spinner!gui$draw(small, at)) == 0.0, "a spinner moves");
+	this!check(nearly(requestOf(bar!gui$draw(small, at)), frameTime()), "a progress bar without a value moves in steps of whole pixels");
 	button gui$Button[gui$DefaultStyle] = gui$Button("Play");
-	this!check(endless(restOf(button!gui$draw(small, at))), "a button rests");
+	this!check(endless(requestOf(button!gui$draw(small, at))), "a button requests nothing");
 
+	// A glide, with frames of 0.1 seconds. The whole way takes 1 second.
+	glide gui$Glide = gui$Glide(Float(0.25), Float(1));
+	glide!gui$follow(Float(0.25), after(Float(0.1)));
+	this!check(glide.value == 0.25 and endless(requestFor(glide)), "a glide at its goal rests");
+	glide!gui$follow(Float(0.5), after(Float(0)));
+	this!check(glide.value == 0.25 and nearly(requestFor(glide), frameTime()), "a glide requests a frame before its first step");
+	glide!gui$follow(Float(0.5), after(Float(0.1)));
+	this!check(nearly(glide.value, 0.25 + frameTime()), "a glide leaves any resting place with the step of one frame");
+	glide!gui$follow(Float(0.5), after(Float(0.1)));
+	this!check(nearly(glide.value, 0.35 + frameTime()), "a glide on its way moves by the whole time");
+	glide!gui$follow(Float(0), after(Float(0.1)));
+	this!check(nearly(glide.value, 0.25 + frameTime()), "a glide turns around on its way without a rest");
+	glide!gui$follow(Float(0), after(Float(1)));
+	this!check(glide.value == 0.0 and nearly(requestFor(glide), frameTime()), "a glide requests the frame after its last step");
+	glide!gui$follow(Float(0), after(Float(0.1)));
+	this!check(endless(requestFor(glide)), "a glide rests at its goal");
+	glide.seconds = Float(0);
+	glide!gui$follow(Float(3), after(Float(0)));
+	this!check(glide.value == 3.0, "a glide without a time reaches its goal at once");
+
+	// A widget's value that leaves its resting place after a check of 0.1 seconds.
+	loose gui$Constraints = gui$Constraints.loose(gui$Size(300, 400));
 	collapse gui$Collapse[Rows, gui$DefaultStyle] = gui$Collapse("Envelope", Rows(), Bool(false));
-	this!check(endless(restOf(collapse!gui$draw(window, at))), "a closed heading rests");
+	low Float = collapse:gui$size(loose).height.value;
+	this!check(endless(requestOf(collapse!gui$draw(window, after(Float(0.1))))), "a closed heading requests nothing");
 	collapse.open = Bool(true);
-	this!check(restOf(collapse!gui$draw(window, after(Float(0)))) == 0.0, "an opening heading moves from its first frame");
-	this!check(restOf(collapse!gui$draw(window, after(Float(1)))) == 0.0, "the parent lays out the last step");
-	this!check(endless(restOf(collapse!gui$draw(window, after(Float(1))))), "an open heading rests");
+	this!check(nearly(requestOf(collapse!gui$draw(window, after(Float(0.1)))), frameTime()), "an opening heading requests its next frame, also when its first step moves no pixel");
+	// The first step covers 1/9 of 0.15 seconds, which the slow start turns
+	// into 3.4% of the height of 200.
+	step Float = collapse:gui$size(loose).height.value - low;
+	this!check(Float(5) < step and step < Float(8), "the first step after a check is that of one frame, not " + String(step));
+	collapse!gui$draw(window, after(Float(0.05)));
+	second Float = collapse:gui$size(loose).height.value - low;
+	this!check(Float(70) < second, "the next steps cover the whole time, not " + String(second));
+	collapse!gui$draw(window, after(Float(1)));
+	this!check(nearly(collapse:gui$size(loose).height.value - low, Float(200)), "a heading opens to its end, not to " + String(collapse:gui$size(loose).height.value - low));
+	this!check(endless(requestOf(collapse!gui$draw(window, after(Float(0.1))))), "an open heading requests nothing");
+	collapse.open = Bool(false);
+	collapse!gui$draw(window, after(Float(0.1)));
+	this!check(Float(190) < collapse:gui$size(loose).height.value - low, "the first step back is that of one frame too");
 	accordion gui$Accordion[Rows, gui$DefaultStyle] = gui$Accordion(Rows(), Int(1));
-	accordion!gui$draw(window, after(Float(1)));
-	this!check(endless(restOf(accordion!gui$draw(window, after(Float(1))))), "an accordion rests");
+	this!check(endless(requestOf(accordion!gui$draw(window, after(Float(1))))), "an accordion requests nothing");
 	accordion.open = Int(2);
-	this!check(restOf(accordion!gui$draw(window, after(Float(0.01)))) == 0.0, "an accordion that changes its section moves");
+	this!check(~endless(requestOf(accordion!gui$draw(window, after(Float(0.01))))), "an accordion that changes its section moves");
 	pages gui$Pages[Rows, gui$DefaultStyle] = gui$Pages(Rows(), Int(1));
+	pages!gui$draw(window, after(Float(0.01)));
 	pages!gui$draw(window, after(Float(1)));
-	this!check(endless(restOf(pages!gui$draw(window, after(Float(1))))), "a page rests");
+	this!check(endless(requestOf(pages!gui$draw(window, after(Float(1))))), "a page requests nothing");
 	pages.page = Int(2);
-	this!check(restOf(pages!gui$draw(window, after(Float(0.01)))) == 0.0, "a page slides");
+	this!check(~endless(requestOf(pages!gui$draw(window, after(Float(0.01))))), "a page slides");
 
-	// The popups need the window of a session. `rest` draws after a rest.
-	session = gui$Session();
+	// A dialog that opens by itself, as when the program sets `open` between two
+	// frames. Each frame changes the picture until the dialog shows whole.
+	session = resting(still);
 	dialog gui$Dialog[gui$Button[gui$DefaultStyle], gui$DefaultStyle] = gui$Dialog("Delete?", gui$Button("Delete"));
-	session!gui$shown(dialog!gui$draw(session!gui$input(none, window, Float(0))));
-	session!gui$shown(dialog!gui$draw(session!gui$input(none, window, Float(0.01))));
-	this!check(endless(session!gui$shown(dialog!gui$draw(session!gui$input(none, window, Float(0.02)))).wake), "a closed dialog rests");
 	dialog.open = Bool(true);
 	frames Int = Int(0);
-	time Float = Float(60);
-	resting Bool = Bool(false);
+	clock Float = Float(0.13);
+	done Bool = Bool(false);
 	loop(100) {
-		if(~resting) {
-			resting = endless(session!gui$shown(dialog!gui$draw(session!gui$input(none, window, time))).wake);
+		if(~done) {
+			asked gui$Requests = session!gui$shown(dialog!gui$draw(session!gui$input(none, window, clock)));
+			done = endless(asked.wake);
+			session!gui$paced(done, asked.wake);
 			frames = frames + 1;
-			time = time + 0.016;
+			clock = clock + 0.016;
 		}
 	}
-	this!check(resting and 6 < frames and frames < 14, "a dialog that opens after a rest fades in and rests, not after " + String(frames) + " frames");
+	this!check(done and 6 < frames and frames < 14, "a dialog that opens after a rest fades in, not in " + String(frames) + " frames");
 
 	anchor gui$Rect(20, 20, 60, 24);
 	session = gui$Session();
@@ -147,8 +233,7 @@ Unit rests(this Checks) mut {
 	session!gui$shown(tip!gui$draw(anchor, session!gui$input(moveTo(gui$Point(40, 30)), window, Float(1))));
 	waits gui$Requests = session!gui$shown(tip!gui$draw(anchor, session!gui$input(none, window, Float(1.1))));
 	this!check(nearly(waits.wake, Float(0.5)), "a tooltip asks for the frame that shows it, not for one in " + String(waits.wake));
-	session!gui$shown(tip!gui$draw(anchor, session!gui$input(none, window, Float(1.61))));
-	this!check(endless(session!gui$shown(tip!gui$draw(anchor, session!gui$input(none, window, Float(1.62)))).wake), "a tooltip that shows rests");
+	this!check(endless(session!gui$shown(tip!gui$draw(anchor, session!gui$input(none, window, Float(1.61)))).wake), "a tooltip that shows requests nothing");
 
 	session = gui$Session();
 	toast gui$Toast[gui$DefaultStyle] = gui$Toast();
@@ -161,6 +246,6 @@ Unit rests(this Checks) mut {
 	this!check(session!gui$shown(toast!gui$draw(session!gui$input(none, window, Float(53.8)))).wake == 0.0, "a message that fades moves");
 	session!gui$shown(toast!gui$draw(session!gui$input(none, window, Float(54.1))));
 	this!check(toast:gui$count() == 0, "the message goes");
-	this!check(endless(session!gui$shown(toast!gui$draw(session!gui$input(none, window, Float(54.2)))).wake), "no message rests");
+	this!check(endless(session!gui$shown(toast!gui$draw(session!gui$input(none, window, Float(54.2)))).wake), "no message requests nothing");
 	return Unit();
 }

@@ -34,6 +34,12 @@ void test_control(test_host *host, int64_t view, bool right, bool down, bool hel
 void test_drag(test_host *host, int64_t view, int32_t x, int32_t y, bool drop);
 void test_offer(test_host *host, zane_bytes uris);
 
+/* Fills `view` with green, of which the window system sends the view no event. */
+void test_paint(test_host *host, int64_t view);
+
+/* Reports to `view` that the window system lost its picture. */
+void test_expose(test_host *host, int64_t view);
+
 bool test_visible(test_host *host, int64_t view);
 int32_t test_width(test_host *host, int64_t view);
 

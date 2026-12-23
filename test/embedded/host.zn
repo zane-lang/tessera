@@ -17,6 +17,8 @@ type Host = #extern{ cType = "test_host"; global = "test_windows"; }
 @primitives$Unit _control(this Host, view @primitives$I64, right @primitives$Bool, down @primitives$Bool, held @primitives$Bool) mut foreign "test_control";
 @primitives$Unit _drag(this Host, view @primitives$I64, x @primitives$I32, y @primitives$I32, drop @primitives$Bool) mut foreign "test_drag";
 @primitives$Unit _offer(this Host, uris @primitives$String) mut foreign "test_offer";
+@primitives$Unit _paint(this Host, view @primitives$I64) mut foreign "test_paint";
+@primitives$Unit _expose(this Host, view @primitives$I64) mut foreign "test_expose";
 @primitives$Bool _visible(this Host, view @primitives$I64) mut foreign "test_visible";
 @primitives$I32 _width(this Host, view @primitives$I64) mut foreign "test_width";
 @primitives$String _pixels(this Host, window @primitives$I64, width @primitives$I32, height @primitives$I32) mut foreign "test_pixels";
@@ -63,6 +65,14 @@ Unit offer(this Host, uris String) mut {
 	this!_offer(uris);
 	return Unit();
 }
+Unit paint(this Host, view Int) mut {
+	this!_paint(view);
+	return Unit();
+}
+Unit expose(this Host, view Int) mut {
+	this!_expose(view);
+	return Unit();
+}
 Bool visible(this Host, view Int) mut => Bool(this!_visible(view));
 Int width(this Host, view Int) mut => Int(I32(this!_width(view)));
 
@@ -72,6 +82,13 @@ gui$Drawn scene(size gui$Size) {
 	d!gui$rect(gui$Rect(0, 0, size), gui$Color.rgb(245, 242, 235));
 	d!gui$circle(gui$Point(40, 40), gui$Px(Float(25)), gui$Color.rgb(40, 110, 220));
 	d!gui$text("Gain", gui$standardFont, gui$Px(Float(14)), gui$Point(50, 55), gui$Color.rgb(30, 30, 40));
+	return d;
+}
+
+/// The scene with a square that lies `at` logical pixels from the left edge.
+gui$Drawn marked(size gui$Size, at Float) {
+	d gui$Drawn = scene(size);
+	d!gui$rect(gui$Rect(gui$Px(at), gui$Px(Float(2)), 6, 6), gui$Color.rgb(200, 40, 40));
 	return d;
 }
 
@@ -106,6 +123,10 @@ Bool draw(this Editor, d gui$Drawn) mut {
 	return Bool(true);
 }
 
+/// What the host's window shows, `width` by `height` pixels.
+List[U8] pixels(this Editor, width Int, height Int) mut =>
+	String(this._host!_pixels(this.parent, _short(width), _short(height))):bytes();
+
 /// Draws the scene until the host's window shows it as the CPU renderer draws
 /// it, `width` by `height` pixels large, or for three seconds. The GPU may
 /// differ by 3 in each channel (test/desktop).
@@ -120,8 +141,7 @@ Bool shows(this Editor, size gui$Size, scale Float, width Int, height Int) mut {
 			if(~this!draw(scene(size))) {
 				return Bool(false);
 			}
-			shown List[U8] = String(this._host!_pixels(this.parent, _short(width), _short(height))):bytes();
-			if(near(shown, wanted)) {
+			if(near(this!pixels(width, height), wanted)) {
 				return Bool(true);
 			}
 		}
@@ -131,12 +151,12 @@ Bool shows(this Editor, size gui$Size, scale Float, width Int, height Int) mut {
 }
 
 /// Draws `d` from the time `from` whenever the view needs a frame, until it needs
-/// none for a tenth of a second, or for three seconds.
+/// none for 0.08 seconds, or for three seconds.
 Bool settles(this Editor, d gui$Drawn, from Float) mut {
 	rested Int = Int(0);
 	loop(300) {
 		(i);
-		if(rested < 10) {
+		if(rested < 8) {
 			time Float = from + Float(i) * 0.01;
 			rested = rested + 1;
 			if(this.view!desktop$isDue(time)) {
@@ -149,7 +169,21 @@ Bool settles(this Editor, d gui$Drawn, from Float) mut {
 			this._host!_wait();
 		}
 	}
-	return rested == 10;
+	return rested == 8;
+}
+
+/// Draws the resting picture `d` at `time`, and returns whether the view needs no
+/// frame until a tenth of a second later, twice in a row.
+Bool checksAt(this Editor, d gui$Drawn, time Float) mut {
+	loop(2) {
+		(i);
+		now Float = time + Float(i) * 0.1;
+		this.view!desktop$input(now);
+		if(~this!draw(d) or this.view!desktop$isDue(now + 0.09) or ~this.view!desktop$isDue(now + 0.101)) {
+			return Bool(false);
+		}
+	}
+	return Bool(true);
 }
 
 /// Whether the view needs a frame at `time` within three seconds.
