@@ -1,8 +1,8 @@
-zane-version v0.67
+zane-version v0.68
 version-pattern v*.+.++
 
 deps [
     key      version  from
-    std      v0.23    source
+    std      v0.24    source
     tessera  v0.3     ../..
 ]
