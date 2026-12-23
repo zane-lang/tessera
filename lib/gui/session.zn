@@ -27,7 +27,8 @@ type Session = struct {
 	_moving Bool;
 }
 
-// A rest begins after a frame that needs no other frame within this many seconds.
+// A time without frames is a rest when it is longer than this many seconds and
+// the frame before it needed no other frame within them.
 Float _restAfter() => Float(0.1);
 
 Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _releases = _Releases(); _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); _window = Size(0, 0); _stirred = Bool(true); _moving = Bool(true); }
@@ -47,12 +48,12 @@ Bool isAsking(this Session) => this._asking;
 
 /// The input of the next frame in a window of the size `window`. `time` is the
 /// frame's time in seconds, of any clock that never runs backwards. The first
-/// frame has a delta of 0, and so has a frame that ends a rest: a time in which
-/// the runner drew nothing, because the frame before needed no other within a
-/// tenth of a second.
+/// frame has a delta of 0, and so has a frame that ends a rest: more than a
+/// tenth of a second in which the runner drew nothing, because the frame before
+/// needed no other within that time.
 Input input(this Session, events List[Event], window Size, time Float) mut {
 	delta Float = Float(0);
-	if(this._timed and this._moving) {
+	if(this._timed and (this._moving or time - this._time <= _restAfter())) {
 		delta = time - this._time;
 	}
 	admitted List[Event] = this!_admitted(events);
