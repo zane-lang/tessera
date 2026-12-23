@@ -57,7 +57,7 @@ type Theme = struct {
 	accent Color;
 	// Text and marks.
 	ink Color;
-	// The corner radius of a button.
+	// The corner radius of a button. A field's radius is two thirds of it.
 	radius Px;
 	fontSize Px;
 }

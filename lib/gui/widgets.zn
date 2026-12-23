@@ -116,12 +116,15 @@ Int cursor(this TextField[S FieldStyle]) {
 	return previousCursor(this.text, this._cursor + 1);
 }
 
-/// 160 logical pixels wide and one line high with the style's padding, where the constraints allow it.
+/// 160 logical pixels wide and one line high with the style's padding, where
+/// the constraints allow it.
 Size size(this TextField[S FieldStyle], c Constraints) => c:fit(Size(Px(Float(160)), this.style:field(State{}):size(this.style:text("").size).height));
 
 Drawn draw(this TextField[S FieldStyle], size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
-	padding Px = this.style:field(State{ focused = this.focused; }).padding.left;
+	// The user clicked on the field as the last frame showed it, so the state
+	// before this frame's events places the text.
+	padding Px = this.style:field(State{ hovered = input:over(r); focused = this.focused; }).padding.left;
 	// The parent may have replaced the text since the last frame.
 	this._cursor = this:cursor();
 	in(input.events) {

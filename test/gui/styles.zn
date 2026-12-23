@@ -25,6 +25,36 @@ gui$Box button(this Danger, state gui$State) {
 	return box;
 }
 
+// A style for a switch and a field. The field's padding grows on the left while
+// the pointer is over it, and differs above and below.
+type Paper = struct {
+	base gui$Standard;
+}
+
+Paper() => init{ base = gui$Standard(gui$Theme.light); }
+
+gui$Size toggleSize(this Paper) => gui$Size(30, 30);
+gui$Color toggleThumb(this Paper, state gui$State) => ink();
+
+gui$Color toggleTrack(this Paper, state gui$State) {
+	if(state.on) {
+		return warm();
+	}
+	return paper();
+}
+
+gui$TextRun text(this Paper, text String) => this.base:gui$text(text);
+gui$Color fieldInk(this Paper, state gui$State) => ink();
+gui$Color caret(this Paper) => warm();
+
+gui$Box field(this Paper, state gui$State) {
+	left gui$Px = gui$Px(Float(8));
+	if(state.hovered) {
+		left = gui$Px(Float(40));
+	}
+	return gui$Box{ padding = gui$Insets(left, 2, 8, 12); fill = gui$Paint(gui$Color.rgb(255, 255, 255)); borderWidth = 1; borderColor = ink(); }
+}
+
 Unit boxes(this Checks) mut {
 	box gui$Box = gui$Box{
 		padding = gui$Insets(4, 6, 8, 10);
@@ -74,5 +104,19 @@ Unit styles(this Checks) mut {
 	long gui$Size = field:gui$size(room);
 	field!gui$draw(long, clickFrame(gui$Point(20, 10), Bool(true)));
 	this!golden("field-light", shown(field!gui$draw(long, idle()), long));
+
+	hover gui$Input = gui$Input(gui$Point(10, 10), List(gui$Event), Float(0), Float(0));
+	this!golden("button-hovered", shown(button!gui$draw(wide, hover), wide));
+
+	switch gui$Toggle[Paper] = gui$Toggle(Bool(true), Paper());
+	this!check(sameSize(switch:gui$size(room), gui$Size(30, 30)), "a style sets a switch's size");
+	this!golden("toggle-paper", shown(switch!gui$draw(gui$Size(30, 30), idle()), gui$Size(30, 30)));
+
+	// A click counts from the padding of the field as the user saw it.
+	line gui$TextField[Paper] = gui$TextField("Name", Paper());
+	tall gui$Size = line:gui$size(room);
+	line!gui$draw(tall, clickFrame(gui$Point(41, 10), Bool(true)));
+	this!check(line.focused and line:gui$cursor() == 0, "a click maps through the padding of the hovered field");
+	this!golden("field-paper", shown(line!gui$draw(tall, idle()), tall));
 	return Unit();
 }

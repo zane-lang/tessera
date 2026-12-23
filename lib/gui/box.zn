@@ -2,7 +2,8 @@ package gui;
 
 import std.core$;
 
-/// The space between the edges of a box and its content.
+/// The space between the edges of a box and its content. A box draws its
+/// border inside this space, so the padding should be at least as wide.
 type Insets = struct {
 	left Px;
 	top Px;

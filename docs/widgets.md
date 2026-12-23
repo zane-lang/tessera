@@ -89,9 +89,9 @@ In all three kinds, the parent's own code draws each child.
 
 | Widget | Purpose | Stage |
 | --- | --- | --- |
-| `Clickable` | The hover, hold and click state of a rectangle; it draws nothing, and `Button` builds on it | 1 |
+| `Clickable` | The hover, hold and click state of a rectangle; it draws nothing, and `Button` will build on it | 1 |
 | `Draggable` | The drag state of a rectangle; it draws nothing, and sliders, scroll bars, dividers and knobs build on it | 1 |
-| `Button` | A `Box`, a `Clickable` and a caption | exists, to be rebuilt |
+| `Button` | A caption in a `Box`; its click state is to move into `Clickable` | exists, to be extended |
 | `Toggle` | An on-off switch | exists |
 | `TextField` | One line of text to edit; it gains selection and the clipboard | exists, to be extended |
 | `Checkbox` | A box with a check mark, and a third state for a mixed selection | 1 |
