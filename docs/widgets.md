@@ -8,7 +8,10 @@ This file lists the widgets and layouts planned for tessera and for [`clap`](htt
 | --- | --- |
 | `tessera.gui` | Controls and containers that any program can use |
 | `tessera.layout` | Layouts without state, which turn measured sizes into rectangles |
+| `tessera.plot`, in `lib/plot` | Plots of data: axes, series, legends and colour maps (planned) |
 | `clap.widgets`, in `lib/widgets` | Controls and displays for audio plugins |
+
+The package `tessera.plot` imports `tessera.gui`, and `tessera.gui` never imports `tessera.plot`, so a program without plots builds none of its code.
 
 The package `clap.widgets` imports `tessera.gui` and not `lib/clap`, so a desktop program can show a knob without building the CLAP code.
 
@@ -118,7 +121,81 @@ The parent's own code draws the children of a layout and of a frame.
 
 A password field is a `TextField` that draws a dot for each character, and a search field is a `TextField` with an icon, so neither is a widget of its own.
 
-## 7. clap: controls
+## 7. Tessera: plots
+
+The package `tessera.plot` does not exist yet. Stage 1 is its first version, stage 2 its second version, and stage 3 follows on demand.
+
+### 7.1 Widgets
+
+| Widget | Purpose | Stage |
+| --- | --- | --- |
+| `Plot` | Series of data in one plot area, with axes, a grid, a title and a legend | 1 |
+| `ColorBar` | The colours of a colour map beside the values they stand for | 2 |
+| `Sparkline` | A small line or row of bars without axes, as in a table cell | 2 |
+| `Pie` | Shares of a whole as wedges, or as a ring | 2 |
+
+### 7.2 Series
+
+A `Plot` holds a list of series. The elements of a list have one type, so `plot$Series` is one type with a constructor for each kind of series.
+
+| Series | Purpose | Stage |
+| --- | --- | --- |
+| Line | A line through the points, or steps between them; a missing value leaves a gap | 1 |
+| Scatter | A marker at each point | 1 |
+| Bar | One bar per value, with several series side by side or stacked | 1 |
+| Area | The space between a line and a baseline, or between two lines, as for a band of uncertainty | 1 |
+| Error bars | The uncertainty of each point | 1 |
+| Heatmap | A grid of values as colours, with one colour map | 1 |
+| More colour maps | Maps for values on both sides of a centre, and maps that a program defines | 2 |
+| Histogram | The number of values in each interval | 2 |
+| Box plot | The median, the quartiles and the outliers of a group of values | 2 |
+
+### 7.3 Axes and interaction
+
+| Feature | Purpose | Stage |
+| --- | --- | --- |
+| Axis scales | Linear, logarithmic, time, and named categories for bars, each with ticks that suit the range in view | 1 |
+| Second y-axis | Two units over the same x-axis, such as temperature and pressure | 1 |
+| Range as a value | The program reads and sets the range that each axis shows | 1 |
+| Linked plots | Several plots share an x-range and the position of the cursor | 1 |
+| Pan and zoom | A drag moves the range, the wheel scales it, and a double-click shows all the data | 1 |
+| Readout | The values under the pointer | 1 |
+| Legend | The name of each series, with a click that hides or shows the series | 1 |
+| Annotations | Horizontal and vertical lines, shaded ranges, and text at a point of the data | 1 |
+| Live data | A series that takes new samples and keeps the last ones, under an axis that follows the newest sample | 1 |
+| Reduction | A line with more points than pixels draws the lowest and the highest value of each pixel column | 1 |
+| Selection | While the program turns selection on, a drag chooses a range or a box instead of moving the view, and the program reads the chosen range of the data | 2 |
+| Draggable points and lines | Thresholds and curves that the user edits | 2 |
+| PNG export | An image file of a plot, drawn by the CPU renderer | 2 |
+
+Stage 1 needs the reduction because `d!polyline` adds one drawing primitive for each segment, so a line through a million points would add a million primitives in every frame.
+
+### 7.4 What the plots need from `gui`
+
+| Drawing command | Needed for | Stage |
+| --- | --- | --- |
+| Rotated text | The title of a y-axis, and long labels under an x-axis | 1 |
+| Dashed lines | Grids, annotations, and series that differ in more than colour | 1 |
+| Filled paths | The wedges of `Pie`, and markers of any shape | 2 |
+
+Both renderers draw each command. Filled paths are the Bézier paths that design §7 already plans.
+
+The kind `plot$PlotStyle` lists the methods that a plot's style declares. The package has a default style of its own that draws from a `gui$Theme`, for the reason that §10 gives for `widgets$AudioStyle`.
+
+### 7.5 What `clap` shares
+
+| Part of `clap.widgets` | Decision |
+| --- | --- |
+| `Plot` | `tessera.plot` replaces it, and `clap` then removes its own |
+| The reduction in `Waveform` | A function of `tessera.plot` replaces it, so both packages use one reduction |
+| `Scale` | It stays in `clap`. It maps the position of a control, so it limits every position to the range from 0 to 1, spreads decibels as a fader does and reads typed text. An axis also has to place points outside the range in view, or a line that leaves the plot would bend at the edge |
+| `Scope`, `Spectrum`, `Spectrogram`, `Goniometer`, `Curve`, `FilterCurve` | They stay in `clap`, because they work on audio signals and on the parameters of a plugin |
+
+### 7.6 Left out
+
+3D plots, maps, contour plots, candlestick charts, and node or flow diagrams are left out of the plan. Each is specialised or a project of its own.
+
+## 8. clap: controls
 
 | Widget | Purpose | Stage |
 | --- | --- | --- |
@@ -141,14 +218,14 @@ A password field is a `TextField` that draws a dot for each character, and a sea
 | `ModMatrix` | A table of modulation sources, targets and amounts | exists |
 | `PianoRoll` | Notes on a grid of time and pitch | exists |
 
-## 8. clap: displays
+## 9. clap: displays
 
 | Widget | Purpose | Stage |
 | --- | --- | --- |
 | `Meter` | A level in decibels with a peak mark, for one or several channels | exists |
 | `Marks` | Tick marks and labels around a knob or beside a fader | exists |
 | `Led` | A light that shows a state, such as clipping | exists |
-| `Plot` | The graph of a function, as for a waveshaper | exists |
+| `Plot` | The graph of a function, as for a waveshaper; `tessera.plot` replaces it (§7.5) | exists |
 | `ReductionMeter` | The gain that a compressor removes | exists |
 | `Waveform` | A recorded sample's shape, with an optional position and selection | exists |
 | `Scope` | The signal of the last moments | exists |
@@ -158,13 +235,13 @@ A password field is a `TextField` that draws a dot for each character, and a sea
 | `Spectrogram` | The spectrum over time, as colours | exists |
 | `Tuner` | The nearest note and the distance from it | exists |
 
-## 9. What the widgets share
+## 10. What the widgets share
 
 **Styles.** Each widget takes its look from a style (design §5.7): a kind lists the methods that the style declares, and the widget's type argument names the style's type. `Button`, `TextField`, `TextArea` and `Select` get their background from a `gui$Box` that the style returns. `Text` has no background. `gui$Theme` holds the colours and lengths that `gui$DefaultStyle` draws from. The widgets of `clap` take styles the same way. Their default style, `widgets$AudioStyle`, also draws from a `gui$Theme`. It is a type of its own because only the package that declares `gui$DefaultStyle` can add methods to it for a kind.
 
 **Audio values.** The audio controls hold a value from 0 to 1, and a scale maps it to the parameter's unit: linear, stepped, decibels, or frequency on a logarithmic axis. `Knob`, `Fader`, `ValueBox`, `Spectrum` and `FilterCurve` share the scales. Each control also offers fine movement with Shift, a reset with a double-click, and steps with the wheel.
 
-## 10. Research
+## 11. Research
 
 | Source | Status |
 | --- | --- |
