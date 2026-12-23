@@ -1,0 +1,257 @@
+package layout;
+
+import std.core$;
+import std.math;
+import gui;
+
+/// The width of a column or the height of a row in `Tracks`.
+type Track = variant {
+	// A length.
+	fixed gui$Px;
+	// The largest child in the track.
+	content Unit;
+	// At least the largest child, plus a share of the leftover space by this
+	// weight.
+	share Float;
+}
+
+/// Where a child lies in `Tracks`: its first column and row, counted from 1,
+/// and how many of each it covers.
+type Cell = struct {
+	column Int;
+	row Int;
+	columns Int;
+	rows Int;
+}
+
+Cell(column Int, row Int) => init{ column; row; columns = Int(1); rows = Int(1); }
+Cell(column Int, row Int, columns Int, rows Int) => init{ column; row; columns = math$max(columns, 1); rows = math$max(rows, 1); }
+
+/// A grid whose columns and rows each have a size of their own, and whose
+/// children may cover several cells. Two children may share a cell.
+type Tracks = struct {
+	columns List[Track];
+	rows List[Track];
+	gap gui$Px;
+}
+
+Tracks(columns List[Track], rows List[Track], gap gui$Px) => init{ columns; rows; gap; }
+
+/// The size that fits children of `sizes` in the cells `cells`.
+gui$Size measure(this Tracks, cells List[Cell], sizes List[gui$Size]) => gui$Size(
+	_sum(_extents(this.columns, this.gap, _spans(cells, sizes, Bool(false))), this.gap),
+	_sum(_extents(this.rows, this.gap, _spans(cells, sizes, Bool(true))), this.gap)
+);
+
+/// One rectangle per child, which fills its cells, in a container of the size
+/// `size`. A child whose cell lies outside the grid gets an empty rectangle.
+List[gui$Rect] place(this Tracks, size gui$Size, cells List[Cell], sizes List[gui$Size]) {
+	columns List[gui$Px] = _shared(this.columns, _extents(this.columns, this.gap, _spans(cells, sizes, Bool(false))), this.gap, size.width);
+	rows List[gui$Px] = _shared(this.rows, _extents(this.rows, this.gap, _spans(cells, sizes, Bool(true))), this.gap, size.height);
+	rects List[gui$Rect] = List(gui$Rect);
+	in(cells) {
+		(c);
+		x _Span = _covered(columns, this.gap, c.column, c.columns);
+		y _Span = _covered(rows, this.gap, c.row, c.rows);
+		rects!push(gui$Rect(x.start, y.start, x.extent, y.extent));
+	}
+	return rects;
+}
+
+// A child on one axis: its tracks and its extent.
+type _Need = struct {
+	first Int;
+	count Int;
+	extent gui$Px;
+}
+
+_Need(first Int, count Int, extent gui$Px) => init{ first; count; extent; }
+
+List[_Need] _spans(cells List[Cell], sizes List[gui$Size], vertical Bool) {
+	needs List[_Need] = List(_Need);
+	loop(math$min(cells:size(), sizes:size())) {
+		(i);
+		c Cell = cells[i];
+		if(vertical) {
+			needs!push(_Need(c.row, c.rows, sizes[i].height));
+		}
+		if(~vertical) {
+			needs!push(_Need(c.column, c.columns, sizes[i].width));
+		}
+	}
+	return needs;
+}
+
+Bool _isFixed(t Track) => match (t) {
+	fixed => Bool(true);
+	[content, share] => Bool(false);
+}
+
+Float _shareOf(t Track) => match (t) {
+	w share => math$max(Float(0), w);
+	[fixed, content] => Float(0);
+}
+
+// The least extent of each track. Children in one track count first. A child
+// over several tracks then widens those that are not fixed, all by the same
+// length, where it lacks space.
+List[gui$Px] _extents(tracks List[Track], gap gui$Px, needs List[_Need]) {
+	extents List[gui$Px] = List(gui$Px);
+	in(tracks) {
+		(t);
+		extents!push(match (t) {
+			p fixed => p;
+			[content, share] => _zero();
+		});
+	}
+	in(needs) {
+		(n);
+		if(n.count == 1 and 1 <= n.first and n.first <= tracks:size()) {
+			if(~_isFixed(tracks[n.first])) {
+				extents[n.first] = _larger(extents[n.first], n.extent);
+			}
+		}
+	}
+	in(needs) {
+		(n);
+		if(1 < n.count) {
+			lack gui$Px = n.extent - _covered(extents, gap, n.first, n.count).extent;
+			open Int = Int(0);
+			last Int = math$min(tracks:size(), n.first + n.count - 1);
+			loop(math$max(1, n.first), last) {
+				(i);
+				if(~_isFixed(tracks[i])) {
+					open = open + 1;
+				}
+			}
+			loop(math$max(1, n.first), last) {
+				(i);
+				if(_zero() < lack and ~_isFixed(tracks[i])) {
+					extents[i] = extents[i] + lack / Float(open);
+				}
+			}
+		}
+	}
+	return extents;
+}
+
+// Shares the leftover space of `space` between the tracks with a weight. Each
+// pass gives every open track its share of the space, and closes the tracks
+// whose content needs more.
+List[gui$Px] _shared(tracks List[Track], extents List[gui$Px], gap gui$Px, space gui$Px) {
+	if(~(space < gui$unbounded)) {
+		return extents;
+	}
+	open List[Bool] = List(Bool);
+	in(tracks) {
+		(t);
+		open!push(Float(0) < _shareOf(t));
+	}
+	result List[gui$Px] = extents;
+	loop(tracks:size() + 1) {
+		left gui$Px = space - gap * Float(tracks:size() - 1);
+		total Float = Float(0);
+		loop(tracks:size()) {
+			(i);
+			if(open[i]) {
+				total = total + _shareOf(tracks[i]);
+			}
+			if(~open[i]) {
+				left = left - extents[i];
+			}
+		}
+		loop(tracks:size()) {
+			(i);
+			shares Bool = open[i];
+			if(shares) {
+				part gui$Px = left * (_shareOf(tracks[i]) / total);
+				result[i] = _larger(extents[i], part);
+				open[i] = extents[i] <= part;
+			}
+		}
+	}
+	return result;
+}
+
+gui$Px _sum(extents List[gui$Px], gap gui$Px) => _covered(extents, gap, Int(1), extents:size()).extent;
+
+// The part of the axis that `count` tracks from number `first` cover.
+_Span _covered(extents List[gui$Px], gap gui$Px, first Int, count Int) {
+	start gui$Px = _zero();
+	end gui$Px = _zero();
+	at gui$Px = _zero();
+	loop(extents:size()) {
+		(i);
+		if(i == math$max(1, first)) {
+			start = at;
+			end = at;
+		}
+		if(first <= i and i < first + count) {
+			end = at + extents[i];
+		}
+		at = at + extents[i] + gap;
+	}
+	return _Span(start, end - start);
+}
+
+/// The side of a container to which `Dock` attaches a child.
+type Edge = enum [ left, top, right, bottom ];
+
+/// Children attached to the edges, `gap` apart, and one child in the space
+/// that is left. Each child takes its strip from the space that the children
+/// before it leave, so the first child covers its whole edge.
+type Dock = struct {
+	edges List[Edge];
+	gap gui$Px;
+}
+
+Dock(edges List[Edge], gap gui$Px) => init{ edges; gap; }
+
+/// The size that fits children of `sizes`: one for each edge, and then the
+/// child in the middle.
+gui$Size measure(this Dock, sizes List[gui$Size]) {
+	count Int = this.edges:size();
+	total gui$Size = gui$Size(0, 0);
+	if(count < sizes:size()) {
+		total = sizes[count + 1];
+	}
+	loop(count) {
+		(back);
+		i Int = count + 1 - back;
+		s gui$Size = sizes[i];
+		total = match (this.edges[i]) {
+			[left, right] => gui$Size(total.width + this.gap + s.width, _larger(total.height, s.height));
+			[top, bottom] => gui$Size(_larger(total.width, s.width), total.height + this.gap + s.height);
+		}
+	}
+	return total;
+}
+
+/// One rectangle per child, in a container of the size `size`: those at the
+/// edges, and then the one in the middle.
+List[gui$Rect] place(this Dock, size gui$Size, sizes List[gui$Size]) {
+	content gui$Size = this:measure(sizes);
+	left gui$Rect = gui$Rect(0, 0, _bounded(size.width, content.width), _bounded(size.height, content.height));
+	rects List[gui$Rect] = List(gui$Rect);
+	loop(this.edges:size()) {
+		(i);
+		s gui$Size = sizes[i];
+		space gui$Rect = left;
+		width gui$Px = _larger(_zero(), space.width - s.width - this.gap);
+		height gui$Px = _larger(_zero(), space.height - s.height - this.gap);
+		rects!push(match (this.edges[i]) {
+			left => gui$Rect(space.x, space.y, s.width, space.height);
+			right => gui$Rect(space.x + space.width - s.width, space.y, s.width, space.height);
+			top => gui$Rect(space.x, space.y, space.width, s.height);
+			bottom => gui$Rect(space.x, space.y + space.height - s.height, space.width, s.height);
+		});
+		left = match (this.edges[i]) {
+			left => gui$Rect(space.x + s.width + this.gap, space.y, width, space.height);
+			right => gui$Rect(space.x, space.y, width, space.height);
+			top => gui$Rect(space.x, space.y + s.height + this.gap, space.width, height);
+			bottom => gui$Rect(space.x, space.y, space.width, height);
+		}
+	}
+	rects!push(left);
+	return rects;
+}

@@ -31,6 +31,15 @@ Unit update(this Clickable, r Rect, input Input) mut {
 	return Unit();
 }
 
+/// Counts Space and Enter as a click of a widget that has the keyboard focus. A
+/// widget calls it after `update`.
+Unit keys(this Clickable, focused Bool, input Input) mut {
+	if(focused and (input:wentDown(Int(32)) or input:wentDown(KeyPress.enter))) {
+		this.clicked = Bool(true);
+	}
+	return Unit();
+}
+
 /// The drag of a rectangle, which continues when the pointer leaves it. It
 /// draws nothing: a widget holds one, calls `update` once per frame, and moves
 /// its value by `moved`.

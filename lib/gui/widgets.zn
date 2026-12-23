@@ -15,26 +15,32 @@ type Button[S ButtonStyle] = struct {
 	caption String;
 	style S;
 	clicked Bool;
+	// Whether the widget takes the keys. Space and Enter then click it, and any
+	// press of the mouse drops the focus.
+	focused Bool;
 	_click Clickable;
 }
 
-Button[S](caption String, style S ButtonStyle) => init{ caption; style; clicked = Bool(false); _click = Clickable(); }
+Button[S](caption String, style S ButtonStyle) => init{ caption; style; clicked = Bool(false); focused = Bool(false); _click = Clickable(); }
 
 /// A button in the default style.
 Button[DefaultStyle](caption String) => Button(caption, DefaultStyle());
 
 /// The caption's size with the style's padding, where the constraints allow it.
-Size size(this Button[S ButtonStyle], c Constraints) => c:fit(this.style:button(State{}):size(this.style:text(this.caption).size));
+Size size(this Button[S ButtonStyle], c Constraints) => c:fit(this.style:button(State{}):size(this.style:text(this.caption, unbounded).size));
 
 Drawn draw(this Button[S ButtonStyle], size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
+	this.focused = this.focused and ~input:pressed();
+	focused Bool = this.focused;
 	this._click!update(r, input);
+	this._click!keys(focused, input);
 	this.clicked = this._click.clicked;
 	d Drawn();
-	state State{ hovered = this._click.hovered; held = this._click.held; }
+	state State{ hovered = this._click.hovered; held = this._click.held; focused; }
 	box Box = this.style:button(state);
 	d!box(r, box);
-	run TextRun = this.style:text(this.caption);
+	run TextRun = this.style:text(this.caption, unbounded);
 	d!text(run, _centered(run.size, box, size), this.style:buttonInk(state));
 	return d;
 }
@@ -50,9 +56,10 @@ Point _centered(content Size, box Box, size Size) => Point(
 type Toggle[S ToggleStyle] = struct {
 	on Bool;
 	style S;
+	focused Bool;
 }
 
-Toggle[S](on Bool, style S ToggleStyle) => init{ on; style; }
+Toggle[S](on Bool, style S ToggleStyle) => init{ on; style; focused = Bool(false); }
 
 /// A switch in the default style.
 Toggle[DefaultStyle](on Bool) => Toggle(on, DefaultStyle());
@@ -62,17 +69,21 @@ Size size(this Toggle[S ToggleStyle], c Constraints) => c:fit(this.style:toggleS
 
 Drawn draw(this Toggle[S ToggleStyle], size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
-	if(input:pressedIn(r)) {
+	this.focused = this.focused and ~input:pressed();
+	if(input:pressedIn(r) or this.focused and (input:wentDown(Int(32)) or input:wentDown(KeyPress.enter))) {
 		this.on = ~this.on;
 	}
 	radius Px = _smaller(size.width, size.height) / Float(2);
-	state State{ hovered = input:over(r); on = this.on; }
+	state State{ hovered = input:over(r); on = this.on; focused = this.focused; }
 	x Px = radius;
 	if(this.on) {
 		x = size.width - radius;
 	}
 	d Drawn();
 	d!rect(r, Radii(radius), this.style:toggleTrack(state));
+	if(this.focused) {
+		d!border(r, Radii(radius), 1, this.style:toggleThumb(state));
+	}
 	d!circle(Point(x, size.height / Float(2)), _larger(Px(Float(0)), radius - Px(Float(3))), this.style:toggleThumb(state));
 	return d;
 }
@@ -136,7 +147,7 @@ Int _last(this TextField[S FieldStyle]) => math$max(this:cursor(), _nearCursor(t
 
 /// 160 logical pixels wide and one line high with the style's padding, where
 /// the constraints allow it.
-Size size(this TextField[S FieldStyle], c Constraints) => c:fit(Size(Px(Float(160)), this.style:field(State{}):size(this.style:text("").size).height));
+Size size(this TextField[S FieldStyle], c Constraints) => c:fit(Size(Px(Float(160)), this.style:field(State{}):size(this.style:text("", unbounded).size).height));
 
 Drawn draw(this TextField[S FieldStyle], size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
@@ -153,7 +164,7 @@ Drawn draw(this TextField[S FieldStyle], size Size, input Input) mut {
 	}
 	state State{ hovered = input:over(r); focused = this.focused; }
 	box Box = this.style:field(state);
-	run TextRun = this.style:text(_oneLine(this.text));
+	run TextRun = this.style:text(_oneLine(this.text), unbounded);
 	caret Px = run:cursor(this._cursor).x;
 	// Scrolls by the least distance that shows the cursor, and never past the
 	// end of the text.
@@ -168,7 +179,7 @@ Drawn draw(this TextField[S FieldStyle], size Size, input Input) mut {
 		from Px = run:cursor(this:_first()).x;
 		line!rect(Rect(from - this._scroll, top, run:cursor(this:_last()).x - from, run.lineHeight), this.style:selection());
 	}
-	line!text(run, Point(~this._scroll, top), this.style:fieldInk(state));
+	line!text(run, Point(~this._scroll, top), this.style:ink(state));
 	if(this.focused) {
 		line!rect(Rect(caret - this._scroll, top, 1, run.lineHeight), this.style:caret());
 	}
@@ -219,7 +230,7 @@ Unit _edit(this TextField[S FieldStyle], e Event, r Rect, padding Px) mut => mat
 }
 
 Int _offsetAt(this TextField[S FieldStyle], p Point, padding Px) {
-	run TextRun = this.style:text(_oneLine(this.text));
+	run TextRun = this.style:text(_oneLine(this.text), unbounded);
 	return run:offsetAt(Point(p.x - padding + this._scroll, 0));
 }
 

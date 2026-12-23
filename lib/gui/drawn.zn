@@ -313,7 +313,8 @@ Unit add(this Drawn, r Rect, child Drawn, opacity Float) mut {
 }
 
 /// Shows `child` at `r` as a popup, in front of every widget of the window. No
-/// parent clips it, so `r` may lie outside the widget. The popups of a frame
+/// parent clips it, so `r` may lie outside the widget, and the popup may draw a
+/// shadow around `r`. The popups of a frame
 /// paint in the order of the tree, and those inside a popup paint after it. An
 /// `Overlay` gives the popup its events (design §5.2).
 Unit overlay(this Drawn, r Rect, child Drawn) mut => this!overlay(r, child, Bool(false), Float(1));
@@ -443,13 +444,13 @@ _Place _inside(this _Place, c _Child) {
 	return at;
 }
 
-// The place of a popup, which only its own rectangle clips.
+// The place of a popup, which nothing clips.
 _Place _above(this _Place, c _Child) {
 	open _Place = _Place.window();
-	open.x = this.x;
-	open.y = this.y;
-	open.opacity = this.opacity;
-	return open:_inside(c);
+	open.x = this.x + c.rect.x.value;
+	open.y = this.y + c.rect.y.value;
+	open.opacity = this.opacity * c.opacity;
+	return open;
 }
 
 // A popup found while walking the tree.

@@ -71,7 +71,8 @@ type Danger = struct {
 
 Danger() => init{ base = DefaultStyle(); }
 
-TextRun text(this Danger, text String) => this.base:text(text);
+TextRun text(this Danger, text String, width Px) => this.base:text(text, width);
+Color ink(this Danger, state State) => this.base:ink(state);
 Color buttonInk(this Danger, state State) => this.base:buttonInk(state);
 
 Box button(this Danger, state State) {

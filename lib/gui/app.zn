@@ -5,3 +5,10 @@ package gui;
 /// `size` and handles the frame's `input`.
 kind App = Type;
 Drawn frame(this App, input Input, size Size) mut;
+
+/// The kind of widgets that a container can hold as its child: `size` returns
+/// the size it takes within the constraints, and `draw` draws it and handles
+/// its input (design §3.1).
+kind Widget = Type;
+Size size(this Widget, c Constraints);
+Drawn draw(this Widget, size Size, input Input) mut;

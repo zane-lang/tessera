@@ -1,0 +1,534 @@
+package gui;
+
+import std.core$;
+import std.math;
+
+/// A box with a check mark, and a caption beside it that takes clicks too.
+type Checkbox[S CheckStyle] = struct {
+	caption String;
+	on Bool;
+	// Shows a dash instead of the check mark, for a selection of which only a
+	// part is on. A click turns the box on and ends the mixed state.
+	mixed Bool;
+	style S;
+	// The user changed the box in this frame.
+	changed Bool;
+	focused Bool;
+	_click Clickable;
+}
+
+Checkbox[S](caption String, on Bool, style S CheckStyle) => init{ caption; on; mixed = Bool(false); style; changed = Bool(false); focused = Bool(false); _click = Clickable(); }
+Checkbox[DefaultStyle](caption String, on Bool) => Checkbox(caption, on, DefaultStyle());
+
+Size size(this Checkbox[S CheckStyle], c Constraints) => c:fit(_choiceSize(this.style:text(this.caption, unbounded)));
+
+Drawn draw(this Checkbox[S CheckStyle], size Size, input Input) mut {
+	this.focused = this.focused and ~input:pressed();
+	focused Bool = this.focused;
+	this._click!update(Rect(0, 0, size), input);
+	this._click!keys(focused, input);
+	this.changed = this._click.clicked;
+	if(this.changed) {
+		this.on = this.mixed or ~this.on;
+		this.mixed = Bool(false);
+	}
+	state State{ hovered = this._click.hovered; held = this._click.held; focused; on = this.on or this.mixed; }
+	run TextRun = this.style:text(this.caption, unbounded);
+	r Rect = _markRect(run, size);
+	box Box = this.style:check(state);
+	d Drawn();
+	d!box(r, box);
+	mark Rect = box:inner(r:size());
+	if(state.on) {
+		symbol Symbol = Symbol.check;
+		if(this.mixed) {
+			symbol = Symbol.minus;
+		}
+		d!symbol(symbol, Rect(r.x + mark.x, r.y + mark.y, mark:size()), this.style:checkMark(state));
+	}
+	d!text(run, Point(r.width + _markGap(), (size.height - run.lineHeight) / Float(2)), this.style:ink(state));
+	return d;
+}
+
+Px _markGap() => Px(Float(8));
+
+// The size of a mark, as high as a line of text, and its caption.
+Size _choiceSize(run TextRun) {
+	if(run.glyphs:size() == 0) {
+		return Size(run.lineHeight, run.lineHeight);
+	}
+	return Size(run.lineHeight + _markGap() + run.size.width, run.lineHeight);
+}
+
+Rect _markRect(run TextRun, size Size) {
+	side Px = _smaller(run.lineHeight, _smaller(size.width, size.height));
+	return Rect(0, (size.height - side) / Float(2), side, side);
+}
+
+/// Options one below the other, of which one is chosen.
+type Radio[S CheckStyle] = struct {
+	options List[String];
+	// The number of the chosen option, counted from 1, or 0 for none.
+	chosen Int;
+	style S;
+	changed Bool;
+	focused Bool;
+}
+
+Radio[S](options List[String], chosen Int, style S CheckStyle) => init{ options; chosen; style; changed = Bool(false); focused = Bool(false); }
+Radio[DefaultStyle](options List[String], chosen Int) => Radio(options, chosen, DefaultStyle());
+
+Px _optionGap() => Px(Float(8));
+
+Size size(this Radio[S CheckStyle], c Constraints) {
+	total Size = Size(Px(Float(0)), ~_optionGap());
+	in(this.options) {
+		(o);
+		s Size = _choiceSize(this.style:text(o, unbounded));
+		total = Size(_larger(total.width, s.width), total.height + s.height + _optionGap());
+	}
+	return c:fit(Size(total.width, _larger(Px(Float(0)), total.height)));
+}
+
+/// A press chooses an option. With the focus, the arrow keys do too.
+Drawn draw(this Radio[S CheckStyle], size Size, input Input) mut {
+	this.focused = this.focused and ~input:pressed();
+	before Int = this.chosen;
+	if(this.focused) {
+		next Int = _arrowed(input, before, this.options:size());
+		this.chosen = next;
+	}
+	d Drawn();
+	y Px = Px(Float(0));
+	loop(this.options:size()) {
+		(i);
+		run TextRun = this.style:text(this.options[i], unbounded);
+		r Rect = Rect(0, y, size.width, run.lineHeight);
+		if(input:pressedIn(r)) {
+			this.chosen = i;
+		}
+		on Bool = this.chosen == i;
+		state State{ hovered = input:over(r); on; focused = this.focused and on; }
+		mark Rect = _markRect(run, r:size());
+		box Box = this.style:check(state);
+		box.radii = Radii(mark.width / Float(2));
+		d!box(Rect(mark.x, y + mark.y, mark:size()), box);
+		if(on) {
+			d!circle(Point(mark.x + mark.width / Float(2), y + mark.y + mark.height / Float(2)), mark.width * Float(0.2), this.style:checkMark(state));
+		}
+		d!text(run, Point(mark.width + _markGap(), y), this.style:ink(state));
+		y = y + run.lineHeight + _optionGap();
+	}
+	this.changed = ~(this.chosen == before);
+	return d;
+}
+
+// The number that the arrow keys reach from `now` among `count` options. They
+// go round at both ends.
+Int _arrowed(input Input, now Int, count Int) {
+	if(count == 0) {
+		return now;
+	}
+	if(input:wentDown(KeyPress.down) or input:wentDown(KeyPress.right)) {
+		if(now == count) {
+			return Int(1);
+		}
+		return now + 1;
+	}
+	if(input:wentDown(KeyPress.up) or input:wentDown(KeyPress.left)) {
+		if(now <= 1) {
+			return count;
+		}
+		return now - 1;
+	}
+	return now;
+}
+
+/// A value from 0 to 1 on a line. A press moves the thumb to the pointer, and a
+/// drag moves it on. Shift makes a drag ten times finer, and the wheel and the
+/// arrow keys move by one step.
+type Slider[S TrackStyle] = struct {
+	value Float;
+	// The smallest change, such as 0.1 for ten steps, or 0 for a value without
+	// steps.
+	step Float;
+	vertical Bool;
+	style S;
+	changed Bool;
+	focused Bool;
+	_drag Draggable;
+	_exact Float;
+}
+
+Slider[S](value Float, style S TrackStyle) => init{ value = _part(value); step = Float(0); vertical = Bool(false); style; changed = Bool(false); focused = Bool(false); _drag = Draggable(); _exact = _part(value); }
+Slider[DefaultStyle](value Float) => Slider(value, DefaultStyle());
+
+/// True while the user drags the thumb.
+Bool dragging(this Slider[S TrackStyle]) => this._drag.dragging;
+
+/// 160 by 18 logical pixels, or 18 by 160 for a vertical slider, where the
+/// constraints allow it.
+Size size(this Slider[S TrackStyle], c Constraints) {
+	if(this.vertical) {
+		return c:fit(Size(18, 160));
+	}
+	return c:fit(Size(160, 18));
+}
+
+Drawn draw(this Slider[S TrackStyle], size Size, input Input) mut {
+	r Rect = Rect(0, 0, size);
+	line _Rail(size, this.vertical);
+	before Float = this.value;
+	this.focused = this.focused and ~input:pressed();
+	this._drag!update(r, input);
+	moved Point = this._drag.moved;
+	at Point = this._drag.at;
+	if(this._drag.started) {
+		this._exact = line:valueAt(at + ~moved);
+	}
+	if(this._drag.started or this._drag.dragging or this._drag.ended) {
+		by Float = line:valueOf(moved);
+		if(input:modifiers().shift) {
+			by = by / 10.0;
+		}
+		exact Float = this._exact + by;
+		this._exact = exact;
+		this.value = _stepped(exact, this.step);
+	}
+	turned Float = _steps(input, r, this.focused);
+	if(~(turned == Float(0))) {
+		next Float = _stepped(before + turned * _stepOf(this.step), this.step);
+		this.value = next;
+	}
+	this.changed = ~(this.value == before);
+	state State{ hovered = input:over(r); held = this._drag.dragging; focused = this.focused; }
+	d Drawn();
+	d!scrolls(r);
+	d!rect(line:part(Float(0), Float(1)), Radii(2), this.style:track(state));
+	d!rect(line:part(Float(0), this.value), Radii(2), this.style:fill(state));
+	d!circle(line:at(this.value), line.thumb, this.style:thumb(state));
+	if(this.focused) {
+		d!arc(line:at(this.value), line.thumb, Float(0), Float(6.2831853), 1.5, this.style:fill(state));
+	}
+	return d;
+}
+
+Float _stepOf(step Float) {
+	if(Float(0) < step) {
+		return step;
+	}
+	return Float(0.02);
+}
+
+// `value` from 0 to 1, at the nearest step.
+Float _stepped(value Float, step Float) {
+	part Float = _part(value);
+	if(~(Float(0) < step)) {
+		return part;
+	}
+	return _part(math$floor(part / step + 0.5) * step);
+}
+
+// The steps that the wheel over `r` and the arrow keys ask for; up and right
+// raise a value.
+Float _steps(input Input, r Rect, focused Bool) {
+	steps Float = Float(0);
+	if(input:over(r)) {
+		// One notch of a wheel scrolls by 48 logical pixels.
+		steps = ~(input:scrolled().y.value / 48.0);
+	}
+	if(focused and (input:wentDown(KeyPress.up) or input:wentDown(KeyPress.right))) {
+		steps = steps + 1.0;
+	}
+	if(focused and (input:wentDown(KeyPress.down) or input:wentDown(KeyPress.left))) {
+		steps = steps - 1.0;
+	}
+	return steps;
+}
+
+// The line of a slider: it leaves space for half a thumb at both ends, and a
+// vertical one has its 0 at the bottom.
+type _Rail = struct {
+	vertical Bool;
+	thumb Px;
+	across Px;
+	extent Px;
+}
+
+_Rail(size Size, vertical Bool) {
+	along Px = size.width;
+	across Px = size.height;
+	if(vertical) {
+		along = size.height;
+		across = size.width;
+	}
+	thumb Px = _smaller(across / Float(2), Px(Float(8)));
+	return init{ vertical; thumb; across = across / Float(2); extent = _larger(Px(Float(0)), along - thumb * Float(2)); }
+}
+
+Float valueOf(this _Rail, by Point) {
+	if(~(Px(Float(0)) < this.extent)) {
+		return Float(0);
+	}
+	if(this.vertical) {
+		return ~(by.y / this.extent);
+	}
+	return by.x / this.extent;
+}
+
+Float valueAt(this _Rail, p Point) {
+	if(this.vertical) {
+		return _part(Float(1) + this:valueOf(Point(p.x, p.y - this.thumb)));
+	}
+	return _part(this:valueOf(Point(p.x - this.thumb, p.y)));
+}
+
+Point at(this _Rail, value Float) {
+	if(this.vertical) {
+		return Point(this.across, this.thumb + this.extent * (Float(1) - value));
+	}
+	return Point(this.thumb + this.extent * value, this.across);
+}
+
+// The bar between two values, 4 logical pixels thick.
+Rect part(this _Rail, from Float, to Float) {
+	a Point = this:at(from);
+	b Point = this:at(to);
+	if(this.vertical) {
+		return Rect(b.x - Px(Float(2)), b.y, 4, a.y - b.y);
+	}
+	return Rect(a.x, a.y - Px(Float(2)), b.x - a.x, 4);
+}
+
+/// A lower and an upper value from 0 to 1 on one line. A press moves the nearer
+/// thumb, and no thumb passes the other.
+type RangeSlider[S TrackStyle] = struct {
+	low Float;
+	high Float;
+	step Float;
+	style S;
+	changed Bool;
+	_drag Draggable;
+	_upper Bool;
+	_exact Float;
+}
+
+RangeSlider[S](low Float, high Float, style S TrackStyle) => init{ low = _part(low); high = math$max(_part(low), _part(high)); step = Float(0); style; changed = Bool(false); _drag = Draggable(); _upper = Bool(false); _exact = Float(0); }
+RangeSlider[DefaultStyle](low Float, high Float) => RangeSlider(low, high, DefaultStyle());
+
+/// 160 by 18 logical pixels, where the constraints allow it.
+Size size(this RangeSlider[S TrackStyle], c Constraints) => c:fit(Size(160, 18));
+
+Drawn draw(this RangeSlider[S TrackStyle], size Size, input Input) mut {
+	r Rect = Rect(0, 0, size);
+	line _Rail(size, Bool(false));
+	low Float = this.low;
+	high Float = this.high;
+	this._drag!update(r, input);
+	moved Point = this._drag.moved;
+	at Point = this._drag.at;
+	if(this._drag.started) {
+		pressed Float = line:valueAt(at + ~moved);
+		this._exact = pressed;
+		this._upper = (low + high) / 2.0 < pressed;
+	}
+	if(this._drag.started or this._drag.dragging or this._drag.ended) {
+		by Float = line:valueOf(moved);
+		if(input:modifiers().shift) {
+			by = by / 10.0;
+		}
+		exact Float = this._exact + by;
+		this._exact = exact;
+		if(this._upper) {
+			this.high = math$max(low, _stepped(exact, this.step));
+		}
+		if(~this._upper) {
+			this.low = math$min(high, _stepped(exact, this.step));
+		}
+	}
+	this.changed = ~(this.low == low) or ~(this.high == high);
+	state State{ hovered = input:over(r); held = this._drag.dragging; }
+	d Drawn();
+	d!rect(line:part(Float(0), Float(1)), Radii(2), this.style:track(state));
+	d!rect(line:part(this.low, this.high), Radii(2), this.style:fill(state));
+	d!circle(line:at(this.low), line.thumb, this.style:thumb(state));
+	d!circle(line:at(this.high), line.thumb, this.style:thumb(state));
+	return d;
+}
+
+/// Joined buttons of which one is chosen.
+type Segments[S TabStyle] = struct {
+	options List[String];
+	chosen Int;
+	style S;
+	changed Bool;
+	focused Bool;
+}
+
+Segments[S](options List[String], chosen Int, style S TabStyle) => init{ options; chosen; style; changed = Bool(false); focused = Bool(false); }
+Segments[DefaultStyle](options List[String], chosen Int) => Segments(options, chosen, DefaultStyle());
+
+/// As wide as the widest caption for each segment.
+Size size(this Segments[S TabStyle], c Constraints) {
+	widest Size = Size(0, 0);
+	in(this.options) {
+		(o);
+		s Size = this.style:tab(State{}):size(this.style:text(o, unbounded).size);
+		widest = Size(_larger(widest.width, s.width), _larger(widest.height, s.height));
+	}
+	return c:fit(Size(widest.width * Float(this.options:size()), widest.height));
+}
+
+Drawn draw(this Segments[S TabStyle], size Size, input Input) mut {
+	count Int = this.options:size();
+	this.focused = this.focused and ~input:pressed();
+	before Int = this.chosen;
+	if(this.focused) {
+		next Int = _arrowed(input, before, count);
+		this.chosen = next;
+	}
+	d Drawn();
+	loop(count) {
+		(i);
+		width Px = size.width / Float(count);
+		r Rect = Rect(width * Float(i - 1), 0, width, size.height);
+		if(input:pressedIn(r)) {
+			this.chosen = i;
+		}
+		d!_tab(this.style, this.options[i], r, State{ hovered = input:over(r); on = this.chosen == i; focused = this.focused and this.chosen == i; });
+	}
+	this.changed = ~(this.chosen == before);
+	return d;
+}
+
+// One caption of `Segments` or `Tabs`.
+Unit _tab(this Drawn, style S TabStyle, caption String, r Rect, state State) mut {
+	box Box = style:tab(state);
+	this!box(r, box);
+	run TextRun = style:text(caption, unbounded);
+	this!text(run, r:origin() + _centered(run.size, box, r:size()), style:ink(state));
+	return Unit();
+}
+
+/// Text that acts as a button.
+type Link[S LinkStyle] = struct {
+	text String;
+	style S;
+	clicked Bool;
+	focused Bool;
+	_click Clickable;
+}
+
+Link[S](text String, style S LinkStyle) => init{ text; style; clicked = Bool(false); focused = Bool(false); _click = Clickable(); }
+Link[DefaultStyle](text String) => Link(text, DefaultStyle());
+
+Size size(this Link[S LinkStyle], c Constraints) => c:fit(this.style:text(this.text, unbounded).size);
+
+Drawn draw(this Link[S LinkStyle], size Size, input Input) mut {
+	r Rect = Rect(0, 0, size);
+	this.focused = this.focused and ~input:pressed();
+	focused Bool = this.focused;
+	this._click!update(r, input);
+	this._click!keys(focused, input);
+	this.clicked = this._click.clicked;
+	color Color = this.style:link(State{ hovered = this._click.hovered; held = this._click.held; focused; });
+	run TextRun = this.style:text(this.text, unbounded);
+	d Drawn();
+	d!cursor(r, Cursor.hand);
+	d!text(run, Point(0, 0), color);
+	if(this._click.hovered or focused) {
+		d!rect(Rect(0, run.lineHeight * Float(0.88), run.size.width, 1), color);
+	}
+	return d;
+}
+
+/// The path to the open page. Each page but the last one is a link.
+type Breadcrumb[S LinkStyle] = struct {
+	pages List[String];
+	style S;
+	// The number of the page that the user clicked in this frame, or 0.
+	clicked Int;
+	_pressed Int;
+}
+
+Breadcrumb[S](pages List[String], style S LinkStyle) => init{ pages; style; clicked = Int(0); _pressed = Int(0); }
+Breadcrumb[DefaultStyle](pages List[String]) => Breadcrumb(pages, DefaultStyle());
+
+Size size(this Breadcrumb[S LinkStyle], c Constraints) {
+	total Size = Size(0, 0);
+	loop(this.pages:size()) {
+		(i);
+		run TextRun = this.style:text(this.pages[i], unbounded);
+		total = Size(total.width + run.size.width, run.lineHeight);
+		if(1 < i) {
+			total.width = total.width + run.lineHeight;
+		}
+	}
+	return c:fit(total);
+}
+
+Drawn draw(this Breadcrumb[S LinkStyle], size Size, input Input) mut {
+	d Drawn();
+	x Px = Px(Float(0));
+	hit Int = Int(0);
+	loop(this.pages:size()) {
+		(i);
+		run TextRun = this.style:text(this.pages[i], unbounded);
+		if(1 < i) {
+			d!symbol(Symbol.right, Rect(x, 0, run.lineHeight, run.lineHeight), this.style:ink(State{}):fade(Float(0.5)));
+			x = x + run.lineHeight;
+		}
+		r Rect = Rect(Point(x, Px(Float(0))), run.size);
+		color Color = this.style:ink(State{});
+		if(i < this.pages:size()) {
+			color = this.style:link(State{ hovered = input:over(r); });
+			d!cursor(r, Cursor.hand);
+			if(input:over(r)) {
+				hit = i;
+			}
+		}
+		d!text(run, r:origin(), color);
+		x = x + run.size.width;
+	}
+	if(input:pressed()) {
+		this._pressed = hit;
+	}
+	this.clicked = Int(0);
+	if(input:released()) {
+		if(hit == this._pressed) {
+			this.clicked = hit;
+		}
+		this._pressed = Int(0);
+	}
+	return d;
+}
+
+/// A child that the user cannot use while `enabled` is false: it draws faint
+/// and receives no event.
+type Enabled[W Widget] = struct {
+	content W;
+	enabled Bool;
+}
+
+Enabled[W](content W Widget, enabled Bool) => init{ content; enabled; }
+
+Size size(this Enabled[W Widget], c Constraints) => this.content:size(c);
+
+Drawn draw(this Enabled[W Widget], size Size, input Input) mut {
+	if(this.enabled) {
+		return this.content!draw(size, input);
+	}
+	d Drawn();
+	d!add(Rect(0, 0, size), this.content!draw(size, input:_none()), Float(0.4));
+	return d;
+}
+
+// An input at the same time without events, whose pointer is over no widget.
+Input _none(this Input) {
+	quiet Input = this;
+	quiet.events = List(Event);
+	quiet._all = List(Event);
+	quiet._from = this._to;
+	quiet._covered = Bool(true);
+	return quiet;
+}

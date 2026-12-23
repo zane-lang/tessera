@@ -331,6 +331,57 @@ Bool releasedIn(this Input, r Rect) {
 	return found;
 }
 
+/// Whether the key `code` went down.
+Bool wentDown(this Input, code Int) {
+	found Bool = Bool(false);
+	in(this.events) {
+		(e);
+		found = found or match (e) {
+			k key => k.down and k.code == code;
+			[motion, press, release, wheel, text, paste, modifiers] => Bool(false);
+		}
+	}
+	return found;
+}
+
+/// The number of the control that has the keyboard focus after this frame, or
+/// 0. `focused` holds one entry per control of a form, in the order in which
+/// Tab visits them, and Shift and Tab go back. Without a press of Tab the
+/// focus stays.
+Int tab(this Input, focused List[Bool]) {
+	now Int = Int(0);
+	loop(focused:size()) {
+		(i);
+		if(focused[i]) {
+			now = i;
+		}
+	}
+	in(this.events) {
+		(e);
+		now = match (e) {
+			k key => _tabbed(k, now, focused:size());
+			[motion, press, release, wheel, text, paste, modifiers] => now;
+		}
+	}
+	return now;
+}
+
+Int _tabbed(k KeyPress, now Int, count Int) {
+	if(~k.down or ~(k.code == KeyPress.tab) or count == 0) {
+		return now;
+	}
+	if(k.modifiers.shift) {
+		if(now <= 1) {
+			return count;
+		}
+		return now - 1;
+	}
+	if(now == count) {
+		return Int(1);
+	}
+	return now + 1;
+}
+
 /// The distance the pointer moved during the frame.
 Point mouseDelta(this Input) => this._to + ~this._from;
 

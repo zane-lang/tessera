@@ -1,0 +1,111 @@
+package layout;
+
+import std.core$;
+import gui;
+
+/// One child with a margin on each side.
+type Inset = struct {
+	margin gui$Insets;
+}
+
+Inset(margin gui$Insets) => init{ margin; }
+Inset(all gui$Px) => init{ margin = gui$Insets(all); }
+
+/// The size of a container around a child of the size `child`.
+gui$Size measure(this Inset, child gui$Size) => gui$Size(
+	child.width + this.margin.left + this.margin.right,
+	child.height + this.margin.top + this.margin.bottom
+);
+
+/// The child's rectangle in a container of the size `size`. The child fills
+/// the space inside the margin, and keeps its size `child` on an unbounded
+/// axis.
+gui$Rect place(this Inset, size gui$Size, child gui$Size) => gui$Rect(
+	this.margin.left,
+	this.margin.top,
+	_larger(_zero(), _bounded(size.width - this.margin.left - this.margin.right, child.width)),
+	_larger(_zero(), _bounded(size.height - this.margin.top - this.margin.bottom, child.height))
+);
+
+/// One child aligned inside a larger space. `Stack` does the same for several
+/// children.
+type Place = struct {
+	horizontal Align;
+	vertical Align;
+}
+
+/// A child in the middle.
+Place() => init{ horizontal = Align.center; vertical = Align.center; }
+Place(horizontal Align, vertical Align) => init{ horizontal; vertical; }
+
+gui$Size measure(this Place, child gui$Size) => child;
+
+/// The rectangle of a child of the size `child`, in a container of the size
+/// `size`.
+gui$Rect place(this Place, size gui$Size, child gui$Size) {
+	x _Span = _aligned(this.horizontal, _bounded(size.width, child.width), child.width);
+	y _Span = _aligned(this.vertical, _bounded(size.height, child.height), child.height);
+	return gui$Rect(x.start, y.start, x.extent, y.extent);
+}
+
+/// One child whose width is `ratio` times its height, as large as the container
+/// allows, in its middle.
+type Aspect = struct {
+	ratio Float;
+}
+
+/// `ratio` counts as 1 unless it is a finite number above 0.
+Aspect(ratio Float) => init{ ratio = _ratio(ratio); }
+
+Float _ratio(ratio Float) {
+	if(Float(0) < ratio and ratio < gui$unbounded.value) {
+		return ratio;
+	}
+	return Float(1);
+}
+
+/// The largest size with the ratio that `c` allows, or its smallest size when
+/// both axes are unbounded.
+gui$Size measure(this Aspect, c gui$Constraints) => c:gui$fit(this:_fitted(c:gui$fill(), c:gui$boundedWidth(), c:gui$boundedHeight()));
+
+gui$Size _fitted(this Aspect, space gui$Size, byWidth Bool, byHeight Bool) {
+	tall gui$Size = gui$Size(space.width, space.width / this.ratio);
+	wide gui$Size = gui$Size(space.height * this.ratio, space.height);
+	if(~byWidth) {
+		return wide;
+	}
+	if(byHeight and space.height < tall.height) {
+		return wide;
+	}
+	return tall;
+}
+
+/// The child's rectangle in a container of the size `size`. In an unbounded
+/// container the child is empty.
+gui$Rect place(this Aspect, size gui$Size) {
+	width Bool = size.width < gui$unbounded;
+	height Bool = size.height < gui$unbounded;
+	child gui$Size = this:_fitted(gui$Size(_bounded(size.width, _zero()), _bounded(size.height, _zero())), width, height);
+	return Place():place(size, child);
+}
+
+/// One child with a smallest and a largest size.
+type Limit = struct {
+	smallest gui$Size;
+	largest gui$Size;
+}
+
+Limit(smallest gui$Size, largest gui$Size) => init{ smallest; largest; }
+
+/// The constraints for the child in a container that `c` constrains. The
+/// limits win where the two disagree.
+gui$Constraints within(this Limit, c gui$Constraints) {
+	own gui$Constraints(this.smallest, this.largest);
+	return gui$Constraints(own:gui$fit(c.min), own:gui$fit(c.max));
+}
+
+gui$Size measure(this Limit, child gui$Size) => gui$Constraints(this.smallest, this.largest):gui$fit(child);
+
+/// The child's rectangle at the top left of a container of the size `size`.
+gui$Rect place(this Limit, size gui$Size, child gui$Size) =>
+	gui$Rect(0, 0, this:measure(gui$Size(_bounded(size.width, child.width), _bounded(size.height, child.height))));
