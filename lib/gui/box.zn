@@ -1,0 +1,77 @@
+package gui;
+
+import std.core$;
+
+/// The space between the edges of a box and its content. A box draws its
+/// border inside this space, so the padding should be at least as wide.
+type Insets = struct {
+	left Px;
+	top Px;
+	right Px;
+	bottom Px;
+}
+
+Insets(left Px, top Px, right Px, bottom Px) => init{ left; top; right; bottom; }
+
+/// The same space on the left and right, and the same above and below.
+Insets(horizontal Px, vertical Px) => init{ left = horizontal; top = vertical; right = horizontal; bottom = vertical; }
+
+/// The same space on every side.
+Insets(all Px) => init{ left = all; top = all; right = all; bottom = all; }
+
+/// The decoration around some content: a fill, a border inside the edge, a
+/// shadow around it, and the padding between the edge and the content. A
+/// container or a widget's style builds one, and `d!box` draws it.
+type Box = struct {
+	padding Insets;
+	fill Paint;
+	radii Radii;
+	borderWidth Px;
+	borderColor Color;
+	// How far the shadow lies from the box, and the width of its soft edge.
+	shadowOffset Point;
+	shadowBlur Px;
+	shadowColor Color;
+}
+
+/// A box without padding that draws nothing, apart from the parts the call
+/// sets.
+Box{
+	padding Insets(0);
+	fill Paint(Color.clear);
+	radii Radii(0);
+	borderWidth Px(Float(0));
+	borderColor Color = Color.clear;
+	shadowOffset Point(0, 0);
+	shadowBlur Px(Float(0));
+	shadowColor Color = Color.clear;
+} => init{ padding; fill; radii; borderWidth; borderColor; shadowOffset; shadowBlur; shadowColor; }
+
+/// The size of the box around content of the size `content`.
+Size size(this Box, content Size) => Size(
+	content.width + this.padding.left + this.padding.right,
+	content.height + this.padding.top + this.padding.bottom
+);
+
+/// The content's rectangle in a box of the size `size`. A side is 0 when the
+/// padding leaves no space.
+Rect inner(this Box, size Size) => Rect(
+	this.padding.left,
+	this.padding.top,
+	_larger(Px(Float(0)), size.width - this.padding.left - this.padding.right),
+	_larger(Px(Float(0)), size.height - this.padding.top - this.padding.bottom)
+);
+
+/// Draws `box` over the rectangle `r`: its shadow, its fill and its border.
+/// The shadow reaches past `r`, and the parent of this drawing clips the part
+/// outside the drawing's own space.
+Unit box(this Drawn, r Rect, box Box) mut {
+	if(Float(0) < box.shadowColor.alpha) {
+		this!shadow(Rect(r:origin() + box.shadowOffset, r:size()), box.radii, box.shadowBlur, box.shadowColor);
+	}
+	this!rect(r, box.radii, box.fill);
+	if(Px(Float(0)) < box.borderWidth) {
+		this!border(r, box.radii, box.borderWidth, box.borderColor);
+	}
+	return Unit();
+}

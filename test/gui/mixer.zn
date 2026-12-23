@@ -7,10 +7,10 @@ import layout;
 // A widget made of widgets: a caption field over a row of two toggles
 // and a button, laid out with the `layout` package.
 type Strip = struct {
-	name gui$TextField;
-	record gui$Toggle;
-	mute gui$Toggle;
-	solo gui$Button;
+	name gui$StandardField;
+	record gui$StandardToggle;
+	mute gui$StandardToggle;
+	solo gui$StandardButton;
 }
 
 Strip() => init{

@@ -23,6 +23,9 @@ Color.rgb(red Int, green Int, blue Int) => Color(Float(red) / 255.0, Float(green
 /// A colour from three 8-bit channels and an alpha from 0 to 1.
 Color.rgba(red Int, green Int, blue Int, alpha Float) => Color(Float(red) / 255.0, Float(green) / 255.0, Float(blue) / 255.0, alpha);
 
+/// No colour: a shape in it paints nothing.
+Color.clear Color(Float(0), Float(0), Float(0), Float(0));
+
 /// The colour with its alpha multiplied by `opacity`.
 Color fade(this Color, opacity Float) => Color(this.red, this.green, this.blue, this.alpha * opacity);
 

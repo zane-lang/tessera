@@ -1,0 +1,120 @@
+package gui;
+
+import std.core$;
+
+/// A widget's interaction state in one frame. The widget passes it to the
+/// methods of its style, which return the colours for that state.
+type State = struct {
+	// The pointer is over the widget.
+	hovered Bool;
+	// The user pressed the widget and keeps the pointer over it.
+	held Bool;
+	// The widget takes the keys.
+	focused Bool;
+	// A switch is on.
+	on Bool;
+}
+
+State{
+	hovered Bool(false);
+	held Bool(false);
+	focused Bool(false);
+	on Bool(false);
+} => init{ hovered; held; focused; on; }
+
+/// The look of a `Button`.
+kind ButtonStyle = Type;
+/// The box around the caption. The padding in the default state sets the
+/// button's natural size.
+Box button(this ButtonStyle, state State);
+Color buttonInk(this ButtonStyle, state State);
+/// Lays out the caption, and so chooses its font and size.
+TextRun text(this ButtonStyle, text String);
+
+/// The look of a `Toggle`.
+kind ToggleStyle = Type;
+Size toggleSize(this ToggleStyle);
+Color toggleTrack(this ToggleStyle, state State);
+Color toggleThumb(this ToggleStyle, state State);
+
+/// The look of a `TextField`.
+kind FieldStyle = Type;
+/// The box around the text. The padding in the default state sets the field's
+/// natural height.
+Box field(this FieldStyle, state State);
+Color fieldInk(this FieldStyle, state State);
+Color caret(this FieldStyle);
+/// Lays out the field's line of text, and so chooses its font and size.
+TextRun text(this FieldStyle, text String);
+
+/// The colours and lengths that the widgets of a program share.
+type Theme = struct {
+	// The fill of a widget at rest.
+	surface Color;
+	// Borders, tracks, and the fill of a widget under the pointer.
+	raised Color;
+	// Values, the focused widget, and a button the user holds.
+	accent Color;
+	// Text and marks.
+	ink Color;
+	// The corner radius of a button. A field's radius is two thirds of it.
+	radius Px;
+	fontSize Px;
+}
+
+Theme(surface Color, raised Color, accent Color, ink Color, radius Px, fontSize Px) =>
+	init{ surface; raised; accent; ink; radius; fontSize; }
+
+/// Light text on dark widgets.
+Theme.dark Theme(Color.rgb(38, 42, 52), Color.rgb(58, 64, 77), Color.rgb(86, 156, 255), Color.rgb(236, 239, 244), 6, 13);
+/// Dark text on light widgets.
+Theme.light Theme(Color.rgb(250, 250, 252), Color.rgb(208, 213, 222), Color.rgb(120, 176, 255), Color.rgb(28, 32, 40), 6, 13);
+
+/// The style the package ships for every widget, drawn from a theme in the
+/// font `standardFont`. A program with a look of its own declares a type with
+/// the methods of `ButtonStyle`, `ToggleStyle` or `FieldStyle`, and may call
+/// the methods of `Standard` for the parts it keeps.
+type Standard = struct {
+	theme Theme;
+}
+
+Standard(theme Theme) => init{ theme; }
+/// The standard style in `Theme.dark`.
+Standard() => init{ theme = Theme.dark; }
+
+TextRun text(this Standard, text String) => TextRun(text, standardFont, this.theme.fontSize);
+
+Box button(this Standard, state State) {
+	fill Color = this.theme.surface;
+	if(state.hovered) {
+		fill = this.theme.raised;
+	}
+	if(state.held) {
+		fill = this.theme.accent;
+	}
+	return Box{ padding = Insets(12, 6); fill = Paint(fill); radii = Radii(this.theme.radius); borderWidth = 1; borderColor = this.theme.raised; }
+}
+
+Color buttonInk(this Standard, state State) => this.theme.ink;
+
+Size toggleSize(this Standard) => Size(40, 22);
+
+Color toggleTrack(this Standard, state State) {
+	if(state.on) {
+		return this.theme.accent;
+	}
+	return this.theme.raised;
+}
+
+Color toggleThumb(this Standard, state State) => this.theme.ink;
+
+Box field(this Standard, state State) {
+	edge Color = this.theme.raised;
+	if(state.focused) {
+		edge = this.theme.accent;
+	}
+	return Box{ padding = Insets(8, 6); fill = Paint(this.theme.surface); radii = Radii(this.theme.radius * Float(2) / Float(3)); borderWidth = 1; borderColor = edge; }
+}
+
+Color fieldInk(this Standard, state State) => this.theme.ink;
+Color caret(this Standard) => this.theme.accent;

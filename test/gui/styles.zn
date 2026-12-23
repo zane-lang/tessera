@@ -1,0 +1,122 @@
+package test;
+
+import std.core$;
+import gui;
+
+// A style that keeps the standard text and changes the colours, the corners
+// and the padding.
+type Danger = struct {
+	base gui$Standard;
+}
+
+Danger() => init{ base = gui$Standard(); }
+
+gui$TextRun text(this Danger, text String) => this.base:gui$text(text);
+gui$Color buttonInk(this Danger, state gui$State) => gui$Color.rgb(255, 255, 255);
+
+gui$Box button(this Danger, state gui$State) {
+	box gui$Box = this.base:gui$button(state);
+	box.padding = gui$Insets(24, 4, 8, 4);
+	box.fill = gui$Paint(gui$Color.rgb(200, 40, 40));
+	if(state.held) {
+		box.fill = gui$Paint(gui$Color.rgb(120, 20, 20));
+	}
+	box.radii = gui$Radii(12);
+	return box;
+}
+
+// A style for a switch and a field. The field's padding grows on the left while
+// the pointer is over it, and differs above and below.
+type Paper = struct {
+	base gui$Standard;
+}
+
+Paper() => init{ base = gui$Standard(gui$Theme.light); }
+
+gui$Size toggleSize(this Paper) => gui$Size(30, 30);
+gui$Color toggleThumb(this Paper, state gui$State) => ink();
+
+gui$Color toggleTrack(this Paper, state gui$State) {
+	if(state.on) {
+		return warm();
+	}
+	return paper();
+}
+
+gui$TextRun text(this Paper, text String) => this.base:gui$text(text);
+gui$Color fieldInk(this Paper, state gui$State) => ink();
+gui$Color caret(this Paper) => warm();
+
+gui$Box field(this Paper, state gui$State) {
+	left gui$Px = gui$Px(Float(8));
+	if(state.hovered) {
+		left = gui$Px(Float(40));
+	}
+	return gui$Box{ padding = gui$Insets(left, 2, 8, 12); fill = gui$Paint(gui$Color.rgb(255, 255, 255)); borderWidth = 1; borderColor = ink(); }
+}
+
+Unit boxes(this Checks) mut {
+	box gui$Box = gui$Box{
+		padding = gui$Insets(4, 6, 8, 10);
+		fill = gui$Paint(accent());
+		radii = gui$Radii(6);
+		borderWidth = 2;
+		borderColor = ink();
+		shadowOffset = gui$Point(0, 4);
+		shadowBlur = 8;
+		shadowColor = ink();
+	}
+	this!check(sameSize(box:gui$size(gui$Size(20, 10)), gui$Size(32, 26)), "a box adds its padding to its content");
+	inner gui$Rect = box:gui$inner(gui$Size(32, 26));
+	this!check(samePoint(inner:gui$origin(), gui$Point(4, 6)) and sameSize(inner:gui$size(), gui$Size(20, 10)), "the content lies inside the padding");
+	this!check(sameSize(box:gui$inner(gui$Size(5, 5)):gui$size(), gui$Size(0, 0)), "a box smaller than its padding has no space for content");
+
+	size gui$Size(48, 48);
+	d gui$Drawn = backdrop(size);
+	d!gui$box(gui$Rect(8, 6, 32, 30), box);
+	this!golden("box", render(d, size));
+
+	bare gui$Drawn = backdrop(size);
+	bare!gui$box(gui$Rect(8, 6, 32, 30), gui$Box{});
+	this!check(String(render(bare, size).rgba) == String(render(backdrop(size), size).rgba), "a default box paints nothing");
+	return Unit();
+}
+
+Unit styles(this Checks) mut {
+	room gui$Constraints = gui$Constraints.loose(gui$Size(200, 200));
+	delete gui$Button[Danger] = gui$Button("Delete", Danger());
+	size gui$Size = delete:gui$size(room);
+	text gui$Size = gui$textSize("Delete", gui$standardFont, 13);
+	this!check(sameSize(size, gui$Size(text.width + gui$Px(Float(32)), text.height + gui$Px(Float(8)))), "a style's padding sets a button's size");
+	this!golden("button-danger", shown(delete!gui$draw(size, idle()), size));
+	this!golden("button-danger-held", shown(delete!gui$draw(size, clickFrame(gui$Point(10, 10), Bool(true))), size));
+
+	// The style is a field, so a program changes the theme while it runs.
+	light gui$Standard(gui$Theme.light);
+	wide gui$Size(72, 28);
+	button gui$StandardButton = gui$Button("Play");
+	button.style = light;
+	this!golden("button-light", shown(button!gui$draw(wide, idle()), wide));
+	small gui$Size(40, 22);
+	toggle gui$StandardToggle = gui$Toggle(Bool(true), light);
+	this!golden("toggle-light", shown(toggle!gui$draw(small, idle()), small));
+	field gui$StandardField = gui$TextField("Name", light);
+	long gui$Size = field:gui$size(room);
+	field!gui$draw(long, clickFrame(gui$Point(20, 10), Bool(true)));
+	this!golden("field-light", shown(field!gui$draw(long, idle()), long));
+
+	hover gui$Input = gui$Input(gui$Point(10, 10), List(gui$Event), Float(0), Float(0));
+	this!golden("button-hovered", shown(button!gui$draw(wide, hover), wide));
+
+	switch gui$Toggle[Paper] = gui$Toggle(Bool(true), Paper());
+	this!check(sameSize(switch:gui$size(room), gui$Size(30, 30)), "a style sets a switch's size");
+	this!golden("toggle-paper", shown(switch!gui$draw(gui$Size(30, 30), idle()), gui$Size(30, 30)));
+
+	// A click counts from the padding of the field as the user saw it.
+	line gui$TextField[Paper] = gui$TextField("Name", Paper());
+	tall gui$Size = line:gui$size(room);
+	line!gui$draw(tall, clickFrame(gui$Point(41, 10), Bool(true)));
+	this!check(line.focused and line:gui$cursor() == 0, "a click maps through the padding of the hovered field");
+	this!golden("field-paper", shown(line!gui$draw(tall, idle()), tall));
+	return Unit();
+}
