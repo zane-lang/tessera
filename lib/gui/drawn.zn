@@ -39,7 +39,7 @@ type _Item = variant {
 	copy String;
 	paste Unit;
 	files FileQuery;
-	// The seconds until the app has to draw again.
+	// The seconds after which the widget requests a frame.
 	wake Float;
 }
 
@@ -491,14 +491,10 @@ Unit askForFiles(this Drawn, query FileQuery) mut {
 	return Unit();
 }
 
-/// Asks for another frame as soon as the display can show one. A widget calls it
-/// in every frame of an animation, because the runner draws only after an event
-/// or a request (design §5.4).
-Unit animate(this Drawn) mut => this!wake(Float(0));
-
-/// Asks for another frame after `seconds`, or sooner after an event or an earlier
-/// request. A widget that waits for a time to pass calls it in every frame of the
-/// wait. An infinite time requests no frame.
+/// Requests another frame after `seconds` at the latest, for a change at an exact
+/// time. A widget that waits for a time to pass calls it in every frame of the
+/// wait. No widget has to call it: the runner draws each change of the picture by
+/// itself, and checks a picture that rests every tenth of a second (design §5.4).
 Unit wake(this Drawn, seconds Float) mut {
 	this._items!push(_Item.wake(seconds));
 	return Unit();

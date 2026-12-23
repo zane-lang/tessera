@@ -54,19 +54,19 @@ type Dialog[W Widget, S PanelStyle] = struct {
 	style S;
 	_overlay Overlay;
 	// How far the dialog shows, from 0 to 1.
-	_shown Float;
+	_shown Glide;
 }
 
-Dialog[W, S](title String, content W Widget, style S PanelStyle) => init{ title; content; open = Bool(false); style; _overlay = Overlay(); _shown = Float(0); }
+Dialog[W, S](title String, content W Widget, style S PanelStyle) => init{ title; content; open = Bool(false); style; _overlay = Overlay(); _shown = Glide(Float(0), Float(0.12)); }
 Dialog[W, DefaultStyle](title String, content W Widget) => Dialog(title, content, DefaultStyle());
 
 /// Draws the dialog in the window of `input`. The parent adds the drawing at
 /// its own rectangle.
 Drawn draw(this Dialog[W Widget, S PanelStyle], input Input) mut {
 	d Drawn();
-	shown Float = _toward(this._shown, _openness(this.open), input:delta(), Float(0.12));
-	d!_follow(this._shown, shown, _openness(this.open));
-	this._shown = shown;
+	this._shown!follow(_openness(this.open), input);
+	shown Float = this._shown.value;
+	d!follow(this._shown);
 	window Rect = input:window();
 	if(~this.open and shown == Float(0) or ~window:isFinite()) {
 		this._overlay!close();
@@ -111,19 +111,19 @@ type Drawer[W Widget, S PanelStyle] = struct {
 	extent Px;
 	style S;
 	_overlay Overlay;
-	_shown Float;
+	_shown Glide;
 }
 
-Drawer[W, S](content W Widget, edge Edge, extent Px, style S PanelStyle) => init{ content; open = Bool(false); edge; extent; style; _overlay = Overlay(); _shown = Float(0); }
+Drawer[W, S](content W Widget, edge Edge, extent Px, style S PanelStyle) => init{ content; open = Bool(false); edge; extent; style; _overlay = Overlay(); _shown = Glide(Float(0), Float(0.2)); }
 Drawer[W, DefaultStyle](content W Widget, edge Edge, extent Px) => Drawer(content, edge, extent, DefaultStyle());
 
 /// Draws the drawer in the window of `input`. The parent adds the drawing at
 /// its own rectangle.
 Drawn draw(this Drawer[W Widget, S PanelStyle], input Input) mut {
 	d Drawn();
-	shown Float = _toward(this._shown, _openness(this.open), input:delta(), Float(0.2));
-	d!_follow(this._shown, shown, _openness(this.open));
-	this._shown = shown;
+	this._shown!follow(_openness(this.open), input);
+	shown Float = this._shown.value;
+	d!follow(this._shown);
 	window Rect = input:window();
 	if(~this.open and shown == Float(0) or ~window:isFinite()) {
 		this._overlay!close();

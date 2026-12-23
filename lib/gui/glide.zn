@@ -1,0 +1,62 @@
+package gui;
+
+import std.core$;
+import std.math;
+
+/// A number that moves to a goal at a constant speed, for an animation. A widget
+/// holds one, calls `follow` with the goal in each `draw`, draws with `value`, and
+/// passes the glide to `d!follow`:
+///
+/// ```
+/// this.open!follow(goal, input);
+/// d!follow(this.open);
+/// ```
+type Glide = struct {
+	value Float;
+	// The time in which the value changes by 1. A time of 0 moves the value to its
+	// goal at once.
+	seconds Float;
+	// Whether the value has stayed at its goal since the last `follow`.
+	_rests Bool;
+	// Whether the last `follow` moved the value or left it on its way.
+	_moves Bool;
+}
+
+/// A glide that rests at `value`.
+Glide(value Float, seconds Float) => init{ value; seconds; _rests = Bool(true); _moves = Bool(false); }
+
+/// Moves the value towards `goal` by the time since the previous frame. When the
+/// value rested, that time holds time from before the change of the goal, so the
+/// first step takes at most 1/60 of a second (design §5.4).
+Unit follow(this Glide, goal Float, input Input) mut {
+	before Float = this.value;
+	passed Float = input:delta();
+	if(this._rests) {
+		passed = math$min(passed, _firstStep());
+	}
+	if(~(Float(0) < this.seconds)) {
+		this.value = goal;
+	}
+	if(Float(0) < this.seconds and before < goal) {
+		this.value = math$min(goal, before + passed / this.seconds);
+	}
+	if(Float(0) < this.seconds and goal < before) {
+		this.value = math$max(goal, before - passed / this.seconds);
+	}
+	there Bool = this.value == goal;
+	still Bool = this.value == before;
+	this._rests = there or this._rests and still;
+	this._moves = ~there or ~still;
+	return Unit();
+}
+
+/// Requests the next frame while `glide` moves. A slow start moves the edges of a
+/// rectangle by less than a pixel, so several frames may show the same picture,
+/// and without the request the runner would take that for a rest. The frame after
+/// the last step shows the parent's layout for the size that the widget has then.
+Unit follow(this Drawn, glide Glide) mut {
+	if(glide._moves) {
+		this!wake(_firstStep());
+	}
+	return Unit();
+}

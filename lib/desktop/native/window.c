@@ -45,53 +45,8 @@ typedef struct {
   bool closed, drew;
 } window;
 
-/* What the window shows, for the experiment `automatic-redraw`. One window runs at
-   a time. */
-static struct {
-  tessera_quad *quads;
-  size_t count, capacity;
-  double width, height;
-  /* Whether the window system lost the picture, and whether the last frame was drawn. */
-  bool repaint, presented;
-  double compared;
-} shown;
-
-double tessera_check(const tessera_windows *windows) {
-  (void)windows;
-  static double check = -1.0;
-  if (check < 0.0) {
-    const char *value = getenv("TESSERA_CHECK");
-    check = value == NULL ? 0.0 : fmax(strtod(value, NULL), 0.0);
-  }
-  return check;
-}
-
-bool tessera_is_shown(tessera_windows *windows, zane_span quads) {
-  tessera_view *v = windows->view;
-  if (v == NULL) return false;
-  double began = puglGetTime(v->world);
-  bool same = shown.quads != NULL && !shown.repaint && isinf(tessera_gpu_retry(v->gpu)) && shown.width == v->width &&
-              shown.height == v->height && shown.count == quads.count &&
-              memcmp(shown.quads, quads.data, quads.count * sizeof(tessera_quad)) == 0;
-  if (!same) {
-    if (quads.count >= shown.capacity) {
-      shown.capacity = quads.count * 2 + 1;
-      shown.quads = realloc(shown.quads, shown.capacity * sizeof(tessera_quad));
-      if (shown.quads == NULL) abort();
-    }
-    if (quads.count > 0) memcpy(shown.quads, quads.data, quads.count * sizeof(tessera_quad));
-    shown.count = quads.count;
-    shown.width = v->width;
-    shown.height = v->height;
-    shown.repaint = false;
-  }
-  shown.presented = !same;
-  shown.compared = puglGetTime(v->world) - began;
-  return same;
-}
-
 /* When the next frame may be drawn: at once after an event, or at the time that
-   the app requested, but not too soon after the last frame. */
+   the last frame set, but not too soon after the last frame. */
 static double next_frame(const window *w) {
   return fmax(w->view.event_count > 0 ? 0.0 : w->due, w->began + SHORTEST_FRAME);
 }
@@ -112,33 +67,22 @@ static void frame(window *w) {
      on the GPU and not on the app: a hidden window would otherwise run its
      animations without a pause. */
   double retry = tessera_gpu_retry(v->gpu);
+  v->stale = !isinf(retry);
   w->due = w->began + (isinf(retry) ? v->wake : retry);
   if (tessera_gpu_error(v->gpu) != NULL) w->closed = true;
-  /* One line for each frame: when it began, its seconds, the seconds of the
-     comparison, whether it reached the GPU, its events, and the left edge of
-     the last quad. */
-  if (getenv("TESSERA_STATS") != NULL) {
-    bool automatic = tessera_check(NULL) > 0.0;
-    double x = automatic && shown.count > 0 ? shown.quads[shown.count - 1].x0 : 0.0;
-    fprintf(stderr, "frame %.6f %.6f %.9f %d %zu %.3f\n", w->began, puglGetTime(v->world) - w->began,
-            automatic ? shown.compared : 0.0, !automatic || shown.presented, span.count, x);
-  }
 }
 
 static PuglStatus on_event(PuglView *view, const PuglEvent *event) {
   window *w = puglGetHandle(view);
   switch (event->type) {
     case PUGL_UPDATE:
-      if (!is_due(w)) break;
-      /* An automatic frame may leave the window as it is, so a `PUGL_EXPOSE` has
-         to come from the window system alone. */
-      if (tessera_check(NULL) == 0.0)
-        puglObscureView(view);
-      else if (puglGetVisible(view))
-        frame(w);
+      /* The frame may leave the window as it is, so it runs without
+         `puglObscureView`: a `PUGL_EXPOSE` then always comes from the window system,
+         and the frame that handles it draws. */
+      if (is_due(w) && puglGetVisible(view)) frame(w);
       break;
     case PUGL_EXPOSE:
-      shown.repaint = true;
+      tessera_view_event(&w->view, event);
       frame(w);
       break;
     case PUGL_LOOP_ENTER:
@@ -192,8 +136,7 @@ static void run(window *w, tessera_windows *windows, const char *title, double w
   windows->window = v->gpu;
   windows->view = v;
   puglShow(v->view, PUGL_SHOW_RAISE);
-  /* Whether a frame was due and pugl sent no `PUGL_EXPOSE`, as while the window is
-     hidden. An event ends that. */
+  /* Whether a frame was due and did not run, as while the window is hidden. */
   bool stalled = false;
   while (!w->closed) {
     tessera_view_poll(v);
@@ -234,6 +177,10 @@ zane_bytes tessera_picked(tessera_windows *windows) { return windows->view != NU
 
 void tessera_ask(tessera_windows *windows, int32_t action, zane_bytes title, zane_bytes name, zane_bytes folder, zane_bytes filters) {
   if (windows->view != NULL) tessera_view_ask(windows->view, action, title, name, folder, filters);
+}
+
+bool tessera_is_shown(tessera_windows *windows, zane_span quads) {
+  return windows->view != NULL && tessera_view_shows(windows->view, quads);
 }
 
 void tessera_respond(tessera_windows *windows, int32_t cursor, bool copied, zane_bytes text, bool paste, double wake) {
