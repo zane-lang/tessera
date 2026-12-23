@@ -1,12 +1,12 @@
 # tessera
 
-tessera is a widget-based, immediate-mode GUI library for [Zane](https://github.com/zane-lang). Users define every widget, layouts included, and one app type runs both as a desktop program and as a plugin that a host loads.
+tessera is a widget-based, immediate-mode GUI library for [Zane](https://github.com/zane-lang). Users define every widget, layouts included. The main UI of a program is a widget too, so it runs in a window, inside another widget, or in a plugin that a host loads.
 
 With tessera, a complete desktop app like this task list takes fewer than 400 lines of Zane:
 
 <a href="bin/tasks"><img src="docs/tasks.png" width="460" alt="A task list window with a text field, a filter, four tasks and a progress bar"></a>
 
-The user adds tasks, checks them off, filters them and switches between a dark and a light theme. [`main.zn`](bin/tasks/main.zn) holds the app and lays out the window, and [`list.zn`](bin/tasks/list.zn) holds the rows and `RemoveButton`, a widget that the program defines itself. To run the app from a checkout of this repository, follow the setup in [Building and testing](#building-and-testing), then:
+The user adds tasks, checks them off, filters them and switches between a dark and a light theme. The package [`lib/tasklist`](lib/tasklist) holds the whole UI as one widget, `TaskList`: [`tasklist.zn`](lib/tasklist/tasklist.zn) lays it out, and [`rows.zn`](lib/tasklist/rows.zn) holds the rows and `RemoveButton`, a widget that the package defines itself. [`main.zn`](bin/tasks/main.zn) runs a `TaskList` in a window. To run the app from a checkout of this repository, follow the setup in [Building and testing](#building-and-testing), then:
 
 ```sh
 zane run tasks
@@ -21,7 +21,7 @@ The design divides the library into four packages:
 | Package | Contents |
 | --- | --- |
 | `gui` | The widget protocol: `gui$Drawn`, `gui$Input`, `gui$Constraints`, the length type `gui$Px`, the drawing primitives, the text API, the CPU renderer, and the interface that other renderers use |
-| `desktop` | The desktop runner `desktop$Desktop`, which opens a window, runs an app in it and draws on the GPU, and the view `desktop$Embedded`, which draws in the window of a plugin host; it imports `gui` |
+| `desktop` | The desktop runner `desktop$Desktop`, which opens a window, runs a widget in it and draws on the GPU, and the view `desktop$Embedded`, which draws in the window of a plugin host; it imports `gui` |
 | `layout` | Optional layout helpers, such as `layout$Row`, that turn measured sizes into rectangles; `gui` never depends on them |
 | `plot` | Plots of data, such as `plot$Plot`, with axes, series and a readout; it imports `gui` |
 
@@ -51,7 +51,7 @@ Before `zane run`, install what the app needs. If its compiler is not installed,
 
 ## Running an app in a window
 
-An app is a value type with a `frame` method. `desktop$Desktop` runs it:
+An app is a widget: a value type with a `size` method and a `draw` method. `desktop$Desktop` runs it as the main widget of a window:
 
 ```zane
 package hello;
@@ -66,7 +66,9 @@ type Hello = struct {
 
 Hello(solo Toggle[DefaultStyle]) => init{ solo; }
 
-Drawn frame(this Hello, input Input, size Size) mut {
+Size size(this Hello, c Constraints) => c:fill();
+
+Drawn draw(this Hello, size Size, input Input) mut {
 	free Constraints = Constraints.loose(size);
 	place Rect = Rect(Point(20, 20), this.solo:size(free));
 	d Drawn();
@@ -83,9 +85,42 @@ Unit?@primitives$String main(desktop Desktop) {
 }
 ```
 
+The runner calls `draw` with the window's size. It never calls `size`, which a parent calls when another widget holds the app ([Using an app as a widget](#using-an-app-as-a-widget)).
+
 The imports name tessera by the key that the program's `zane.coda` gives it.
 
 The runner works on Linux with X11 and on macOS, both on x86-64 and ARM64, and on Windows on x86-64.
+
+## Using an app as a widget
+
+A program holds an app in a field and draws it as every other widget. In this example, `Notebook` holds the app `TaskList` between a text field and a button. `name`, `tasks` and `save` are the rectangles that `Notebook` gives them:
+
+```zane
+d!add(name, this.name!draw(name:size(), rest:within(name)));
+d!add(tasks, this.tasks!draw(tasks:size(), rest:within(tasks)));
+d!add(save, this.save!draw(save:size(), rest:within(save)));
+```
+
+An app with several controls moves the keyboard focus between them when the user presses Tab. Inside another widget, the parent moves the focus for all controls, so that Tab leaves the app after its last control. The app offers two methods for this: `stops` returns whether each of its controls has the focus, and `focus(n)` gives the focus to control number `n`, or to no control when `n` is outside `stops`. The parent adds the app's stops to its own, and passes on an input without Tab:
+
+```zane
+List[Bool] stops(this Notebook) =>
+	List([this.name.focused]) + this.tasks:stops() + List([this.save.focused]);
+
+Unit focus(this Notebook, stop Int) mut {
+	inner Int = this.tasks:stops():size();
+	this.name.focused = stop == 1;
+	this.tasks!focus(stop - 1);
+	this.save.focused = stop == inner + 2;
+	return Unit();
+}
+
+// At the start of `draw`:
+this!focus(input:tab(this:stops()));
+rest Input = input:withoutTab();
+```
+
+[`test/gui/nested.zn`](test/gui/nested.zn) holds the whole example. `Notebook` offers `stops` and `focus` itself, so another widget can hold it in the same way.
 
 ## Styling widgets
 
@@ -175,7 +210,7 @@ gui$Drawn draw(this Knob, size gui$Size, input gui$Input) mut {
 }
 ```
 
-Host-format libraries, such as [`clap`](https://github.com/zane-lang/clap), run a tessera app inside a plugin host.
+Host-format libraries, such as [`clap`](https://github.com/zane-lang/clap), run a tessera widget as the UI of a plugin.
 
 ## License
 

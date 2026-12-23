@@ -1,4 +1,4 @@
-package tasks;
+package tasklist;
 
 import std.core$;
 import gui$;

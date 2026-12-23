@@ -42,6 +42,7 @@ Unit?@primitives$String main(console @capabilities$Console, files @capabilities$
 	checks!hardWraps();
 	checks!missedReleases();
 	checks!mixer();
+	checks!nested();
 	checks!paths();
 	checks!turnedText();
 	return checks:finish() ? message {

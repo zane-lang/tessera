@@ -477,6 +477,26 @@ Bool wentDown(this Input, code Int) {
 	return found;
 }
 
+/// The input for a child whose keyboard focus the parent moves: it leaves out
+/// Tab, so the child does not move the focus a second time (design §5.6). Every
+/// other key stays.
+Input withoutTab(this Input) {
+	left Input = this;
+	left.events = List(Event);
+	in(this.events) {
+		(e);
+		if(~_isTab(e)) {
+			left.events!push(e);
+		}
+	}
+	return left;
+}
+
+Bool _isTab(e Event) => match (e) {
+	k key => k.code == KeyPress.tab;
+	[motion, press, release, wheel, text, paste, modifiers, drop, picked] => Bool(false);
+}
+
 /// The number of the control that has the keyboard focus after this frame, or
 /// 0. `focused` holds one entry per control of a form, in the order in which
 /// Tab visits them, and Shift and Tab go back. Without a press of Tab the
