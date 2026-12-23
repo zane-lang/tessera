@@ -2,6 +2,20 @@
 
 tessera is a widget-based, immediate-mode GUI library for [Zane](https://github.com/zane-lang). Users define every widget, layouts included, and one app type runs both as a desktop program and as a plugin that a host loads.
 
+With tessera, a complete desktop app like this task list takes about 350 lines of Zane:
+
+[![A task list window with a text field, a filter, four tasks and a progress bar](docs/tasks.png)](bin/tasks)
+
+The user adds tasks, checks them off, filters them and switches between a dark and a light theme. [`main.zn`](bin/tasks/main.zn) holds the app and lays out the window, and [`list.zn`](bin/tasks/list.zn) holds the rows and `RemoveButton`, a widget that the program defines itself. To run the app from a checkout of this repository, follow the setup in [Building and testing](#building-and-testing), then:
+
+```sh
+zane run tasks
+```
+
+The app lies in the same project as the library, so it imports `gui$`. A program in a project of its own imports `tessera.gui$`, as in [Running an app in a window](#running-an-app-in-a-window), which starts from a smaller app.
+
+## Packages
+
 The design divides the library into three packages:
 
 | Package | Contents |
@@ -58,22 +72,6 @@ Unit?@primitives$String main(desktop Desktop) {
 The imports name tessera by the key that the program's `zane.coda` gives it.
 
 The runner works on Linux with X11 and on macOS, both on x86-64 and ARM64, and on Windows on x86-64.
-
-## Example application
-
-[`bin/tasks`](bin/tasks) is a task list in a window. The user adds tasks, checks them off, filters them and switches between a dark and a light theme:
-
-![The task list with four tasks, two of them done](docs/tasks.png)
-
-[`main.zn`](bin/tasks/main.zn) holds the app type: it lays out the window with the `layout` package, moves the keyboard focus with Tab and restyles every widget when the user changes the theme. [`list.zn`](bin/tasks/list.zn) holds the rows of the list and a widget that the program defines itself, `RemoveButton`. The program keeps the tasks in memory alone, so closing the window discards them.
-
-`zane` builds and runs it from a checkout of this repository, after the setup in [Building and testing](#building-and-testing):
-
-```sh
-zane run tasks
-```
-
-The example lies in the same project as the library, so it imports `gui`. A program in a project of its own imports `tessera.gui`, as in the section above.
 
 ## Styling widgets
 
