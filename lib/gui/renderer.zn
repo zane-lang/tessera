@@ -107,7 +107,7 @@ Primitive _snapped(p Primitive) {
 // Whether `length` covers a pixel. A shorter length stays as it is, since
 // rounding would hide it or make it a whole pixel. The sum of a position and a
 // length of 1 may end up slightly less than 1 away from the position.
-Bool _fillsPixel(length Float) => Float(0.999) < length;
+Bool _fillsPixel(length Float) => Float(0.999999) < length;
 
 // The pixel edge nearest to `v`, and the lower edge when `v` is the centre of a
 // pixel. A clip rectangle at `v` ends at the same edge, because a renderer
