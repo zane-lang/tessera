@@ -1,0 +1,255 @@
+package gui;
+
+import std.core$;
+import std.math;
+
+/// An outline of lines and curves, which `d!fill` and `d!stroke` draw. A path
+/// holds one or more figures, and each figure is the points of its outline. The
+/// methods that add a curve add points on it, so close together that no line
+/// between two of them lies more than a twentieth of a logical pixel from the
+/// curve.
+type Path = struct {
+	figures List[List[Point]];
+}
+
+Path() => init{ figures = List(List[Point]); }
+
+/// The closed outline through `points`.
+Path(points List[Point]) => init{ figures = List([points]); }
+
+/// Starts a figure at `p`.
+Unit moveTo(this Path, p Point) mut {
+	this.figures!push(List([p]));
+	return Unit();
+}
+
+/// Adds a line to `p`. In a path without figures it starts one there.
+Unit lineTo(this Path, p Point) mut {
+	if(this.figures:isEmpty()) {
+		return this!moveTo(p);
+	}
+	this.figures[this.figures:size()]!push(p);
+	return Unit();
+}
+
+/// Adds a quadratic Bézier curve to `p`, with one control point.
+Unit quadTo(this Path, control Point, p Point) mut {
+	from Point = this:_end(control);
+	count Int = _pieces(_bend(from, control, p) / 4.0);
+	loop(count) {
+		(i);
+		t Float = Float(i) / Float(count);
+		s Float = Float(1) - t;
+		this!lineTo(from * (s * s) + control * (2.0 * s * t) + p * (t * t));
+	}
+	return Unit();
+}
+
+/// Adds a cubic Bézier curve to `p`, with two control points.
+Unit curveTo(this Path, first Point, second Point, p Point) mut {
+	from Point = this:_end(first);
+	count Int = _pieces(math$max(_bend(from, first, second), _bend(first, second, p)) * 0.75);
+	loop(count) {
+		(i);
+		t Float = Float(i) / Float(count);
+		s Float = Float(1) - t;
+		this!lineTo(from * (s * s * s) + first * (3.0 * s * s * t) + second * (3.0 * s * t * t) + p * (t * t * t));
+	}
+	return Unit();
+}
+
+/// Adds a line to the start of an arc, and then the arc of the circle of `radius`
+/// around `center`. The angles are those of `d!arc`.
+Unit arcTo(this Path, center Point, radius Px, start Float, sweep Float) mut {
+	count Int = _pieces(math$abs(radius.value) * sweep * sweep / 8.0);
+	loop(count + 1) {
+		(i);
+		angle Float = start + sweep * Float(i - 1) / Float(count);
+		this!lineTo(center + Point(radius * math$cos(angle), radius * math$sin(angle)));
+	}
+	return Unit();
+}
+
+/// Adds a line back to the start of the figure. `d!fill` closes every figure, and
+/// `d!stroke` draws only the lines that the path holds.
+Unit close(this Path) mut {
+	if(this.figures:isEmpty()) {
+		return Unit();
+	}
+	start Point = this.figures[this.figures:size()][1];
+	return this!lineTo(start);
+}
+
+// Where the last figure ends, or `other` in a path without figures.
+Point _end(this Path, other Point) {
+	if(this.figures:isEmpty()) {
+		return other;
+	}
+	count Int = this.figures:size();
+	return this.figures[count][this.figures[count]:size()];
+}
+
+// The length of `a - 2b + c`, which measures how far the curve of the three points
+// leaves a line.
+Float _bend(a Point, b Point, c Point) {
+	by Point = a + ~b + ~b + c;
+	return _length(by.x.value, by.y.value);
+}
+
+// The number of lines for a curve that one line would miss by `error`. The error
+// shrinks with the square of the number.
+Int _pieces(error Float) {
+	if(~_finite(error)) {
+		return Int(1);
+	}
+	return math$min(math$max(Int.truncate(math$ceil(math$sqrt(error * 20.0))), Int(1)), Int(1000));
+}
+
+// An edge of an outline, from left to right.
+type _Side = struct {
+	x0 Float;
+	y0 Float;
+	x1 Float;
+	y1 Float;
+}
+
+_Side(x0 Float, y0 Float, x1 Float, y1 Float) => init{ x0; y0; x1; y1; }
+
+Float _at(this _Side, x Float) => this.y0 + (this.y1 - this.y0) * _clamp((x - this.x0) / (this.x1 - this.x0));
+
+// A part of a filled path between two edges, for x from `x0` to `x1`.
+type _Strip = struct {
+	x0 Float;
+	top0 Float;
+	bottom0 Float;
+	x1 Float;
+	top1 Float;
+	bottom1 Float;
+}
+
+_Strip(x0 Float, top0 Float, bottom0 Float, x1 Float, top1 Float, bottom1 Float) => init{ x0; top0; bottom0; x1; top1; bottom1; }
+
+// The inside of the path as strips. A vertical line through each corner and each
+// crossing of two edges cuts the path into columns. Inside a column no two edges
+// cross, so the path is inside between the first and the second edge from the top,
+// between the third and the fourth, and so on.
+List[_Strip] _strips(this Path) {
+	sides List[_Side] = this:_sides();
+	cuts List[Float] = _cuts(sides);
+	strips List[_Strip] = List(_Strip);
+	loop(cuts:size() - 1) {
+		(i);
+		left Float = cuts[i];
+		right Float = cuts[i + 1];
+		guard(right <= left);
+		middle Float = (left + right) / 2.0;
+		crossed List[_Side] = List(_Side);
+		in(sides) {
+			(s);
+			guard(middle <= s.x0 or s.x1 <= middle);
+			at Float = s:_at(middle);
+			place Int = Int(1);
+			loop(crossed:size()) {
+				(k);
+				if(crossed[k]:_at(middle) < at) {
+					place = k + 1;
+				}
+			}
+			crossed!insert(place, s);
+		}
+		loop(crossed:size() / 2) {
+			(k);
+			top _Side = crossed[k * 2 - 1];
+			bottom _Side = crossed[k * 2];
+			strips!push(_Strip(left, top:_at(left), bottom:_at(left), right, top:_at(right), bottom:_at(right)));
+		}
+	}
+	return strips;
+}
+
+// The edges of every figure, closed. A vertical edge bounds no strip, and an edge
+// that is not finite is left out.
+List[_Side] _sides(this Path) {
+	sides List[_Side] = List(_Side);
+	in(this.figures) {
+		(figure);
+		loop(figure:size()) {
+			(i);
+			a Point = figure[i];
+			b Point = figure[math$mod(i, figure:size()) + 1];
+			guard(~(_finite(a.x.value) and _finite(a.y.value) and _finite(b.x.value) and _finite(b.y.value)));
+			if(a.x < b.x) {
+				sides!push(_Side(a.x.value, a.y.value, b.x.value, b.y.value));
+			}
+			if(b.x < a.x) {
+				sides!push(_Side(b.x.value, b.y.value, a.x.value, a.y.value));
+			}
+		}
+	}
+	return sides;
+}
+
+// The x coordinates of the ends and the crossings of `sides`, in order. Two cuts lie
+// at least a thousandth of a logical pixel apart, because the GPU computes with
+// 32-bit floats, which cannot hold the slope of an edge over a shorter distance.
+List[Float] _cuts(sides List[_Side]) {
+	cuts List[Float] = List(Float);
+	loop(sides:size()) {
+		(i);
+		a _Side = sides[i];
+		cuts!push(a.x0);
+		cuts!push(a.x1);
+		loop(i + 1, sides:size()) {
+			(k);
+			b _Side = sides[k];
+			left Float = math$max(a.x0, b.x0);
+			right Float = math$min(a.x1, b.x1);
+			guard(right <= left);
+			before Float = a:_at(left) - b:_at(left);
+			after Float = a:_at(right) - b:_at(right);
+			if(before * after < Float(0)) {
+				cuts!push(left + (right - left) * before / (before - after));
+			}
+		}
+	}
+	kept List[Float] = List(Float);
+	in(_sorted(cuts)) {
+		(cut);
+		if(kept:isEmpty()) {
+			kept!push(cut);
+		}
+		if(0.001 < cut - kept[kept:size()]) {
+			kept!push(cut);
+		}
+	}
+	return kept;
+}
+
+// `values` in ascending order. `sort` of `std.core` takes lists of integers alone.
+List[Float] _sorted(values List[Float]) {
+	count Int = values:size();
+	if(count < 2) {
+		return values;
+	}
+	half Int = count / 2;
+	a List[Float] = _sorted(values:slice(Int(1), half));
+	b List[Float] = _sorted(values:slice(half + 1, count - half));
+	merged List[Float] = List(Float);
+	i Int = Int(1);
+	k Int = Int(1);
+	loop(count) {
+		fromB Bool = a:size() < i;
+		if(~fromB and k <= b:size()) {
+			fromB = b[k] < a[i];
+		}
+		if(fromB) {
+			merged!push(b[k]);
+			k = k + 1;
+		}
+		if(~fromB) {
+			merged!push(a[i]);
+			i = i + 1;
+		}
+	}
+	return merged;
+}

@@ -4,7 +4,7 @@ import std.core$;
 
 @primitives$String _fontStandard() foreign "tessera_font_standard";
 @primitives$String _fontMetrics(font @primitives$String) foreign "tessera_font_metrics";
-@primitives$String _fontGlyph(font @primitives$String, glyph @primitives$I32, size @primitives$F32, shift @primitives$F32) foreign "tessera_font_glyph";
+@primitives$String _fontGlyph(font @primitives$String, glyph @primitives$I32, size @primitives$F32, x @primitives$F32, y @primitives$F32, turn @primitives$F32) foreign "tessera_font_glyph";
 
 /// A font in the renderer's table, with the metrics that lay out text. A
 /// widget measures text from this value alone, so `size` needs no renderer
@@ -48,15 +48,16 @@ Font?Unit readFont(id Int, file String) {
 }
 
 /// The coverage of the glyph number `glyph` of the font in `file`, at `size`
-/// pixels per em, with its origin moved right by `shift` of a pixel. Every
+/// pixels per em, turned clockwise by `turn` radians around its origin, which
+/// lies `x` to the right of a pixel's corner and `y` below it. Every
 /// renderer draws text from these bytes, so all of them draw the same pixels.
 /// The first 16 bytes are four little-endian 32-bit integers: the left and
 /// the top edge relative to the origin's pixel, the width and the height. One
 /// byte per pixel follows, row by row from the top. The result is empty when
-/// the glyph covers no pixel, when the font lacks it, and when `size` is not
-/// above 0 and at most 8192.
-String glyphCoverage(file String, glyph Int, size Float, shift Float) =>
-	String(_fontGlyph(file, I32.wrap(glyph), F32.round(size), F32.round(shift)));
+/// the glyph covers no pixel, when the font lacks it, when `turn` is not finite,
+/// and when `size` is not above 0 and at most 8192.
+String glyphCoverage(file String, glyph Int, size Float, x Float, y Float, turn Float) =>
+	String(_fontGlyph(file, I32.wrap(glyph), F32.round(size), F32.round(x), F32.round(y), F32.round(turn)));
 
 // The metrics of the font file `file`, or a font without glyphs when the
 // decoder cannot read the file.

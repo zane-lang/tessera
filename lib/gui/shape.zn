@@ -164,6 +164,13 @@ Float _strip(p Primitive, x Float, y Float) {
 	if(x < p.x0 or ~(x < p.x1)) {
 		return Float(0);
 	}
+	// The soft border of a steep edge reaches far above and below the strip. Both
+	// renderers cut it a pixel away from the strip.
+	top Float = math$min(math$min(p.y0, p.y1), math$min(p.y0 + p.r0, p.y1 + p.r1));
+	bottom Float = math$max(math$max(p.y0, p.y1), math$max(p.y0 + p.r0, p.y1 + p.r1));
+	if(y < top - 1.0 or bottom + 1.0 < y) {
+		return Float(0);
+	}
 	width Float = p.x1 - p.x0;
 	t Float = (x - p.x0) / width;
 	first Float = _edge(y - p.y0 - (p.y1 - p.y0) * t, (p.y1 - p.y0) / width);

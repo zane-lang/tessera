@@ -1,0 +1,81 @@
+package test;
+
+import std.core$;
+import std.math;
+import gui;
+
+// A star of five points, whose edges cross.
+gui$Path star(center gui$Point, radius gui$Px) {
+	p gui$Path();
+	loop(5) {
+		(i);
+		angle Float = Float(i) * 4.0 * Float(3.141592653589793) / 5.0 - Float(3.141592653589793) / 2.0;
+		p!gui$lineTo(center + gui$Point(radius * math$cos(angle), radius * math$sin(angle)));
+	}
+	return p;
+}
+
+// A ring segment, as a pie chart draws one.
+gui$Path wedge(center gui$Point, inner gui$Px, outer gui$Px, start Float, sweep Float) {
+	p gui$Path();
+	p!gui$arcTo(center, outer, start, sweep);
+	p!gui$arcTo(center, inner, start + sweep, ~sweep);
+	return p;
+}
+
+Unit paths(this Checks) mut {
+	size gui$Size(160, 120);
+	d gui$Drawn = backdrop(size);
+	d!gui$fill(star(gui$Point(30, 32), 26), accent());
+	heart gui$Path();
+	heart!gui$moveTo(gui$Point(84, 54));
+	heart!gui$curveTo(gui$Point(40, 26), gui$Point(72, ~4), gui$Point(84, 18));
+	heart!gui$curveTo(gui$Point(96, ~4), gui$Point(128, 26), gui$Point(84, 54));
+	d!gui$fill(heart, gui$Paint.linear(gui$Point(0, 6), gui$Point(0, 54), warm(), accent()));
+	leaf gui$Path();
+	leaf!gui$moveTo(gui$Point(114, 54));
+	leaf!gui$quadTo(gui$Point(114, 8), gui$Point(154, 8));
+	leaf!gui$quadTo(gui$Point(154, 54), gui$Point(114, 54));
+	d!gui$fill(leaf, warm():gui$fade(Float(0.4)));
+	d!gui$stroke(leaf, 1.5, ink());
+	d!gui$fill(wedge(gui$Point(32, 90), 10, 24, Float(~1.2), Float(2)), accent());
+	d!gui$fill(wedge(gui$Point(32, 90), 10, 24, Float(0.8), Float(3)), warm());
+	d!gui$fill(wedge(gui$Point(32, 90), 10, 24, Float(3.8), Float(1.28)), ink());
+	d!gui$dashed(List([gui$Point(70, 70), gui$Point(110, 70), gui$Point(110, 100), gui$Point(150, 112)]), 2, 6, 4, ink());
+	d!gui$dashed(List([gui$Point(70, 80), gui$Point(100, 80)]), 1, 1, 3, accent());
+	d!gui$dashed(List([gui$Point(70, 88), gui$Point(100, 88)]), 2, 0, 3, accent());
+	this!golden("paths", render(d, size));
+	empty gui$Path();
+	empty!gui$close();
+	empty!gui$lineTo(gui$Point(gui$unbounded, 3));
+	empty!gui$lineTo(gui$Point(3, 3));
+	e gui$Drawn();
+	e!gui$fill(empty, ink());
+	this!check(e:gui$primitives(Float(1)):size() == 0, "a path without an inside fills nothing");
+	square gui$Path(List([gui$Point(0, 0), gui$Point(8, 0), gui$Point(8, 8), gui$Point(0, 8)]));
+	square!gui$moveTo(gui$Point(2, 2));
+	square!gui$lineTo(gui$Point(2, 6));
+	square!gui$lineTo(gui$Point(6, 6));
+	square!gui$lineTo(gui$Point(6, 2));
+	f gui$Drawn();
+	f!gui$fill(square, ink());
+	pixels gui$Pixels = gui$CpuRenderer():gui$render(f, gui$Size(8, 8), Float(1));
+	this!check(pixels:gui$at(1, 4).alpha == 1.0 and pixels:gui$at(4, 4).alpha == 0.0 and pixels:gui$at(4, 8).alpha == 1.0, "a figure inside another one is a hole");
+	return Unit();
+}
+
+Unit turnedText(this Checks) mut {
+	size gui$Size(150, 100);
+	d gui$Drawn = backdrop(size);
+	run gui$TextRun = gui$TextRun("Axis (kg)", gui$standardFont, 14);
+	quarter Float = Float(3.141592653589793) / 2.0;
+	d!gui$text(run, gui$Point(8, 88), ~quarter, ink());
+	d!gui$text(run, gui$Point(52, 12), quarter, accent());
+	d!gui$text(run, gui$Point(64, 78), ~quarter / 2.0, ink());
+	d!gui$text(gui$TextRun("two\nlines", gui$standardFont, 12), gui$Point(110, 20), Float(0.3), warm());
+	d!gui$text(run, gui$Point(80, 80), Float(0), ink());
+	d!gui$text(run, gui$Point(0, 0), Float(0) / Float(0), ink());
+	this!golden("turned-text", render(d, size));
+	this!golden("turned-text@2x", gui$CpuRenderer():gui$render(d, size, Float(2)));
+	return Unit();
+}

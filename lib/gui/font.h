@@ -11,11 +11,12 @@ zane_bytes tessera_font_standard(void);
    An empty view when stb_truetype cannot read `font`. */
 zane_bytes tessera_font_metrics(zane_bytes font);
 
-/* The coverage of `glyph` at `size` pixels per em, with its origin
-   moved right by `shift_x` of a pixel: the left and top edge relative
+/* The coverage of `glyph` at `size` pixels per em, turned clockwise by `turn`
+   radians around its origin, which lies `shift_x` to the right of a pixel's
+   corner and `shift_y` below it: the left and top edge relative
    to the origin's pixel, the width and the height, as little-endian 32-bit
    integers, then one byte per pixel, row by row from the top. The view is
    empty in each of these cases: stb_truetype cannot read `font`; `size` is 0,
-   negative, NaN or above 8192; the font has no such glyph; or the glyph
+   negative, NaN or above 8192; `turn` is not finite; the font has no such glyph; or the glyph
    covers no pixel, as a space does. */
-zane_bytes tessera_font_glyph(zane_bytes font, int32_t glyph, float size, float shift_x);
+zane_bytes tessera_font_glyph(zane_bytes font, int32_t glyph, float size, float shift_x, float shift_y, float turn);

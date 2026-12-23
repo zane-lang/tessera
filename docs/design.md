@@ -33,7 +33,7 @@ Unicode text shaping is out of scope for the first version, but the text API is 
 | Runners are generic over the app type | A method's subject may be a type parameter, so runners need no dynamic dispatch (§6) |
 | App types are value types, which `gui$App` requires; widgets are value `struct`s by default, and the `gui` package does not forbid `#struct` widgets | Widgets need no identity, references or moves; `List[T]` needs a value element type, value siblings can draw in parallel, and snapshots are defined for values (§3.3) |
 | Images and fonts are value handles into the renderer's tables, loaded through the runner's capability | A value type cannot hold a `#handle`; a stale handle names no table entry and draws nothing, so it cannot corrupt memory (§3.3) |
-| First drawing primitives: UI shapes, arcs and polylines; filled Bézier paths later | These are the primitives most UI needs (§7) |
+| First drawing primitives: UI shapes, arcs, polylines and filled paths | These are the primitives most UI needs (§7) |
 | No Unicode shaping now, but a shaping-ready text API | Unicode can then be added without breaking widgets (§7.1) |
 | No real-time rule, neither audio-specific nor general | A rule for audio alone would special-case one kind of caller; a general real-time annotation in function signatures may come later (§6.2) |
 
@@ -548,13 +548,12 @@ The first version draws the primitives most UI needs:
 
 - rectangles with a radius per corner, borders and drop shadows;
 - circles, ellipses and arcs, for knobs and progress rings;
-- lines, polylines and the areas between them, for meters, waveforms and curves;
+- lines, polylines, dashed lines and the areas between them, for meters, waveforms and curves;
+- filled paths of lines and Bézier curves, for shapes of any outline;
 - linear and radial gradients;
 - images;
-- text runs;
+- text runs, also turned by an angle;
 - clipping, pushed and popped around each child.
-
-Filled Bézier paths, for shapes of any outline, come later.
 
 The GUI needs no graphics intrinsics: drawing is library code over the FFI, and intrinsics stay reserved for what the compiler must understand. The WebGPU renderer passes draw lists to C as lists of C-compatible structs, which cross as `zane_span` views ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4), so vertex and command data need neither flattening into `List[F32]` nor one foreign call per command.
 
@@ -594,9 +593,12 @@ Each command takes its geometry in the widget's own logical pixels, and a fill t
 | `ellipse(r, paint)`, `circle(center, radius, paint)` | a filled ellipse or circle |
 | `arc(center, radius, start, sweep, width, color)` | an arc with round ends; angles in radians, 0 pointing right, a positive sweep running clockwise on the screen |
 | `line(from, to, width, color)`, `polyline(points, width, color)` | lines with round ends |
+| `dashed(points, width, dash, gap, color)` | a line through `points` in dashes; it adds one line for each dash |
+| `fill(path, paint)`, `stroke(path, width, color)` | a `gui$Path`, filled or as a line; a figure inside another one is a hole |
 | `area(points, baseline, paint)`, `area(points, others, paint)` | the space between the line through `points`, whose x coordinates run from left to right, and a horizontal line at `baseline`, or a second line with the y coordinates `others` |
 | `image(image, r)` | a `gui$Image` stretched over `r` |
 | `text(run, at, color)`, `text(text, font, fontSize, at, color)` | a laid-out text, or a string it lays out, with its top-left corner at `at` |
+| `text(run, at, turn, color)` | a laid-out text turned clockwise around its top-left corner by `turn` radians |
 | `add(r, child)` | a child's drawing, moved to `r` and clipped to it |
 
 `gui$Paint.solid`, `gui$Paint.linear` and `gui$Paint.radial` make the three paints. Colours are sRGB values with straight alpha, and the renderers blend in sRGB space, as browsers do.
@@ -609,7 +611,7 @@ The stack has five layers, each reached through Zane's C interface. The build us
 | --- | --- | --- |
 | Window and input | pugl (C) | Built for plugins and apps: pugl embeds a child view in a host's parent window or opens a standalone window. SDL3 and GLFW assume they own the process and its loop, which breaks inside a host |
 | GPU | WebGPU through `wgpu-native` (prebuilt releases, C header `webgpu.h`) | Runs on Vulkan, Metal and D3D12, and creates its surface from a native window handle, so top-level windows and plugin child views work the same |
-| 2D renderer | Written for Zane, in Zane plus a little C | One shader drawing rounded rectangles with borders and shadows as instanced quads, plus textured quads for images and glyphs, covers most UI. ThorVG or a simple stroker adds arcs and paths. Skia is rejected: it is very large and has no stable C API |
+| 2D renderer | Written for Zane, in Zane plus a little C | One shader drawing rounded rectangles with borders and shadows as instanced quads, plus textured quads for images and glyphs, covers most UI. A path is cut into strips between two edges, so it needs no shape of its own (§7.2). Skia is rejected: it is very large and has no stable C API |
 | Text | FreeType plus HarfBuzz, with a glyph atlas | The robust route; the first version uses `stb_truetype` and lays out text in Zane (§7.1) |
 | CPU fallback | A rasterizer for the draw list, written for Zane | Golden-image tests in CI without a GPU or a window |
 
@@ -641,7 +643,7 @@ A renderer outside `gui` reads a drawing through these names. `desktop` uses the
 | `gui$Primitive` | one primitive: its shape, coordinates, paint, clip rectangle, and its image, font and glyph numbers |
 | `gui$readFont(id, file)` | the `gui$Font` of a font file, as number `id` of the renderer's table |
 | `gui$standardFontFile()` | the file of `gui$standardFont`, which is font 1 in every renderer |
-| `gui$glyphCoverage(file, glyph, size, shift)` | a glyph's position, size and coverage, one byte per pixel |
+| `gui$glyphCoverage(file, glyph, size, x, y, turn)` | a glyph's position, size and coverage, one byte per pixel |
 
 C code of one package cannot call the C code of another ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §2.5), so the Zane code of a renderer with an atlas in C gets each missing glyph's coverage from `gui` and passes it to that C code.
 

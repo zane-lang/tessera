@@ -3,6 +3,7 @@
    while it compiles (spec ffi.md §5.4). stb_truetype does not check the
    offsets in a font file, so a program must trust the fonts it loads. */
 
+#include <math.h>
 #include <string.h>
 
 #include "font.h"
@@ -83,13 +84,70 @@ zane_bytes tessera_font_metrics(zane_bytes font) {
   return out;
 }
 
-zane_bytes tessera_font_glyph(zane_bytes font, int32_t glyph, float size, float shift_x) {
+static stbtt_int16 tessera_unit(double v) { return (stbtt_int16)floor((v < -32767 ? -32767 : v > 32767 ? 32767 : v) + 0.5); }
+
+/* Turns the outline `v` of `count` vertices clockwise by `turn`. An outline has y
+   growing upwards. */
+static void tessera_turn(stbtt_vertex *v, int count, float turn) {
+  double c = cos(turn), s = sin(turn);
+  for (int i = 0; i < count; i++) {
+    double x = v[i].x, y = v[i].y, cx = v[i].cx, cy = v[i].cy, cx1 = v[i].cx1, cy1 = v[i].cy1;
+    v[i].x = tessera_unit(x * c + y * s), v[i].y = tessera_unit(y * c - x * s);
+    v[i].cx = tessera_unit(cx * c + cy * s), v[i].cy = tessera_unit(cy * c - cx * s);
+    v[i].cx1 = tessera_unit(cx1 * c + cy1 * s), v[i].cy1 = tessera_unit(cy1 * c - cx1 * s);
+  }
+}
+
+/* The box in font units that holds every point and control point of `v`. */
+static void tessera_bounds(const stbtt_vertex *v, int count, int box[4]) {
+  box[0] = box[1] = 32767, box[2] = box[3] = -32768;
+  for (int i = 0; i < count; i++) {
+    int xs[3] = {v[i].x, v[i].cx, v[i].cx1}, ys[3] = {v[i].y, v[i].cy, v[i].cy1};
+    int points = v[i].type == STBTT_vcubic ? 3 : v[i].type == STBTT_vcurve ? 2 : 1;
+    for (int k = 0; k < points; k++) {
+      if (xs[k] < box[0]) box[0] = xs[k];
+      if (ys[k] < box[1]) box[1] = ys[k];
+      if (xs[k] > box[2]) box[2] = xs[k];
+      if (ys[k] > box[3]) box[3] = ys[k];
+    }
+  }
+}
+
+/* `tessera_font_glyph` for a glyph that is turned. */
+static zane_bytes tessera_turned_glyph(const stbtt_fontinfo *info, int32_t glyph, float scale, float shift_x, float shift_y, float turn) {
+  zane_bytes out = {0, 0};
+  stbtt_vertex *outline = NULL;
+  int count = stbtt_GetGlyphShape(info, glyph, &outline);
+  int box[4];
+  tessera_turn(outline, count, turn);
+  tessera_bounds(outline, count, box);
+  int x0 = (int)floorf((float)box[0] * scale + shift_x), y0 = (int)floorf((float)-box[3] * scale + shift_y);
+  int width = (int)ceilf((float)box[2] * scale + shift_x) - x0, height = (int)ceilf((float)-box[1] * scale + shift_y) - y0;
+  if (count > 0 && width > 0 && height > 0) {
+    size_t length = 16 + (size_t)width * (size_t)height;
+    uint8_t *bytes = zane_bytes_alloc(length);
+    memset(bytes, 0, length);
+    tessera_put(bytes, x0);
+    tessera_put(bytes + 4, y0);
+    tessera_put(bytes + 8, width);
+    tessera_put(bytes + 12, height);
+    stbtt__bitmap bitmap = {width, height, width, bytes + 16};
+    stbtt_Rasterize(&bitmap, 0.35f, outline, count, scale, scale, shift_x, shift_y, x0, y0, 1, info->userdata);
+    out.data = bytes;
+    out.size = length;
+  }
+  stbtt_FreeShape(info, outline);
+  return out;
+}
+
+zane_bytes tessera_font_glyph(zane_bytes font, int32_t glyph, float size, float shift_x, float shift_y, float turn) {
   zane_bytes out = {0, 0};
   stbtt_fontinfo info;
-  if (!tessera_font_open(font, &info) || glyph < 0 || glyph >= info.numGlyphs || !(size > 0.0f && size <= LARGEST_SIZE)) return out;
+  if (!tessera_font_open(font, &info) || glyph < 0 || glyph >= info.numGlyphs || !(size > 0.0f && size <= LARGEST_SIZE) || !isfinite(turn)) return out;
   float scale = stbtt_ScaleForMappingEmToPixels(&info, size);
+  if (turn != 0.0f) return tessera_turned_glyph(&info, glyph, scale, shift_x, shift_y, turn);
   int x0, y0, x1, y1;
-  stbtt_GetGlyphBitmapBoxSubpixel(&info, glyph, scale, scale, shift_x, 0.0f, &x0, &y0, &x1, &y1);
+  stbtt_GetGlyphBitmapBoxSubpixel(&info, glyph, scale, scale, shift_x, shift_y, &x0, &y0, &x1, &y1);
   int width = x1 - x0, height = y1 - y0;
   if (width <= 0 || height <= 0) return out;
   size_t length = 16 + (size_t)width * (size_t)height;
@@ -99,7 +157,7 @@ zane_bytes tessera_font_glyph(zane_bytes font, int32_t glyph, float size, float 
   tessera_put(bytes + 4, y0);
   tessera_put(bytes + 8, width);
   tessera_put(bytes + 12, height);
-  stbtt_MakeGlyphBitmapSubpixel(&info, bytes + 16, width, height, width, scale, scale, shift_x, 0.0f, glyph);
+  stbtt_MakeGlyphBitmapSubpixel(&info, bytes + 16, width, height, width, scale, scale, shift_x, shift_y, glyph);
   out.data = bytes;
   out.size = length;
   return out;
