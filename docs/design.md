@@ -258,7 +258,7 @@ State that spans frames lives in the widget structs:
 
 ### 5.1 The core library interprets no events
 
-The core of the library (`gui$Input`, `gui$Drawn` and the runners) interprets nothing. `gui$Input` carries the window's raw events exactly as they arrive: key presses, modifier keys, typed and pasted text, mouse buttons, movement, wheel and dropped files. A widget sees every event its parent passes on: `within` only shifts positions, and `outside` holds back what a popup covers (§5.2). Helpers such as `input:pressedIn(r)` are only queries over those events and store no state.
+The core of the library (`gui$Input`, `gui$Drawn` and the runners) interprets nothing. `gui$Input` carries the window's raw events exactly as they arrive: key presses, modifier keys, typed and pasted text, mouse buttons, movement, wheel, dropped files and the answers of file dialogs. A widget sees every event its parent passes on: `within` only shifts positions, and `outside` holds back what a popup covers (§5.2). Helpers such as `input:pressedIn(r)` are only queries over those events and store no state.
 
 Widgets interpret events, each by its own rules. A text field's `draw` method marks the field focused when a click lands inside it and then takes the following key presses. A knob's `draw` method starts a drag on a press. Tab is an ordinary key: a text field ignores it, and a form moves the focus between its controls with `input:tab(focused)` (§5.6). Focus stays consistent without global bookkeeping, because each text field drops its focus when a click lands outside it.
 
@@ -300,6 +300,7 @@ A widget sends the runner a request through its drawing, the only output of `dra
 | `d!cursor(r, shape)` | the pointer's shape while it is over `r`, such as `gui$Cursor.text`; the last command in the drawing that covers the pointer wins |
 | `d!copy(text)` | the clipboard holds `text` |
 | `d!paste()` | the clipboard's text arrives in a later frame, as the event `paste` |
+| `d!askForFiles(query)` | the system's file dialog opens, and its answer arrives in a later frame, as the event `picked` (§5.8) |
 
 `d!scrolls(r)` is a mark for a scrolling parent, not for the runner: the widget uses the wheel over `r`. A parent draws its child first, and leaves the wheel to the child when `child:scrollsAt(p)` is true at the pointer.
 
@@ -319,7 +320,7 @@ A test builds the input with `gui$Input(pointer, events, time, delta)`, and a ru
 
 | Member | Result |
 | --- | --- |
-| `events` | the raw events: `motion`, `press`, `release`, `wheel`, `key`, `text`, `paste`, `modifiers` and `drop` |
+| `events` | the raw events: `motion`, `press`, `release`, `wheel`, `key`, `text`, `paste`, `modifiers`, `drop` and `picked` |
 | `modifiers()` | the modifier keys that the user holds: `shift`, `control`, `alt`, `command`, and `shortcut`, which is Command on macOS and Control elsewhere |
 | `window()` | the window's rectangle in the widget's coordinates |
 | `within(r)` | the input for a child at `r` (§4.1) |
@@ -410,6 +411,36 @@ Two kinds share a method only where it draws the same part, so one type can styl
 A list holds widgets of one style type, because its elements have one type. A program that needs buttons of several looks in one list declares one style type with a field that holds the look's number.
 
 `gui$Box` is the decoration around some content: padding, fill, border, corner radii and shadow. `d!box(r, box)` draws it over a rectangle, `box:size(content)` measures it and `box:inner(size)` returns the content's rectangle. A container uses it the same way. The shadow reaches past `r`, so a parent draws a box with a shadow inside its own space. A widget's own box fills the widget's space, and `d!add` clips a shadow there.
+
+### 5.8 File dialogs
+
+A program opens and saves files through the system's own dialog. A widget holds a `gui$FileDialog`, calls `open` with a `gui$FileQuery`, and adds the dialog's drawing to its own:
+
+```zane
+if(this.load.clicked) {
+	this.dialog!open(FileQuery.open(List([FileFilter("Audio", List([String(".wav")]))])));
+}
+d!add(r, this.dialog!draw(input));
+if(this.dialog.picked) {
+	this!read(this.dialog.files[1]);
+}
+```
+
+`FileQuery.open`, `openMany`, `folder` and `save` make the four questions. The dialog returns paths, and the program reads and writes the files itself.
+
+The dialog stays open for many frames. A frame may not wait for it, because the host of a plugin runs other windows on the same thread. The dialog's answer is therefore an event, `picked`. It holds the paths, or no path after the user cancelled the dialog. When the system shows no dialog, it holds the reason, which `FileDialog` keeps in `failure`.
+
+Every widget receives `picked`, and a `FileDialog` takes it only after its own request. The answer therefore has to belong to one request, so the window has at most one dialog. `gui$Session` keeps presses, the wheel, keys, pasted text and dropped files from the widgets between the request and the answer. The user can then click no button that opens a second dialog. Motions and releases still arrive, so a drag ends.
+
+The runners show the dialog in C (`lib/desktop/native/dialog.c`):
+
+| System | Dialog |
+| --- | --- |
+| Linux | The [desktop portal](https://flatpak.github.io/xdg-desktop-portal/), which shows the dialog of the user's desktop. The program reaches it over D-Bus with `libdbus-1.so.3`, which it loads at the first request |
+| Windows | `IFileOpenDialog` and `IFileSaveDialog`, on a thread of their own, because they return only after the user has picked a file |
+| macOS | `NSOpenPanel` and `NSSavePanel` |
+
+A view that closes also closes its dialog.
 
 ## 6. Apps and runners
 

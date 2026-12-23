@@ -95,6 +95,8 @@ type Event = variant {
 	modifiers Modifiers;
 	// The user dragged files from another program and let go of them.
 	drop Dropped;
+	// The answer of a file dialog, which every widget receives (`FileDialog`).
+	picked Picked;
 }
 
 /// Files that the user dropped on the window: the pointer's position, and the
@@ -195,17 +197,17 @@ List[Event] _withoutKeys(events List[Event]) {
 
 Bool _isKey(e Event) => match (e) {
 	[key, text, paste] => Bool(true);
-	[motion, press, release, wheel, modifiers, drop] => Bool(false);
+	[motion, press, release, wheel, modifiers, drop, picked] => Bool(false);
 }
 
 Point _after(e Event, at Point) => match (e) {
 	p motion => p;
-	[press, release, wheel, key, text, paste, modifiers, drop] => at;
+	[press, release, wheel, key, text, paste, modifiers, drop, picked] => at;
 }
 
 Modifiers _heldAfter(e Event, held Modifiers) => match (e) {
 	m modifiers => m;
-	[motion, press, release, wheel, key, text, paste, drop] => held;
+	[motion, press, release, wheel, key, text, paste, drop, picked] => held;
 }
 
 /// The input for a child at `r`: every position shifted by the top-left
@@ -234,7 +236,7 @@ Input scaled(this Input, scale Float) {
 			c press => Event.press(Click._made(c.at / scale, c.button, c.count, c._covered));
 			c release => Event.release(Click._made(c.at / scale, c.button, c.count, c._covered));
 			f drop => Event.drop(Dropped(f.at / scale, f.files));
-			[wheel, key, text, paste, modifiers] => e;
+			[wheel, key, text, paste, modifiers, picked] => e;
 		});
 	}
 	inner._from = this._from / scale;
@@ -294,7 +296,7 @@ Input inside(this Input, r Rect) {
 
 Bool _isWheel(e Event) => match (e) {
 	wheel => Bool(true);
-	[motion, press, release, key, text, paste, modifiers, drop] => Bool(false);
+	[motion, press, release, key, text, paste, modifiers, drop, picked] => Bool(false);
 }
 
 // A press outside `r` moves to a point that no rectangle contains.
@@ -302,7 +304,7 @@ Event _cutTo(e Event, r Rect) => match (e) {
 	c press => Event.press(_cutPress(c, r));
 	c release => Event.release(Click._made(c.at, c.button, c.count, c._covered or ~r:contains(c.at)));
 	f drop => Event.drop(_cutDrop(f, r));
-	[motion, wheel, key, text, paste, modifiers] => e;
+	[motion, wheel, key, text, paste, modifiers, picked] => e;
 }
 
 Click _cutPress(c Click, r Rect) {
@@ -324,14 +326,14 @@ Event _shifted(e Event, by Point) => match (e) {
 	c press => Event.press(Click._made(c.at + by, c.button, c.count, c._covered));
 	c release => Event.release(Click._made(c.at + by, c.button, c.count, c._covered));
 	f drop => Event.drop(Dropped(f.at + by, f.files));
-	[wheel, key, text, paste, modifiers] => e;
+	[wheel, key, text, paste, modifiers, picked] => e;
 }
 
 // `e` as the widgets beneath a popup at `r` see it: a release inside `r` is
 // covered, so `releasedIn` does not count it.
 Event _coveredBy(e Event, r Rect) => match (e) {
 	c release => Event.release(Click._made(c.at, c.button, c.count, c._covered or r:contains(c.at)));
-	[motion, press, wheel, key, text, paste, modifiers, drop] => e;
+	[motion, press, wheel, key, text, paste, modifiers, drop, picked] => e;
 }
 
 // Whether `outside(r)` leaves `e` out; `at` is the pointer's position at `e`.
@@ -339,7 +341,7 @@ Bool _blocked(e Event, at Point, r Rect) => match (e) {
 	c press => r:contains(c.at);
 	wheel => r:contains(at);
 	f drop => r:contains(f.at);
-	[motion, release, key, text, paste, modifiers] => Bool(false);
+	[motion, release, key, text, paste, modifiers, picked] => Bool(false);
 }
 
 /// The window in the widget's coordinates. Its sides are infinite in an input
@@ -362,7 +364,7 @@ Bool pressed(this Input) {
 		(e);
 		found = found or match (e) {
 			c press => c.button == MouseButton.left;
-			[motion, release, wheel, key, text, paste, modifiers, drop] => Bool(false);
+			[motion, release, wheel, key, text, paste, modifiers, drop, picked] => Bool(false);
 		}
 	}
 	return found;
@@ -378,7 +380,7 @@ Bool pressedIn(this Input, r Rect, button MouseButton) {
 		(e);
 		found = found or match (e) {
 			c press => c.button == button and r:contains(c.at);
-			[motion, release, wheel, key, text, paste, modifiers, drop] => Bool(false);
+			[motion, release, wheel, key, text, paste, modifiers, drop, picked] => Bool(false);
 		}
 	}
 	return found;
@@ -394,7 +396,7 @@ Bool released(this Input, button MouseButton) {
 		(e);
 		found = found or match (e) {
 			c release => c.button == button;
-			[motion, press, wheel, key, text, paste, modifiers, drop] => Bool(false);
+			[motion, press, wheel, key, text, paste, modifiers, drop, picked] => Bool(false);
 		}
 	}
 	return found;
@@ -407,7 +409,7 @@ Bool releasedIn(this Input, r Rect) {
 		(e);
 		found = found or match (e) {
 			c release => c.button == MouseButton.left and ~c._covered and r:contains(c.at);
-			[motion, press, wheel, key, text, paste, modifiers, drop] => Bool(false);
+			[motion, press, wheel, key, text, paste, modifiers, drop, picked] => Bool(false);
 		}
 	}
 	return found;
@@ -420,7 +422,7 @@ Bool wentDown(this Input, code Int) {
 		(e);
 		found = found or match (e) {
 			k key => k.down and k.code == code;
-			[motion, press, release, wheel, text, paste, modifiers, drop] => Bool(false);
+			[motion, press, release, wheel, text, paste, modifiers, drop, picked] => Bool(false);
 		}
 	}
 	return found;
@@ -442,7 +444,7 @@ Int tab(this Input, focused List[Bool]) {
 		(e);
 		now = match (e) {
 			k key => _tabbed(k, now, focused:size());
-			[motion, press, release, wheel, text, paste, modifiers, drop] => now;
+			[motion, press, release, wheel, text, paste, modifiers, drop, picked] => now;
 		}
 	}
 	return now;
@@ -474,7 +476,7 @@ Point scrolled(this Input) {
 		(e);
 		total = total + match (e) {
 			by wheel => by;
-			[motion, press, release, key, text, paste, modifiers, drop] => Point(0, 0);
+			[motion, press, release, key, text, paste, modifiers, drop, picked] => Point(0, 0);
 		}
 	}
 	return total;
@@ -487,7 +489,7 @@ String typed(this Input) {
 		(e);
 		all = all + match (e) {
 			t text => t;
-			[motion, press, release, wheel, key, paste, modifiers, drop] => String("");
+			[motion, press, release, wheel, key, paste, modifiers, drop, picked] => String("");
 		}
 	}
 	return all;
@@ -508,7 +510,7 @@ List[String] droppedIn(this Input, r Rect) {
 				}
 				return Unit();
 			}
-			[motion, press, release, wheel, key, text, paste, modifiers] => Unit();
+			[motion, press, release, wheel, key, text, paste, modifiers, picked] => Unit();
 		}
 	}
 	return files;

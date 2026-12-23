@@ -101,7 +101,7 @@ Drawn draw(this ListBox[S ListStyle], size Size, input Input) mut {
 		done Unit = match (e) {
 			c press => this!_pressed(c, view, height, input:modifiers());
 			k key => this!_pressed(k);
-			[motion, release, wheel, text, paste, modifiers, drop] => Unit();
+			[motion, release, wheel, text, paste, modifiers, drop, picked] => Unit();
 		}
 	}
 	d Drawn();

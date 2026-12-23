@@ -1,6 +1,6 @@
 # Widget plan
 
-This file lists the widgets and layouts planned for tessera and for [`clap`](https://github.com/zane-lang/clap), and the features of the `gui` and `desktop` packages that they need. It is a working list: research adds rows, and a decision moves a row or changes its stage. [`design.md`](design.md) records how the parts that exist work.
+This file lists the widgets and layouts planned for tessera and for [`clap`](https://github.com/zane-lang/clap). It is a working list: research adds rows, and a decision moves a row or changes its stage. [`design.md`](design.md) records how the parts that exist work.
 
 ## 1. How the widgets are divided
 
@@ -112,7 +112,8 @@ The parent's own code draws the children of a layout and of a frame.
 | `Table` | Rows and columns with headings that sort and resize | exists |
 | `ColorPicker` | A colour chosen from a surface, or typed | exists |
 | `DatePicker` | A date chosen from a calendar | exists |
-| `FileDrop` | An area that takes files the user drags in from the OS | exists |
+| `FileDrop` | An area that takes files the user drags in from the OS, or picks in a dialog after a click | exists |
+| `FileDialog` | The OS's dialog for opening and saving files, which shows nothing in the window itself (design §5.8) | exists |
 | `Reorder` | A list whose rows the user drags into a new order | exists |
 
 A password field is a `TextField` that draws a dot for each character, and a search field is a `TextField` with an icon, so neither is a widget of its own.
@@ -163,13 +164,7 @@ A password field is a `TextField` that draws a dot for each character, and a sea
 
 **Audio values.** The audio controls hold a value from 0 to 1, and a scale maps it to the parameter's unit: linear, stepped, decibels, or frequency on a logarithmic axis. `Knob`, `Fader`, `ValueBox`, `Spectrum` and `FilterCurve` share the scales. Each control also offers fine movement with Shift, a reset with a double-click, and steps with the wheel.
 
-## 10. Features that are missing
-
-| Missing feature | Needed by |
-| --- | --- |
-| The OS's dialog for opening and saving a file | `PresetBar`, samplers |
-
-## 11. Research
+## 10. Research
 
 | Source | Status |
 | --- | --- |

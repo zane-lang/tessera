@@ -42,3 +42,19 @@ zane_bytes test_pixels(test_host *host, int64_t window, int32_t width, int32_t h
 
 /* Lets the other clients of the display work for a moment. */
 void test_wait(test_host *host);
+
+/* A desktop portal that the checks play (portal.c). `test_portal_start`
+   starts a session bus with the portal on it, and returns whether both run. */
+bool test_portal_start(test_host *host);
+
+/* The values of a request for a file dialog that arrived since the last call,
+   or nothing. */
+zane_bytes test_portal_asked(test_host *host);
+
+/* Answers the last request with the portal's number `response` and one URI per
+   line of `uri`. */
+void test_portal_answer(test_host *host, int32_t response, zane_bytes uri);
+
+/* Ends the portal alone, and with `test_portal_stop` the bus too. */
+void test_portal_leave(test_host *host);
+void test_portal_stop(test_host *host);

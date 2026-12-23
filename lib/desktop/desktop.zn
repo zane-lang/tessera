@@ -20,6 +20,8 @@ type Windows = #extern{ cType = "tessera_windows"; global = "tessera_desktop"; }
 @primitives$String _failure(this Windows) foreign "tessera_failure";
 @primitives$String _pasted(this Windows) mut foreign "tessera_pasted";
 @primitives$String _dropped(this Windows) mut foreign "tessera_dropped";
+@primitives$String _picked(this Windows) mut foreign "tessera_picked";
+@primitives$Unit _ask(this Windows, action @primitives$I32, title @primitives$String, name @primitives$String, folder @primitives$String, filters @primitives$String) mut foreign "tessera_ask";
 @primitives$Unit _respond(this Windows, cursor @primitives$I32, copied @primitives$Bool, text @primitives$String, paste @primitives$Bool) mut foreign "tessera_respond";
 
 /// Runs apps in windows and draws on the GPU, with the images and fonts that
@@ -146,11 +148,18 @@ Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, sca
 		if(_isKind(raw[i], 10)) {
 			received = String(this._windows!_dropped());
 		}
+		if(_isKind(raw[i], 11)) {
+			received = String(this._windows!_picked());
+		}
 		events!push(_event(raw[i], received));
 	}
 	d Drawn = this._app!frame(this._session!input(events, size, time), size);
 	asked Requests = this._session!shown(d);
 	this._windows!_respond(_number(asked.cursor.number), @primitives$Bool(asked.copied), asked.text, @primitives$Bool(asked.paste));
+	in(asked.files) {
+		(query);
+		this._windows!_ask(_number(query.action.number), _line(query.title), _line(query.name), query.folder, _linesOf(query.filters));
+	}
 	quads @primitives$List[_Quad] = _quads(d, scale);
 	this._windows!_prepare(quads, Bool(false));
 	this._windows!_present(quads);
@@ -167,6 +176,9 @@ type Embedded = #struct {
 	// Starts anew each time the view opens.
 	_session Session;
 	_size Size;
+	// Whether the view closed while a file dialog was open, whose answer the
+	// next input brings.
+	_abandoned Bool;
 }
 
 /// A view that is not open yet, and draws with the images and fonts loaded
@@ -177,6 +189,7 @@ Embedded(windows &Windows, view ^View) => init{
 	_windows = windows;
 	_session = Session();
 	_size = Size(0, 0);
+	_abandoned = Bool(false);
 }
 
 /// The window system's part of an `Embedded`.
@@ -194,6 +207,8 @@ _Collected _update(this View) mut foreign "tessera_embedded_update";
 _RawEvent _event(this View) mut foreign "tessera_embedded_event";
 @primitives$String _pasted(this View) mut foreign "tessera_embedded_pasted";
 @primitives$String _dropped(this View) mut foreign "tessera_embedded_dropped";
+@primitives$String _picked(this View) mut foreign "tessera_embedded_picked";
+@primitives$Unit _ask(this View, action @primitives$I32, title @primitives$String, name @primitives$String, folder @primitives$String, filters @primitives$String) mut foreign "tessera_embedded_ask";
 @primitives$Unit _respond(this View, cursor @primitives$I32, copied @primitives$Bool, text @primitives$String, paste @primitives$Bool) mut foreign "tessera_embedded_respond";
 @primitives$Bool _begin(this View) mut foreign "tessera_embedded_begin";
 @primitives$String _end(this View) mut foreign "tessera_embedded_end";
@@ -216,6 +231,7 @@ Unit?String open(this Embedded, parent Int, size Size) mut {
 		abort failure;
 	}
 	this._size = size;
+	this._abandoned = this._abandoned or this._session:isAsking();
 	this._session = Session();
 	return Unit();
 }
@@ -264,6 +280,11 @@ Input input(this Embedded, time Float) mut {
 	collected _Collected = this._view!_update();
 	this._size = Size(Px(Float(collected.width)), Px(Float(collected.height)));
 	events List[Event] = List(Event);
+	abandoned Bool = this._abandoned;
+	if(abandoned) {
+		events!push(Event.picked(Picked(List(String), String(""))));
+		this._abandoned = Bool(false);
+	}
 	loop(Int(I32(collected.events))) {
 		raw _RawEvent = this._view!_event();
 		received String = String("");
@@ -272,6 +293,9 @@ Input input(this Embedded, time Float) mut {
 		}
 		if(_isKind(raw, 10)) {
 			received = String(this._view!_dropped());
+		}
+		if(_isKind(raw, 11)) {
+			received = String(this._view!_picked());
 		}
 		events!push(_event(raw, received));
 	}
@@ -288,6 +312,10 @@ Unit?String draw(this Embedded, d Drawn) mut {
 	}
 	asked Requests = this._session!shown(d);
 	this._view!_respond(_number(asked.cursor.number), @primitives$Bool(asked.copied), asked.text, @primitives$Bool(asked.paste));
+	in(asked.files) {
+		(query);
+		this._view!_ask(_number(query.action.number), _line(query.title), _line(query.name), query.folder, _linesOf(query.filters));
+	}
 	quads @primitives$List[_Quad] = _quads(d, Float(this._view!_scale()));
 	this._windows!_prepare(quads, Bool(false));
 	this._windows!_present(quads);
@@ -318,6 +346,33 @@ Modifiers _modifiers(bits Int) => Modifiers{
 	alt = _hasBit(bits, 4);
 	command = _hasBit(bits, 8);
 	shortcut = _hasBit(bits, 16);
+}
+
+// `text` without the control characters that separate the parts of a filter.
+String _line(text String) {
+	kept List[U8] = List(U8);
+	loop(text:byteCount()) {
+		(i);
+		if(~(Int(text:byteAt(i)) < 32)) {
+			kept!push(text:byteAt(i));
+		}
+	}
+	return String(kept);
+}
+
+// The filters for `tessera_ask`: a line for each, with a tab before each ending.
+String _linesOf(filters List[FileFilter]) {
+	lines String("");
+	in(filters) {
+		(filter);
+		lines = lines + _line(filter.name);
+		in(filter.endings) {
+			(ending);
+			lines = lines + "\t" + _line(ending);
+		}
+		lines = lines + "\n";
+	}
+	return lines;
 }
 
 /// The paths of the files in `uris`, a list with one URI per line, as programs
@@ -372,8 +427,8 @@ Int _hexDigit(text String, at Int) => String("0123456789abcdef"):indexOf(text:sl
 
 Bool _hasBit(bits Int, bit Int) => math$rem(bits / bit, 2) == 1;
 
-// `received` is the clipboard's text for a paste, and the files' URIs for a
-// drop.
+// `received` is the clipboard's text for a paste, the files' URIs for a drop, and
+// the answer of a file dialog.
 Event _event(e _RawEvent, received String) {
 	what Int = Int(I32(e.what));
 	code Int = Int(I32(e.code));
@@ -398,6 +453,12 @@ Event _event(e _RawEvent, received String) {
 	}
 	if(what == 10) {
 		return Event.drop(Dropped(at, filesOf(received)));
+	}
+	if(what == 11) {
+		if(code == 1) {
+			return Event.picked(Picked(List(String), received));
+		}
+		return Event.picked(Picked(filesOf(received), String("")));
 	}
 	if(what == 9) {
 		return Event.modifiers(_modifiers(Int(I32(e.modifiers))));

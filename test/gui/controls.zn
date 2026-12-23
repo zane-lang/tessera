@@ -117,9 +117,30 @@ Unit controls(this Checks) mut {
 	drop!gui$draw(dps, gui$Input(gui$Point(0, 0), List([files]), Float(0), Float(0)):gui$outside(gui$Rect(20, 20, 20, 20)));
 	this!check(drop.files:size() == 0, "a popup takes the files over it");
 
+	session gui$Session();
+	open gui$Input = session!gui$input(clicks(gui$Point(20, 20)), size, Float(0));
+	asked gui$Requests = session!gui$shown(drop!gui$draw(dps, open));
+	this!check(asked.files:size() == 1 and asked.files[1].action.number == 2 and asked.files[1].filters[1].endings[1] == ".wav" and session:gui$isAsking(), "a click on a file area asks for files");
+	still gui$Input = session!gui$input(clicks(gui$Point(20, 20)), size, Float(1));
+	asked = session!gui$shown(drop!gui$draw(dps, still));
+	this!check(~still:gui$pressed() and still:gui$released() and asked.files:size() == 0 and drop.dialog:gui$isOpen(), "the window takes no press while the dialog is open");
+	answer List[gui$Event] = clicks(gui$Point(20, 20));
+	answer!insert(1, gui$Event.picked(gui$Picked(List([String("/c.wav")]), String(""))));
+	drop!gui$draw(dps, session!gui$input(answer, size, Float(2)));
+	this!check(drop.files:size() == 1 and drop.files[1] == "/c.wav" and drop.dialog.picked and ~session:gui$isAsking(), "the answer brings the files");
+	late gui$FileDialog();
+	late!gui$open(gui$FileQuery.folder());
+	late!gui$draw(idle());
+	late!gui$draw(gui$Input(gui$Point(0, 0), clicks(gui$Point(1, 1)), Float(0), Float(0)));
+	late!gui$draw(gui$Input(gui$Point(0, 0), List([gui$Event.picked(gui$Picked(List([String("/d")]), String("")))]), Float(0), Float(0)));
+	this!check(~late.picked, "a dialog that missed its answer takes no other");
+
 	three List[Bool] = List([Bool(false), Bool(false), Bool(true)]);
 	back gui$Input = heldKey(gui$KeyPress.tab, gui$Modifiers{ shift = Bool(true); });
 	this!check(keyFrame(gui$KeyPress.tab):gui$tab(three) == 1 and back:gui$tab(three) == 2 and idle():gui$tab(three) == 3, "tab moves the focus round the controls");
 	this!golden("controls", render(d, size));
 	return Unit();
 }
+
+/// A click with the left button at `at`.
+List[gui$Event] clicks(at gui$Point) => List([gui$Event.press(gui$Click(at, gui$MouseButton.left)), gui$Event.release(gui$Click(at, gui$MouseButton.left))]);

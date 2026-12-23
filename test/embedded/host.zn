@@ -21,6 +21,11 @@ type Host = #extern{ cType = "test_host"; global = "test_windows"; }
 @primitives$I32 _width(this Host, view @primitives$I64) mut foreign "test_width";
 @primitives$String _pixels(this Host, window @primitives$I64, width @primitives$I32, height @primitives$I32) mut foreign "test_pixels";
 @primitives$Unit _wait(this Host) mut foreign "test_wait";
+@primitives$Bool _portalStart(this Host) mut foreign "test_portal_start";
+@primitives$String _portalAsked(this Host) mut foreign "test_portal_asked";
+@primitives$Unit _portalAnswer(this Host, response @primitives$I32, uris @primitives$String) mut foreign "test_portal_answer";
+@primitives$Unit _portalLeave(this Host) mut foreign "test_portal_leave";
+@primitives$Unit _portalStop(this Host) mut foreign "test_portal_stop";
 
 @primitives$I32 _short(n Int) => @primitives$I32(I32.wrap(n));
 
@@ -146,7 +151,7 @@ String pastedIn(input gui$Input) {
 		(e);
 		all = all + match (e) {
 			t paste => t;
-			[motion, press, release, wheel, key, text, modifiers, drop] => String("");
+			[motion, press, release, wheel, key, text, modifiers, drop, picked] => String("");
 		}
 	}
 	return all;
@@ -162,6 +167,7 @@ String told(e gui$Event) => match (e) {
 	t paste => "paste " + t;
 	m modifiers => _held(m);
 	f drop => "drop " + _at(f.at) + " " + f.files:join(",");
+	a picked => "picked " + a.files:join(",") + a.failure;
 }
 
 String _held(m gui$Modifiers) {

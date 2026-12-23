@@ -43,6 +43,7 @@ typedef struct {
 static void frame(window *w) {
   tessera_view *v = &w->view;
   if (v->gpu == NULL || v->width == 0 || w->closed) return;
+  tessera_view_poll(v);
   zane_span span = {v->events, v->event_count};
   /* `on_frame` runs no event loop, so no event arrives until it returns. */
   v->event_count = 0;
@@ -123,6 +124,12 @@ zane_bytes tessera_run(void *app, zane_bytes title, double width, double height,
 
 zane_bytes tessera_pasted(tessera_windows *windows) { return windows->view != NULL ? tessera_view_pasted(windows->view) : tessera_reason(""); }
 zane_bytes tessera_dropped(tessera_windows *windows) { return windows->view != NULL ? tessera_view_dropped(windows->view) : tessera_reason(""); }
+
+zane_bytes tessera_picked(tessera_windows *windows) { return windows->view != NULL ? tessera_view_picked(windows->view) : tessera_reason(""); }
+
+void tessera_ask(tessera_windows *windows, int32_t action, zane_bytes title, zane_bytes name, zane_bytes folder, zane_bytes filters) {
+  if (windows->view != NULL) tessera_view_ask(windows->view, action, title, name, folder, filters);
+}
 
 void tessera_respond(tessera_windows *windows, int32_t cursor, bool copied, zane_bytes text, bool paste) {
   if (windows->view != NULL) tessera_view_respond(windows->view, cursor, copied, text, paste);

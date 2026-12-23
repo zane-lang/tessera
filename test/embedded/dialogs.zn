@@ -1,0 +1,89 @@
+package test;
+
+import std.core$;
+import desktop;
+import gui;
+
+/// The checks of the system's file dialog, on the view of an editor and the
+/// portal that portal.c plays.
+type Dialogs = #struct {
+	_checks &Checks;
+	_editor &Editor;
+	_host &Host;
+}
+
+Dialogs(checks &Checks, editor &Editor, host &Host) => init{ _checks = checks; _editor = editor; _host = host; }
+
+/// Draws a view with the request `query`, and returns the request that reaches the
+/// portal within a second.
+String ask(this Dialogs, query gui$FileQuery, size gui$Size) mut {
+	d gui$Drawn = scene(size);
+	d!gui$askForFiles(query);
+	this._editor!draw(d);
+	request String = String("");
+	loop(100) {
+		if(request == "") {
+			request = String(this._host!_portalAsked());
+			this._host!_wait();
+		}
+	}
+	return request;
+}
+
+/// The next events of the view, for which it runs frames up to two seconds.
+String next(this Dialogs) mut {
+	log String = String("");
+	loop(200) {
+		if(log == "") {
+			in(this._editor.view!desktop$input(Float(4)).events) {
+				(e);
+				log = log + told(e);
+			}
+			this._host!_wait();
+		}
+	}
+	return log;
+}
+
+Unit run(this Dialogs, size gui$Size) mut {
+	audio List[gui$FileFilter] = List([gui$FileFilter("Audio", List([String(".wav"), String(".aif2")])), gui$FileFilter("All files", List(String))]);
+	query gui$FileQuery = gui$FileQuery.openMany(audio);
+	query.title = String("Load samples");
+	query.folder = String("/music");
+	this._checks!check(Bool(this._host!_portalStart()), "the checks need dbus-daemon");
+	log String = this!ask(query, size);
+	this._checks!check(log == "OpenFile x11 Load samples ((multiple (1 ) ) (filters (((Audio ((0 *.[wW][aA][vV] ) (0 *.[aA][iI][fF]2 ) ) ) (All files ((0 * ) ) ) ) ) ) (current_folder ((/music$) ) ) ) ", "a dialog for many files, not '" + log + "'");
+	view Int = this._editor!child();
+	this._host!button(view, Int(5), Int(5), Bool(true));
+	this._host!_portalAnswer(_short(0), String("file:///a%20b.wav\nfile:///%C3%B6.wav"));
+	log = this!next();
+	this._checks!check(log == "picked /a b.wav,/ö.wav", "the picked files arrive without the press before them, not '" + log + "'");
+
+	log = this!ask(gui$FileQuery.save("Pad", List(gui$FileFilter)), size);
+	this._checks!check(log == "SaveFile x11  ((current_name (Pad ) ) ) ", "a dialog for saving, not '" + log + "'");
+	this._host!_portalAnswer(_short(1), String(""));
+	log = this!next();
+	this._checks!check(log == "picked ", "a cancelled dialog brings no file, not '" + log + "'");
+
+	this!ask(gui$FileQuery.folder(), size);
+	this._editor.view!desktop$close();
+	this._checks!check(this._editor!open(size), "a view closes while its dialog is open, and opens again");
+	log = this!next();
+	this._checks!check(log == "picked ", "the new view ends the wait for the old dialog, not '" + log + "'");
+	this._host!raise(this._editor.parent);
+	this._checks!check(this._editor!shows(size, Float(1.5), 150, 120), "the new view draws");
+
+	log = this!ask(gui$FileQuery.folder(), size);
+	this._checks!check(log == "OpenFile x11  ((directory (1 ) ) ) ", "a dialog for a folder, not '" + log + "'");
+	this._host!_portalLeave();
+	log = this!next();
+	this._checks!check(log == "picked the desktop portal shows no file dialog: the portal ended", "the end of the portal ends the dialog, not '" + log + "'");
+	this._host!_portalStop();
+
+	asking gui$Drawn = scene(size);
+	asking!gui$askForFiles(query);
+	this._editor!draw(asking);
+	log = this!next();
+	this._checks!check(log:startsWith("picked the desktop portal shows no file dialog: "), "a system without a session bus gives a reason, not '" + log + "'");
+	return Unit();
+}

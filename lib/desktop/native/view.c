@@ -24,7 +24,7 @@ void *tessera_metal_layer(const PuglView *view);
 #define LINE_HEIGHT 48.0
 
 /* `kind` of `tessera_event`. */
-enum { MOTION = 1, PRESS, RELEASE, WHEEL, KEY_DOWN, KEY_UP, TEXT, PASTE, MODIFIERS, DROP };
+enum { MOTION = 1, PRESS, RELEASE, WHEEL, KEY_DOWN, KEY_UP, TEXT, PASTE, MODIFIERS, DROP, PICKED };
 
 /* `modifiers` of `tessera_event`. */
 enum { SHIFT = 1, CONTROL = 2, ALT = 4, COMMAND = 8, SHORTCUT = 16 };
@@ -136,6 +136,37 @@ static zane_bytes copy_bytes(const char *text, size_t size) {
 
 zane_bytes tessera_view_pasted(const tessera_view *v) { return copy_bytes(v->pasted.bytes, v->pasted.size); }
 zane_bytes tessera_view_dropped(const tessera_view *v) { return copy_bytes(v->dropped.bytes, v->dropped.size); }
+
+zane_bytes tessera_view_picked(const tessera_view *v) {
+  return copy_bytes(v->picked.text, v->picked.text != NULL ? strlen(v->picked.text) : 0);
+}
+
+static char *text_of(zane_bytes bytes) {
+  char *text = calloc(bytes.size + 1, 1);
+  if (text == NULL) abort();
+  if (bytes.size > 0) memcpy(text, bytes.data, bytes.size);
+  return text;
+}
+
+void tessera_view_ask(tessera_view *v, int32_t action, zane_bytes title, zane_bytes name, zane_bytes folder, zane_bytes filters) {
+  if (v->view == NULL || v->dialog != NULL) return;
+  tessera_query query = {action, text_of(title), text_of(name), text_of(folder), text_of(filters)};
+  v->dialog = tessera_dialog_new(v->world, v->view, &query);
+  free(query.title);
+  free(query.name);
+  free(query.folder);
+  free(query.filters);
+}
+
+void tessera_view_poll(tessera_view *v) {
+  tessera_answer answer;
+  if (v->dialog == NULL || !tessera_dialog_poll(v->dialog, &answer)) return;
+  tessera_dialog_free(v->dialog);
+  v->dialog = NULL;
+  free(v->picked.text);
+  v->picked = answer;
+  add_event(v, PICKED, answer.failed ? 1 : 0, 0, 0);
+}
 
 void tessera_view_respond(tessera_view *v, int32_t cursor, bool copied, zane_bytes text, bool paste) {
   /* The numbers of `Cursor`. */
@@ -283,12 +314,14 @@ bool tessera_view_open(tessera_view *v, tessera_windows *windows, double width, 
 }
 
 void tessera_view_close(tessera_view *v) {
+  if (v->dialog != NULL) tessera_dialog_free(v->dialog);
   tessera_gpu_free(v->gpu);
   if (v->view != NULL) puglFreeView(v->view);
   if (v->world != NULL) puglFreeWorld(v->world);
   free(v->events);
   free(v->pasted.bytes);
   free(v->dropped.bytes);
+  free(v->picked.text);
   *v = (tessera_view){.scale = 1.0, .host_scale = v->host_scale};
 }
 

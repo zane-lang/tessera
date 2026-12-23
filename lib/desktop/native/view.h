@@ -5,6 +5,7 @@
 
 #include <pugl/pugl.h>
 
+#include "dialog.h"
 #include "gpu.h"
 
 /* Text that another program handed over. */
@@ -34,6 +35,9 @@ typedef struct tessera_view {
   /* The clipboard's text of the last paste, and the URIs of the files of the
      last drop. */
   tessera_received pasted, dropped;
+  /* The open file dialog, or NULL, and the answer of the dialog before it. */
+  tessera_dialog *dialog;
+  tessera_answer picked;
   /* Where the user last dragged files, in physical pixels. */
   double drag_x, drag_y;
   /* The pointer's shape. */
@@ -59,6 +63,16 @@ void tessera_view_event(tessera_view *v, const PuglEvent *event);
    releases. */
 zane_bytes tessera_view_pasted(const tessera_view *v);
 zane_bytes tessera_view_dropped(const tessera_view *v);
+
+/* Opens a file dialog (`tessera_ask`). A question while a dialog is open does
+   nothing. */
+void tessera_view_ask(tessera_view *v, int32_t action, zane_bytes title, zane_bytes name, zane_bytes folder, zane_bytes filters);
+
+/* Adds an event when the file dialog has its answer. Each frame calls it. */
+void tessera_view_poll(tessera_view *v);
+
+/* The answer of the last file dialog, which Zane releases. */
+zane_bytes tessera_view_picked(const tessera_view *v);
 
 /* Answers the requests of a frame (`tessera_respond`). */
 void tessera_view_respond(tessera_view *v, int32_t cursor, bool copied, zane_bytes text, bool paste);

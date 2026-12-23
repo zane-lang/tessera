@@ -109,6 +109,8 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	checks!check(drops == "drop 20,30 /music/Größe 1.wav,/b.wav", "dropped files arrive with their paths, not '" + drops + "'");
 	windowsPaths List[String] = desktop$filesOf("file:///C:/Music/a.wav");
 	checks!check(windowsPaths[1] == "C:/Music/a.wav", "a path on Windows starts with its drive, not " + windowsPaths[1]);
+	dialogs Dialogs(checks, editor, host);
+	dialogs!run(small);
 	pointing gui$Drawn = scene(small);
 	pointing!gui$cursor(gui$Rect(0, 0, small), gui$Cursor.text);
 	checks!check(editor!draw(pointing), "a view that sets the pointer's shape draws");

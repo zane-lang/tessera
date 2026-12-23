@@ -36,6 +36,7 @@ type _Item = variant {
 	scrolling Rect;
 	copy String;
 	paste Unit;
+	files FileQuery;
 }
 
 type _Child = struct {
@@ -396,6 +397,14 @@ Unit paste(this Drawn) mut {
 	return Unit();
 }
 
+/// Asks for the system's file dialog. The answer arrives in a later frame as the
+/// event `picked`. A request while a dialog is open does nothing. `FileDialog`
+/// makes the request and reads the answer for a widget.
+Unit askForFiles(this Drawn, query FileQuery) mut {
+	this._items!push(_Item.files(query));
+	return Unit();
+}
+
 /// Whether a widget in this drawing uses the wheel at the point `p`.
 Bool scrollsAt(this Drawn, p Point) {
 	found Bool = Bool(false);
@@ -404,7 +413,7 @@ Bool scrollsAt(this Drawn, p Point) {
 		found = found or match (item) {
 			r scrolling => r:contains(p);
 			c child => c.rect:contains(p) and c.drawn:scrollsAt((p + ~c.rect:origin()) / c.scale);
-			[prim, overlay, pointing, copy, paste] => Bool(false);
+			[prim, overlay, pointing, copy, paste, files] => Bool(false);
 		}
 	}
 	return found;
@@ -526,7 +535,7 @@ Unit _walk(this _Flat, d Drawn, at _Place) mut {
 				this.popups!push(_popup(at, o));
 				return Unit();
 			}
-			[pointing, scrolling, copy, paste] => Unit();
+			[pointing, scrolling, copy, paste, files] => Unit();
 		}
 	}
 	return Unit();

@@ -535,19 +535,19 @@ Input _none(this Input) {
 }
 
 /// An area that takes the files that the user drags in from another program, or
-/// a click, after which the program may show a dialog of its own.
+/// shows the system's file dialog after a click.
 type FileDrop[S FieldStyle] = struct {
 	caption String;
 	style S;
 	// The endings that the area takes, such as ".wav", or none for every file.
 	endings List[String];
-	// The paths of the files that the user dropped in this frame.
+	// The paths of the files that the user dropped or picked in this frame.
 	files List[String];
-	clicked Bool;
+	dialog FileDialog;
 	_click Clickable;
 }
 
-FileDrop[S](caption String, endings List[String], style S FieldStyle) => init{ caption; style; endings; files = List(String); clicked = Bool(false); _click = Clickable(); }
+FileDrop[S](caption String, endings List[String], style S FieldStyle) => init{ caption; style; endings; files = List(String); dialog = FileDialog(); _click = Clickable(); }
 FileDrop[DefaultStyle](caption String, endings List[String]) => FileDrop(caption, endings, DefaultStyle());
 
 /// 240 by 80 logical pixels, where the constraints allow it.
@@ -556,8 +556,15 @@ Size size(this FileDrop[S FieldStyle], c Constraints) => c:fit(Size(240, 80));
 Drawn draw(this FileDrop[S FieldStyle], size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
 	this._click!update(r, input);
-	this.clicked = this._click.clicked;
-	this.files = List(String);
+	if(this._click.clicked) {
+		filters List[FileFilter] = List(FileFilter);
+		if(0 < this.endings:size()) {
+			filters!push(FileFilter(this.endings:join(", "), this.endings));
+		}
+		this.dialog!open(FileQuery.openMany(filters));
+	}
+	asking Drawn = this.dialog!draw(input);
+	this.files = this.dialog.files;
 	in(input:droppedIn(r)) {
 		(file);
 		if(this:_takes(file)) {
@@ -569,6 +576,7 @@ Drawn draw(this FileDrop[S FieldStyle], size Size, input Input) mut {
 	inner Rect = box:inner(size);
 	run TextRun = this.style:text(this.caption, inner.width);
 	d Drawn();
+	d!add(r, asking);
 	d!cursor(r, Cursor.hand);
 	d!box(r, box);
 	d!text(run:aligned(inner.width, TextAlign.center), Point(inner.x, _centered(run.size, box, size).y), this.style:ink(state):fade(Float(0.8)));

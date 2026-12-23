@@ -14,7 +14,7 @@ The design divides the library into three packages:
 
 | Group | Widgets and layouts |
 | --- | --- |
-| Controls | `Button`, `Toggle`, `Checkbox`, `Radio`, `Segments`, `Slider`, `RangeSlider`, `Select`, `Combo`, `NumberField`, `TextField`, `TextArea`, `ColorPicker`, `DatePicker`, `Link`, `FileDrop` |
+| Controls | `Button`, `Toggle`, `Checkbox`, `Radio`, `Segments`, `Slider`, `RangeSlider`, `Select`, `Combo`, `NumberField`, `TextField`, `TextArea`, `ColorPicker`, `DatePicker`, `Link`, `FileDrop`, `FileDialog` |
 | Lists | `ListBox`, `VirtualList`, `Tree`, `Table`, `Reorder` |
 | Text and display | `Text`, `RichText`, `Icon`, `Picture`, `Divider`, `Progress`, `Spinner`, `Badge`, `Breadcrumb` |
 | Containers | `Scroll`, `ScrollBar`, `Pages`, `Tabs`, `Split`, `Collapse`, `Accordion`, `Group`, `Toolbar`, `Zoom`, `Enabled`, and the decoration `Box` |
@@ -105,7 +105,7 @@ zane test
 On Linux, a program that uses `desktop` needs the X11 development files, `test/desktop` and `test/embedded` need a Vulkan driver, and `test/embedded` needs an X11 display, which `xvfb-run zane test` gives it on a machine without one. On Debian and Ubuntu:
 
 ```sh
-sudo apt-get install libx11-dev libxcursor-dev libxrandr-dev libxext-dev mesa-vulkan-drivers xvfb
+sudo apt-get install libx11-dev libxcursor-dev libxrandr-dev libxext-dev mesa-vulkan-drivers xvfb dbus
 ```
 
 A build for another architecture needs that architecture's X11 files, and a C compiler that finds them in `ZANE_CC`.

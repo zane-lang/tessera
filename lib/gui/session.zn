@@ -5,6 +5,8 @@ import std.core$;
 /// What a runner keeps from one frame to the next: the pointer, the modifier
 /// keys, the time, and the popups that the last frame showed. A runner makes
 /// each frame's input with `input`, and calls `shown` with the frame's drawing.
+/// From a request for a file dialog to the dialog's answer, the widgets receive
+/// no press, wheel or key event (design §5.8).
 type Session = struct {
 	_pointer Point;
 	_modifiers Modifiers;
@@ -12,9 +14,14 @@ type Session = struct {
 	// Whether a frame has run, so `_time` holds its time.
 	_timed Bool;
 	_popups List[_Popup];
+	// Whether the user has a file dialog open.
+	_asking Bool;
 }
 
-Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _time = Float(0); _timed = Bool(false); _popups = List(_Popup); }
+Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); }
+
+/// Whether the runner still has to pass on the answer of a file dialog.
+Bool isAsking(this Session) => this._asking;
 
 /// The input of the next frame in a window of the size `window`. `time` is the
 /// frame's time in seconds, of any clock that never runs backwards. The first
@@ -24,12 +31,34 @@ Input input(this Session, events List[Event], window Size, time Float) mut {
 	if(this._timed) {
 		delta = time - this._time;
 	}
-	input Input = Input._shown(this._pointer, events, time, delta, this._modifiers, window, this._popups);
+	admitted List[Event] = this!_admitted(events);
+	input Input = Input._shown(this._pointer, admitted, time, delta, this._modifiers, window, this._popups);
 	this._pointer = input:pointer();
 	this._modifiers = input:modifiers();
 	this._time = time;
 	this._timed = Bool(true);
 	return input;
+}
+
+// The events of `events` that reach the widgets while a file dialog may be open.
+List[Event] _admitted(this Session, events List[Event]) mut {
+	kept List[Event] = List(Event);
+	in(events) {
+		(e);
+		asking Bool = this._asking;
+		if(~asking or _isPassive(e)) {
+			kept!push(e);
+		}
+		if(_isAnswer(e)) {
+			this._asking = Bool(false);
+		}
+	}
+	return kept;
+}
+
+Bool _isAnswer(e Event) => match (e) {
+	picked => Bool(true);
+	[motion, press, release, wheel, key, text, paste, modifiers, drop] => Bool(false);
 }
 
 /// Records the popups of the drawing `d`, which the user sees now, and returns
@@ -43,7 +72,13 @@ Requests shown(this Session, d Drawn) mut {
 		(popup);
 		this._popups!push(_Popup(popup.rect, popup.modal));
 	}
-	return found.asked;
+	asked Requests = found.asked;
+	asking Bool = this._asking;
+	if(asking) {
+		asked.files = List(FileQuery);
+	}
+	this._asking = asking or 0 < asked.files:size();
+	return asked;
 }
 
 /// The requests that the widgets of a frame make of the runner.
@@ -55,9 +90,11 @@ type Requests = struct {
 	text String;
 	// Whether a widget called `d!paste()`.
 	paste Bool;
+	// The question for a file dialog, or an empty list.
+	files List[FileQuery];
 }
 
-Requests() => init{ cursor = Cursor.arrow; copied = Bool(false); text = String(""); paste = Bool(false); }
+Requests() => init{ cursor = Cursor.arrow; copied = Bool(false); text = String(""); paste = Bool(false); files = List(FileQuery); }
 
 // Collects the popups and the requests of a drawing.
 type _Survey = struct {
@@ -94,6 +131,10 @@ Unit _walk(this _Survey, d Drawn, at _Place) mut {
 			}
 			paste {
 				this.asked.paste = Bool(true);
+				return Unit();
+			}
+			query files {
+				this.asked.files = List([query]);
 				return Unit();
 			}
 			[prim, scrolling] => Unit();
@@ -177,7 +218,7 @@ Unit close(this Overlay) mut {
 }
 
 Bool _isPassive(e Event) => match (e) {
-	[motion, release, modifiers] => Bool(true);
+	[motion, release, modifiers, picked] => Bool(true);
 	[press, wheel, key, text, paste, drop] => Bool(false);
 }
 

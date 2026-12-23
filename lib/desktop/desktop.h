@@ -26,8 +26,10 @@ typedef struct tessera_quad {
    the button `code` at (x, y), 4 for scrolling by (x, y), 5 for the key
    `code` going down and 6 for its going up, 7 for the typed character `code`,
    8 for the clipboard's text, which `tessera_pasted` returns, 9 for a change
-   of the modifier keys, and 10 for files dropped at (x, y), whose URIs
-   `tessera_dropped` returns. `modifiers` holds the keys the user holds after
+   of the modifier keys, 10 for files dropped at (x, y), whose URIs
+   `tessera_dropped` returns, and 11 for the answer of a file dialog, which
+   `tessera_picked` returns; its `code` is 1 when the system showed no dialog.
+   `modifiers` holds the keys the user holds after
    the event: 1 for Shift, 2 for Control, 4 for Alt, 8 for Command or the
    Windows key, and 16 for the key of shortcuts. `count` is the number of
    clicks in a row, for a press or a release. */
@@ -59,6 +61,15 @@ zane_bytes tessera_pasted(tessera_windows *windows);
 
 /* The URIs of the last event of kind 10 in the running window, one per line. */
 zane_bytes tessera_dropped(tessera_windows *windows);
+
+/* The answer of the last event of kind 11 in the running window: the URIs of the
+   picked files, one per line, or the reason why the system showed no dialog. */
+zane_bytes tessera_picked(tessera_windows *windows);
+
+/* Opens the system's file dialog over the running window. `action` is a number of
+   `FileAction`, `folder` is a path, and `filters` holds one line for each type
+   of file: its name, and then each ending after a tab. */
+void tessera_ask(tessera_windows *windows, int32_t action, zane_bytes title, zane_bytes name, zane_bytes folder, zane_bytes filters);
 
 /* Answers the requests that a frame made of the running window: the
    pointer's shape, a number of `Cursor`; `text` for the clipboard when
@@ -107,10 +118,12 @@ tessera_collected tessera_embedded_update(tessera_embedded *view);
 /* The next event collected. */
 tessera_event tessera_embedded_event(tessera_embedded *view);
 
-/* `tessera_pasted`, `tessera_dropped` and `tessera_respond` for an embedded
-   view. */
+/* `tessera_pasted`, `tessera_dropped`, `tessera_picked`, `tessera_ask` and
+   `tessera_respond` for an embedded view. */
 zane_bytes tessera_embedded_pasted(tessera_embedded *view);
 zane_bytes tessera_embedded_dropped(tessera_embedded *view);
+zane_bytes tessera_embedded_picked(tessera_embedded *view);
+void tessera_embedded_ask(tessera_embedded *view, int32_t action, zane_bytes title, zane_bytes name, zane_bytes folder, zane_bytes filters);
 void tessera_embedded_respond(tessera_embedded *view, int32_t cursor, bool copied, zane_bytes text, bool paste);
 
 /* `tessera_embedded_begin` makes `tessera_present` draw into the view until
