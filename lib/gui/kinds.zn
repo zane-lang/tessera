@@ -2,15 +2,10 @@ package gui;
 
 import std.core$;
 
-/// The kind of app types: a value type whose package declares the `frame`
-/// that a runner calls for each frame (design §5.4, §6). `frame` draws the app into
-/// `size` and handles the frame's `input`.
-kind App = Type;
-Drawn frame(this App, input Input, size Size) mut;
-
-/// The kind of widgets that a container can hold as its child: `size` returns
-/// the size it takes within the constraints, and `draw` draws it and handles
-/// its input (design §3.1).
+/// The kind of widgets that a runner runs as the main widget of a window
+/// (design §6), and that a container holds as its child: `size` returns the size
+/// it takes within the constraints, and `draw` draws it and handles its input
+/// (design §3).
 kind Widget = Type;
 Size size(this Widget, c Constraints);
 Drawn draw(this Widget, size Size, input Input) mut;

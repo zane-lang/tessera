@@ -1,0 +1,122 @@
+package test;
+
+import std.core$;
+import gui;
+import tasklist;
+
+// A form that holds a whole main widget, `tasklist$TaskList`, between
+// two controls of its own. It moves the keyboard focus through all of them.
+type Notebook = struct {
+	name gui$TextField[gui$DefaultStyle];
+	tasks tasklist$TaskList;
+	save gui$Button[gui$DefaultStyle];
+}
+
+Notebook() => init{
+	name = gui$TextField("");
+	tasks = tasklist$TaskList();
+	save = gui$Button("Save");
+}
+
+List[Bool] stops(this Notebook) => List([this.name.focused]) + this.tasks:tasklist$stops() + List([this.save.focused]);
+
+Unit focus(this Notebook, stop Int) mut {
+	inner Int = this.tasks:tasklist$stops():size();
+	this.name.focused = stop == 1;
+	this.tasks!tasklist$focus(stop - 1);
+	this.save.focused = stop == inner + 2;
+	return Unit();
+}
+
+gui$Size size(this Notebook, c gui$Constraints) => c:gui$fill();
+
+gui$Drawn draw(this Notebook, size gui$Size, input gui$Input) mut {
+	this!focus(input:gui$tab(this:stops()));
+	rest gui$Input = input:gui$withoutTab();
+	name gui$Rect = gui$Rect(0, 0, 460, 40);
+	tasks gui$Rect = gui$Rect(0, 40, 460, 500);
+	save gui$Rect = gui$Rect(0, 540, 460, 40);
+	d gui$Drawn();
+	d!gui$add(name, this.name!gui$draw(name:gui$size(), rest:gui$within(name)));
+	d!gui$add(tasks, this.tasks!tasklist$draw(tasks:gui$size(), rest:gui$within(tasks)));
+	d!gui$add(save, this.save!gui$draw(save:gui$size(), rest:gui$within(save)));
+	return d;
+}
+
+// The number of the control with the focus, 0 when none has it, or -1 when
+// several have it.
+Int focusOf(stops List[Bool]) {
+	found Int = Int(0);
+	loop(stops:size()) {
+		(i);
+		if(stops[i]) {
+			if(0 < found) {
+				return ~Int(1);
+			}
+			found = i;
+		}
+	}
+	return found;
+}
+
+// A main widget inside another widget: Tab visits every control of both once,
+// and a container holds the main widget like any other.
+Unit nested(this Checks) mut {
+	window gui$Size = gui$Size(460, 580);
+	forward gui$Input = keyFrame(gui$KeyPress.tab);
+	back gui$Input = heldKey(gui$KeyPress.tab, gui$Modifiers{ shift = Bool(true); });
+
+	alone tasklist$TaskList = tasklist$TaskList();
+	in(List([Int(2), Int(3), Int(1)])) {
+		(next);
+		alone!tasklist$draw(window, forward);
+		at Int = focusOf(alone:tasklist$stops());
+		this!check(at == next, "tab in a main widget goes to control " + String(next) + ", not " + String(at));
+	}
+
+	// The task list starts with the focus in its field, control 2 of the form.
+	form Notebook();
+	in(List([Int(3), Int(4), Int(5), Int(1), Int(2)])) {
+		(next);
+		form!draw(window, forward);
+		at Int = focusOf(form:stops());
+		this!check(at == next, "tab goes to control " + String(next) + " of the whole form, not " + String(at));
+	}
+	form!draw(window, back);
+	form!draw(window, back);
+	this!check(focusOf(form:stops()) == 5, "shift and tab leave a nested widget at its start");
+	form!draw(window, keyFrame(gui$KeyPress.enter));
+	this!check(form.save.clicked, "a key reaches the control after a nested widget");
+	this!check(form.tasks.list.rows.tasks:size() == 4, "a nested widget without the focus takes no key");
+
+	both gui$Input = gui$Input(gui$Point(0, 0), List([
+		gui$Event.key(gui$KeyPress(gui$KeyPress.tab, Bool(true))),
+		gui$Event.key(gui$KeyPress(gui$KeyPress.enter, Bool(true)))
+	]), Float(0), Float(0)):gui$withoutTab();
+	this!check(~both:gui$wentDown(gui$KeyPress.tab) and both:gui$wentDown(gui$KeyPress.enter), "an input without tab keeps the other keys");
+
+	// The user opens a dialog of the child, so its form has the only focus that
+	// Tab moves.
+	session gui$Session();
+	dialog gui$Overlay();
+	place gui$Rect(50, 50, 200, 200);
+	tab List[gui$Event] = List([gui$Event.key(gui$KeyPress(gui$KeyPress.tab, Bool(true)))]);
+	in(List([Float(1), Float(2), Float(3)])) {
+		(time);
+		above gui$Input = session!gui$input(tab, window, time);
+		content gui$Input = dialog!gui$input(above:gui$withoutTab(), place);
+		open Bool = Float(1) < time;
+		this!check(above:gui$wentDown(gui$KeyPress.tab) == ~open, "a dialog of a nested widget keeps tab from the parent");
+		this!check(content:gui$wentDown(gui$KeyPress.tab) == open, "a dialog of a nested widget receives tab");
+		picture gui$Drawn();
+		picture!gui$overlay(dialog, gui$Drawn(), Bool(true), Float(1));
+		session!gui$shown(picture);
+	}
+
+	scroll gui$Scroll[tasklist$TaskList, gui$DefaultStyle] = gui$Scroll(tasklist$TaskList());
+	natural gui$Size = scroll:gui$size(gui$Constraints.loose(gui$Size(gui$unbounded, gui$unbounded)));
+	this!check(natural.width == gui$Px(Float(460)) and natural.height == gui$Px(Float(560)), "a main widget has a finite size in a scrolling container");
+	scroll!gui$draw(window, forward);
+	this!check(focusOf(scroll.content:tasklist$stops()) == 2, "tab reaches a main widget through a container");
+	return Unit();
+}

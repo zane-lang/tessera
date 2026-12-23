@@ -25,7 +25,7 @@ type Windows = #extern{ cType = "tessera_windows"; global = "tessera_desktop"; }
 @primitives$Bool _isShown(this Windows, quads @primitives$List[_Quad]) mut foreign "tessera_is_shown";
 @primitives$Unit _respond(this Windows, cursor @primitives$I32, copied @primitives$Bool, text @primitives$String, paste @primitives$Bool, wake @primitives$F64) mut foreign "tessera_respond";
 
-/// Runs apps in windows and draws on the GPU, with the images and fonts that
+/// Runs widgets in windows and draws on the GPU, with the images and fonts that
 /// the program loaded into the capability's tables. A desktop program's `main`
 /// takes one as a parameter (design §6.1), so `Desktop` keeps exactly one
 /// constructor.
@@ -86,29 +86,30 @@ Pixels?String render(this Desktop, d Drawn, size Size, scale Float) mut {
 	return Pixels(width, height, rgba:bytes());
 }
 
-/// Opens a window of 800 by 600 logical pixels with `title` and runs `app` in
-/// it until the user closes it.
-Unit?String run(this Desktop, app A App, title String) mut {
-	opened Unit = this!run(app, title, Size(800, 600)) ? reason {
+/// Opens a window of 800 by 600 logical pixels with `title` and runs
+/// `widget` in it until the user closes it.
+Unit?String run(this Desktop, widget W Widget, title String) mut {
+	opened Unit = this!run(widget, title, Size(800, 600)) ? reason {
 		abort reason;
 	}
 	return opened;
 }
 
-/// Opens a window of `size` with `title` and runs `app` in it until the user
-/// closes it. The app's `frame` runs after each event, while the user resizes the
-/// window, and as long as each frame changes the picture. After two frames
-/// in a row without a change, `frame` runs every tenth of a second, or sooner after
-/// a `gui$wake`.
-/// The runner draws a frame only when its picture differs from the picture that the
-/// window shows, so an app requests no frame for an animation or for a level that
-/// another thread measures.
+/// Opens a window of `size` with `title` and runs `widget` in it until the user
+/// closes it. `widget` is the main widget, which fills the window: the runner
+/// calls its `draw` with the window's size, and never calls its `size`. The
+/// runner calls `draw` after each event, while the user resizes the window, and
+/// as long as each frame changes the picture. After two frames in a row without
+/// a change, it calls `draw` every tenth of a second, or sooner after a
+/// `gui$wake`. The GPU draws a frame only when its picture differs from the
+/// picture that the window shows, so a widget requests no frame for an
+/// animation or for a level that another thread measures.
 /// Aborts with the reason when the window cannot open or the GPU fails. One
 /// window runs at a time.
-Unit?String run(this Desktop, app A App, title String, size Size) mut {
-	running Running[A] = Running(app, this._windows);
+Unit?String run(this Desktop, widget W Widget, title String, size Size) mut {
+	running Running[W] = Running(widget, this._windows);
 	failure String = String(running!_loop(title, size.width.value, size.height.value, @primitives$Unit(
-		this Running[A],
+		this Running[W],
 		events @primitives$List[_RawEvent],
 		width @primitives$F64,
 		height @primitives$F64,
@@ -124,27 +125,27 @@ Unit?String run(this Desktop, app A App, title String, size Size) mut {
 	return Unit();
 }
 
-// An app in a window. The window's loop hands it to each frame as the
+// The main widget of a window. The window's loop hands it to each frame as the
 // context, so it is a reference type (design §6.1), and it holds the
 // capability that the loop reaches.
-type Running[A App] = #struct {
-	_app A;
+type Running[W Widget] = #struct {
+	_widget W;
 	_windows &Windows;
 	_session Session;
 }
 
-Running[A](app A App, windows &Windows) => init{ _app = app; _windows = windows; _session = Session(); }
+Running[W](widget W Widget, windows &Windows) => init{ _widget = widget; _windows = windows; _session = Session(); }
 
 @primitives$String _loop(
-	this Running[A App],
+	this Running[W Widget],
 	title @primitives$String,
 	width @primitives$F64,
 	height @primitives$F64,
-	onFrame [@primitives$Unit|this Running[A], @primitives$List[_RawEvent], @primitives$F64, @primitives$F64, @primitives$F64, @primitives$F64] mut
+	onFrame [@primitives$Unit|this Running[W], @primitives$List[_RawEvent], @primitives$F64, @primitives$F64, @primitives$F64, @primitives$F64] mut
 ) mut foreign "tessera_run";
 
-// Runs one frame of the app, and draws it when the window shows another picture.
-Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, scale Float, time Float) mut {
+// Runs one frame of the main widget, and draws it when the window shows another picture.
+Unit _frame(this Running[W Widget], raw @primitives$List[_RawEvent], size Size, scale Float, time Float) mut {
 	events List[Event] = List(Event);
 	loop(Int(raw:size())) {
 		(i);
@@ -160,7 +161,7 @@ Unit _frame(this Running[A App], raw @primitives$List[_RawEvent], size Size, sca
 		}
 		events!push(_event(raw[i], received));
 	}
-	d Drawn = this._app!frame(this._session!input(events, size, time), size);
+	d Drawn = this._widget!draw(size, this._session!input(events, size, time));
 	asked Requests = this._session!shown(d);
 	quads @primitives$List[_Quad] = _quads(d, scale);
 	same Bool = Bool(this._windows!_isShown(quads));
