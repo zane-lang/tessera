@@ -88,10 +88,11 @@ Pixels?String render(this Desktop, d Drawn, size Size, scale Float) mut {
 
 /// Draws the first frame of `widget`, at the time 0 and without input, into an
 /// image as the other `render` does, and leaves the caller's widget unchanged. A
-/// `gui$Recording` gives the later frames.
+/// `video$Recording` gives the later frames.
 Pixels?String render(this Desktop, widget W Widget, size Size, scale Float) mut {
-	recording Recording[W] = Recording(widget, size, 1.0);
-	image Pixels = this!render(recording!next(), size, scale) ? reason {
+	copy W = widget;
+	session Session();
+	image Pixels = this!render(copy!draw(size, session!input(List(Event), size, 0.0)), size, scale) ? reason {
 		abort reason;
 	}
 	return image;

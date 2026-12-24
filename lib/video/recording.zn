@@ -1,12 +1,13 @@
-package gui;
+package video;
 
 import std.core$;
+import gui$;
 
 /// A widget that draws its frames without a window, for a video or a series of
 /// images. Each frame is `1 / rate` seconds after the previous frame, however
 /// long the program takes to draw it. The program renders each drawing and
 /// decides where the pixels go, so a recording needs no capability
-/// (design §6.3):
+/// (design §6.3). `VideoWriter` does these steps for a video without input:
 ///
 /// ```
 /// recording Recording[Synth] = Recording(Synth(), Size(960, 640), 60.0);

@@ -1,0 +1,16 @@
+c [
+    setting  value                                target
+    source   vendor/libvpx/config/*.c             *
+    source   vendor/libvpx/vp9/*.c                *
+    source   vendor/libvpx/vp9/common/*.c         *
+    source   vendor/libvpx/vp9/encoder/*.c        *
+    source   vendor/libvpx/vpx/src/*.c            *
+    source   vendor/libvpx/vpx_dsp/*.c            *
+    source   vendor/libvpx/vpx_mem/*.c            *
+    source   vendor/libvpx/vpx_scale/*.c          *
+    source   vendor/libvpx/vpx_scale/generic/*.c  *
+    source   vendor/libvpx/vpx_util/*.c           *
+    include  vendor/libvpx                        *
+    include  vendor/libvpx/config                 *
+    system   m                                    *-linux-*
+]

@@ -30,7 +30,7 @@ The apps lie in the same project as the library, so they import `gui$`. A progra
 
 ## Packages
 
-The design divides the library into four packages:
+The design divides the library into five packages:
 
 | Package | Contents |
 | --- | --- |
@@ -38,6 +38,7 @@ The design divides the library into four packages:
 | `desktop` | The desktop runner `desktop$Desktop`, which opens a window, runs a widget in it and draws on the GPU, and the view `desktop$Embedded`, which draws in the window of a plugin host; it imports `gui` |
 | `layout` | Optional layout helpers, such as `layout$Row`, that turn measured sizes into rectangles; `gui` never depends on them |
 | `plot` | Plots of data, such as `plot$Plot`, with axes, series and a readout; it imports `gui` |
+| `video` | Videos of widgets: `video$VideoWriter`, which saves a WebM file, `video$Recording` and `video$Encoder`; it imports `gui` and `desktop` |
 
 [`docs/design.md`](docs/design.md) records the design, the decisions behind it and the order of implementation. The repository builds steps 1 to 6 of the design's §10: the `gui` package holds the geometry types, the draw list `gui$Drawn` with its drawing primitives, the CPU renderer `gui$CpuRenderer`, which draws a `gui$Drawn` into pixels that golden-image tests compare, `gui$Constraints`, `gui$Input`, text layout with `gui$TextRun` and `gui$standardFont`, and the widgets listed below. A widget with a style draws in the look that its style declares. The `desktop` package holds the runner `desktop$Desktop`, which opens a window and draws on the GPU, and `desktop$Embedded`, which does the same inside a host's window. The `layout` package holds the layouts, and the `plot` package the plots.
 
@@ -121,10 +122,27 @@ Unit?@primitives$String main(desktop Desktop, files Filesystem) {
 }
 ```
 
-For a video, a `gui$Recording` draws one frame after another. This body of `main` writes the images of two seconds, at 60 frames a second, and the user clicks the toggle at the start of the second half:
+A `video$VideoWriter` saves a widget as a WebM video. `main` hands it the `Filesystem`, so the program still shows that it writes files. This program needs the import `tessera.video$` beside the others:
+
+```zane
+Unit?@primitives$String main(desktop Desktop, files Filesystem) {
+	writer VideoWriter(desktop, files);
+	writer!save("hello.webm", Hello(Toggle(true)), Size(320, 160), 2.0, 60.0, 5.0) ? reason {
+		abort @primitives$String(reason);
+	}
+	return Unit();
+}
+```
+
+The numbers after the size are the scale, the frames for each second and the length in seconds. The frames come at even times, however long the program takes to draw them.
+
+A program that scripts the user's input draws the frames itself. A `Recording` returns one drawing after another, and an `Encoder` turns their images into a video. This body of `main` saves two seconds, and the user clicks the toggle at the start of the second half:
 
 ```zane
 recording Recording[Hello] = Recording(Hello(Toggle(true)), Size(320, 160), 60.0);
+encoder Encoder = Encoder.sized(640, 320, 60.0) ? reason {
+	abort @primitives$String(reason);
+}
 click Click(Point(30, 30), MouseButton.left);
 loop(120) {
 	(i);
@@ -135,20 +153,20 @@ loop(120) {
 	frame Pixels = desktop!render(recording!next(events), recording.size, 2.0) ? reason {
 		abort @primitives$String(reason);
 	}
-	files!write("frame-" + String(i) + ".png", frame:png()) ? error {
-		abort @primitives$String(String(error));
+	encoder!add(frame) ? reason {
+		abort @primitives$String(reason);
 	}
+}
+video String = encoder!finish() ? reason {
+	abort @primitives$String(reason);
+}
+files!write("click.webm", video) ? error {
+	abort @primitives$String(String(error));
 }
 return Unit();
 ```
 
-A program such as `ffmpeg` joins the images into a video:
-
-```sh
-ffmpeg -framerate 60 -i frame-%d.png -pix_fmt yuv420p hello.mp4
-```
-
-Rendering needs a GPU driver but no display. A program without a GPU renders the same drawings with `CpuRenderer():render(recording!next(), size, scale)`. [`docs/design.md`](docs/design.md#63-recordings) explains how a recording keeps the time.
+Rendering needs a GPU driver but no display. A program without a GPU renders the same drawings with `CpuRenderer():render(recording!next(), size, scale)`. The first build of a program with `video` takes longer, because it compiles the encoder. [`docs/design.md`](docs/design.md#63-images-and-videos) explains which step needs which capability.
 
 ## Using an app as a widget
 
@@ -239,7 +257,7 @@ zane toolchain install "$(awk '$1 == "zane-version" { print $2 }' zane.coda)"
 zane test
 ```
 
-On Linux, a program that uses `desktop` needs the X11 development files, `test/desktop` and `test/embedded` need a Vulkan driver, and `test/embedded` needs an X11 display, which `xvfb-run zane test` gives it on a machine without one. On Debian and Ubuntu:
+On Linux, a program that uses `desktop` needs the X11 development files, `test/desktop`, `test/embedded` and `test/video` need a Vulkan driver, and `test/embedded` needs an X11 display, which `xvfb-run zane test` gives it on a machine without one. On Debian and Ubuntu:
 
 ```sh
 sudo apt-get install libx11-dev libxcursor-dev libxrandr-dev libxext-dev mesa-vulkan-drivers xvfb dbus
@@ -249,7 +267,7 @@ A build for another architecture needs that architecture's X11 files, and a C co
 
 [`templates/app`](templates/app) is a project of its own whose manifest names this checkout as `../..`, so `zane build` in that directory builds the template with tessera's current code. When a change here moves `std` or the compiler to another version, change the template's `zane.coda` and `zane-lock.coda` too, because tessera and the template must use the same version.
 
-The test package `test/desktop` draws scenes on the GPU and compares them with the CPU renderer's pixels. The test package `test/embedded` embeds views in the windows of an X11 host that it plays, so it runs on Linux alone. The test package `test/layout` checks the rectangles the layouts compute. The test package `test/gui` draws scenes with the CPU renderer and compares each image with a PNG file in `test/gui/golden/`. The test package `test/plot` does the same for plots, with the images in `test/plot/golden/`, and checks their ticks, statistics and interactions. A check fails when a channel of any pixel differs by more than 2. A failing check writes the image it drew as `NAME.actual.png` beside the golden image. When the golden image is missing, the check writes it from the run and fails, so a person looks at every new image before it becomes the reference. The test package `test/examples` draws each page of the apps `widgets`, `layouts` and `charts`, and uses some of their controls. It compares no images.
+The test package `test/desktop` draws scenes on the GPU and compares them with the CPU renderer's pixels. The test package `test/embedded` embeds views in the windows of an X11 host that it plays, so it runs on Linux alone. The test package `test/layout` checks the rectangles the layouts compute. The test package `test/gui` draws scenes with the CPU renderer and compares each image with a PNG file in `test/gui/golden/`. The test package `test/plot` does the same for plots, with the images in `test/plot/golden/`, and checks their ticks, statistics and interactions. A check fails when a channel of any pixel differs by more than 2. A failing check writes the image it drew as `NAME.actual.png` beside the golden image. When the golden image is missing, the check writes it from the run and fails, so a person looks at every new image before it becomes the reference. The test package `test/video` records widgets and encodes short videos. The test package `test/examples` draws each page of the apps `widgets`, `layouts` and `charts`, and uses some of their controls. It compares no images.
 
 A widget with state is a value `struct` with a `size` method and a `draw` method, and a widget without state may be a plain function:
 
@@ -279,6 +297,7 @@ tessera's own code is under the [MIT No Attribution](LICENSE) license, so a prog
 | --- | --- | --- |
 | [Inter](https://github.com/rsms/inter), the standard font | `lib/gui/vendor/inter.h`, `test/gui/fonts/` | [SIL Open Font License 1.1](lib/gui/vendor/inter-LICENSE.txt) |
 | [stb](https://github.com/nothings/stb) | `lib/gui/vendor/stb_*.h` | Public domain or MIT, at the user's choice; each file ends with the text |
+| [libvpx](https://github.com/webmproject/libvpx) | `lib/video/vendor/libvpx/` | [BSD 3-Clause](lib/video/vendor/libvpx/LICENSE), with a [patent grant](lib/video/vendor/libvpx/PATENTS) |
 | [wgpu-native](https://github.com/gfx-rs/wgpu-native) | The prebuilt libraries of a `native-N` release, `lib/desktop/vendor/webgpu/wgpu.h` | [MIT](native/licenses/wgpu-native-LICENSE.MIT.txt) or [Apache 2.0](native/licenses/wgpu-native-LICENSE.APACHE.txt), at the user's choice |
 | [webgpu-headers](https://github.com/webgpu-native/webgpu-headers) | `lib/desktop/vendor/webgpu/webgpu.h` | [BSD 3-Clause](lib/desktop/vendor/webgpu/webgpu-headers-LICENSE.txt) |
 | [pugl](https://github.com/lv2/pugl) | The prebuilt libraries of a `native-N` release, `lib/desktop/vendor/pugl/` | [ISC](native/licenses/pugl-COPYING.txt), with a second [copyright notice](native/licenses/pugl-NOTICE.txt) |
