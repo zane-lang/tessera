@@ -25,7 +25,7 @@ Path(points List[Point]) {
 
 /// Starts a figure at `p`.
 Unit moveTo(this Path, p Point) mut {
-	this.figures!push(List([p]));
+	this.figures!push([p]);
 	return Unit();
 }
 

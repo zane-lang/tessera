@@ -58,6 +58,8 @@ type RichText[S LinkStyle] = struct {
 }
 
 RichText[S](spans List[Span[S LinkStyle]]) => init{ spans; clicked = Int(0); _links = _Links(); }
+// An array literal converts to a `List` by itself only when the list's element
+// type is fixed, and `S` is not.
 RichText[S](spans @concepts$Array[Span[S LinkStyle], n @concepts$Int]) => RichText(List(spans));
 
 // A word of a span in place.

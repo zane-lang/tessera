@@ -74,7 +74,7 @@ Unit to(this _Pen, p Point) mut {
 		return Unit();
 	}
 	if(~this._joined) {
-		this.parts!push(List([from + by * enter]));
+		this.parts!push([from + by * enter]);
 	}
 	this._joined = ~(leave < 1.0);
 	number Int = this.parts:size();
