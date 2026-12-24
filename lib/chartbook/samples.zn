@@ -24,16 +24,16 @@ Samples() {
 	loop(first:size()) {
 		(i);
 		// Every third point belongs to the smaller group at the upper right.
-		if(math$rem(i, Int(3)) == 0) {
+		if(math$rem(i, 3) == 0) {
 			xs!push(3.5 + first[i] * 0.6);
 			ys!push(2.5 + second[i] * 0.5);
 		}
-		if(~(math$rem(i, Int(3)) == 0)) {
+		if(~(math$rem(i, 3) == 0)) {
 			xs!push(first[i]);
 			ys!push(first[i] * 0.5 + second[i] * 0.7);
 		}
 	}
-	cloud Plot[ChartStyle] = Plot(List([Series.points(xs, ys):scattered()]));
+	cloud Plot[ChartStyle] = Plot([Series.points(xs, ys):scattered()]);
 	cloud.title = String("Drag over the points to select some");
 	cloud.x.title = String("length");
 	cloud.y.title = String("weight");
@@ -49,7 +49,7 @@ List[Float] _normal(count Int, seed Int) {
 		// The sum of twelve even random numbers is close to a normal distribution.
 		sum Float = ~Float(6);
 		loop(12) {
-			state = math$mod(state * 16807, Int(2147483647));
+			state = math$mod(state * 16807, 2147483647);
 			sum = sum + Float(state) / 2147483647.0;
 		}
 		out!push(sum);
@@ -58,23 +58,23 @@ List[Float] _normal(count Int, seed Int) {
 }
 
 Plot[ChartStyle] _histogram(xs List[Float]) {
-	plot Plot[ChartStyle] = Plot(List([Series.histogram(xs)]));
+	plot Plot[ChartStyle] = Plot([Series.histogram(xs)]);
 	plot.title = String(xs:size()) + " lengths";
 	return plot;
 }
 
 Plot[ChartStyle] _boxes(xs List[Float], ys List[Float]) {
-	plot Plot[ChartStyle] = Plot(List([Series.boxes(List([xs, ys]))]));
+	plot Plot[ChartStyle] = Plot([Series.boxes([xs, ys])]);
 	plot.title = String("Medians and quartiles");
-	plot.x = Axis.categories("", List([String("length"), String("weight")]));
+	plot.x = Axis.categories("", ["length", "weight"]);
 	return plot;
 }
 
 Size size(this Samples, c Constraints) => c:fill();
 
 Drawn draw(this Samples, size Size, input Input) mut {
-	columns List[layout$Track] = List([layout$Track.share(Float(3)), layout$Track.share(Float(2))]);
-	rows List[layout$Track] = List([layout$Track.share(Float(1)), layout$Track.share(Float(1))]);
+	columns List[layout$Track] = List([layout$Track.share(3.0), layout$Track.share(2.0)]);
+	rows List[layout$Track] = List([layout$Track.share(1.0), layout$Track.share(1.0)]);
 	cells List[layout$Cell] = List([layout$Cell(1, 1, 1, 2), layout$Cell(2, 1), layout$Cell(2, 2)]);
 	parts List[Rect] = layout$Tracks(columns, rows, 12):layout$place(size, cells, List(3, Size(0, 0)));
 	d Drawn();

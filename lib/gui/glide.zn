@@ -34,13 +34,13 @@ Unit follow(this Glide, goal Float, input Input) mut {
 	if(this._rests) {
 		passed = math$min(passed, _firstStep());
 	}
-	if(~(Float(0) < this.seconds)) {
+	if(~(0.0 < this.seconds)) {
 		this.value = goal;
 	}
-	if(Float(0) < this.seconds and before < goal) {
+	if(0.0 < this.seconds and before < goal) {
 		this.value = math$min(goal, before + passed / this.seconds);
 	}
-	if(Float(0) < this.seconds and goal < before) {
+	if(0.0 < this.seconds and goal < before) {
 		this.value = math$max(goal, before - passed / this.seconds);
 	}
 	there Bool = this.value == goal;

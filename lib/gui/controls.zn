@@ -46,11 +46,11 @@ Drawn draw(this Checkbox[S CheckStyle], size Size, input Input) mut {
 		}
 		d!symbol(symbol, Rect(r.x + mark.x, r.y + mark.y, mark:size()), this.style:checkMark(state));
 	}
-	d!text(run, Point(r.width + _markGap(), (size.height - run.lineHeight) / Float(2)), this.style:ink(state));
+	d!text(run, Point(r.width + _markGap(), (size.height - run.lineHeight) / 2.0), this.style:ink(state));
 	return d;
 }
 
-Px _markGap() => Px(Float(8));
+Px _markGap() => Px(8);
 
 // The size of a mark, as high as a line of text, and its caption.
 Size _choiceSize(run TextRun) {
@@ -62,7 +62,7 @@ Size _choiceSize(run TextRun) {
 
 Rect _markRect(run TextRun, size Size) {
 	side Px = _smaller(run.lineHeight, _smaller(size.width, size.height));
-	return Rect(0, (size.height - side) / Float(2), side, side);
+	return Rect(0, (size.height - side) / 2.0, side, side);
 }
 
 /// Options one below the other, of which one is chosen.
@@ -78,16 +78,16 @@ type Radio[S CheckStyle] = struct {
 Radio[S](options List[String], chosen Int, style S CheckStyle) => init{ options; chosen; style; changed = Bool(false); focused = Bool(false); }
 Radio[DefaultStyle](options List[String], chosen Int) => Radio(options, chosen, DefaultStyle());
 
-Px _optionGap() => Px(Float(8));
+Px _optionGap() => Px(8);
 
 Size size(this Radio[S CheckStyle], c Constraints) {
-	total Size = Size(Px(Float(0)), ~_optionGap());
+	total Size = Size(0, ~_optionGap());
 	in(this.options) {
 		(o);
 		s Size = _choiceSize(this.style:text(o, unbounded));
 		total = Size(_larger(total.width, s.width), total.height + s.height + _optionGap());
 	}
-	return c:fit(Size(total.width, _larger(Px(Float(0)), total.height)));
+	return c:fit(Size(total.width, _larger(0, total.height)));
 }
 
 /// The user chooses an option with a press, or with the arrow keys while the
@@ -100,7 +100,7 @@ Drawn draw(this Radio[S CheckStyle], size Size, input Input) mut {
 		this.chosen = next;
 	}
 	d Drawn();
-	y Px = Px(Float(0));
+	y Px(0);
 	loop(this.options:size()) {
 		(i);
 		run TextRun = this.style:text(this.options[i], unbounded);
@@ -112,10 +112,10 @@ Drawn draw(this Radio[S CheckStyle], size Size, input Input) mut {
 		state State{ hovered = input:over(r); on; focused = this.focused and on; }
 		mark Rect = _markRect(run, r:size());
 		box Box = this.style:check(state);
-		box.radii = Radii(mark.width / Float(2));
+		box.radii = Radii(mark.width / 2.0);
 		d!box(Rect(mark.x, y + mark.y, mark:size()), box);
 		if(on) {
-			d!circle(Point(mark.x + mark.width / Float(2), y + mark.y + mark.height / Float(2)), mark.width * Float(0.2), this.style:checkMark(state));
+			d!circle(Point(mark.x + mark.width / 2.0, y + mark.y + mark.height / 2.0), mark.width * 0.2, this.style:checkMark(state));
 		}
 		d!text(run, Point(mark.width + _markGap(), y), this.style:ink(state));
 		y = y + run.lineHeight + _optionGap();
@@ -197,7 +197,7 @@ Drawn draw(this Slider[S TrackStyle], size Size, input Input) mut {
 		this.value = _stepped(exact, this.step);
 	}
 	turned Float = _steps(input, r, this.focused);
-	if(~(turned == Float(0))) {
+	if(~(turned == 0.0)) {
 		next Float = _stepped(before + turned * _stepOf(this.step), this.step);
 		this.value = next;
 	}
@@ -205,17 +205,17 @@ Drawn draw(this Slider[S TrackStyle], size Size, input Input) mut {
 	state State{ hovered = input:over(r); held = this._drag.dragging; focused = this.focused; }
 	d Drawn();
 	d!scrolls(r);
-	d!rect(line:part(Float(0), Float(1)), Radii(2), this.style:track(state));
-	d!rect(line:part(Float(0), this.value), Radii(2), this.style:fill(state));
+	d!rect(line:part(0.0, 1.0), Radii(2), this.style:track(state));
+	d!rect(line:part(0.0, this.value), Radii(2), this.style:fill(state));
 	d!circle(line:at(this.value), line.thumb, this.style:thumb(state));
 	if(this.focused) {
-		d!arc(line:at(this.value), line.thumb, Float(0), Float(6.2831853), 1.5, this.style:fill(state));
+		d!arc(line:at(this.value), line.thumb, 0.0, 6.2831853, 1.5, this.style:fill(state));
 	}
 	return d;
 }
 
 Float _stepOf(step Float) {
-	if(Float(0) < step) {
+	if(0.0 < step) {
 		return step;
 	}
 	return Float(0.02);
@@ -224,7 +224,7 @@ Float _stepOf(step Float) {
 // `value` from 0 to 1, at the nearest step.
 Float _stepped(value Float, step Float) {
 	part Float = _part(value);
-	if(~(Float(0) < step)) {
+	if(~(0.0 < step)) {
 		return part;
 	}
 	return _part(math$floor(part / step + 0.5) * step);
@@ -233,7 +233,7 @@ Float _stepped(value Float, step Float) {
 // The steps that the user makes with the wheel over `r` and with the arrow keys;
 // up and right raise a value.
 Float _steps(input Input, r Rect, focused Bool) {
-	steps Float = Float(0);
+	steps Float(0);
 	if(input:over(r)) {
 		// One notch of a wheel scrolls by 48 logical pixels.
 		steps = ~(input:scrolled().y.value / 48.0);
@@ -263,12 +263,12 @@ _Rail(size Size, vertical Bool) {
 		along = size.height;
 		across = size.width;
 	}
-	thumb Px = _smaller(across / Float(2), Px(Float(8)));
-	return init{ vertical; thumb; across = across / Float(2); extent = _larger(Px(Float(0)), along - thumb * Float(2)); }
+	thumb Px = _smaller(across / 2.0, 8);
+	return init{ vertical; thumb; across = across / 2.0; extent = _larger(0, along - thumb * 2.0); }
 }
 
 Float valueOf(this _Rail, by Point) {
-	if(~(Px(Float(0)) < this.extent)) {
+	if(~(0 < this.extent)) {
 		return Float(0);
 	}
 	if(this.vertical) {
@@ -279,14 +279,14 @@ Float valueOf(this _Rail, by Point) {
 
 Float valueAt(this _Rail, p Point) {
 	if(this.vertical) {
-		return _part(Float(1) + this:valueOf(Point(p.x, p.y - this.thumb)));
+		return _part(1.0 + this:valueOf(Point(p.x, p.y - this.thumb)));
 	}
 	return _part(this:valueOf(Point(p.x - this.thumb, p.y)));
 }
 
 Point at(this _Rail, value Float) {
 	if(this.vertical) {
-		return Point(this.across, this.thumb + this.extent * (Float(1) - value));
+		return Point(this.across, this.thumb + this.extent * (1.0 - value));
 	}
 	return Point(this.thumb + this.extent * value, this.across);
 }
@@ -296,9 +296,9 @@ Rect part(this _Rail, from Float, to Float) {
 	a Point = this:at(from);
 	b Point = this:at(to);
 	if(this.vertical) {
-		return Rect(b.x - Px(Float(2)), b.y, 4, a.y - b.y);
+		return Rect(b.x - 2, b.y, 4, a.y - b.y);
 	}
-	return Rect(a.x, a.y - Px(Float(2)), b.x - a.x, 4);
+	return Rect(a.x, a.y - 2, b.x - a.x, 4);
 }
 
 /// A lower and an upper value from 0 to 1 on one line. A press moves the nearer
@@ -322,7 +322,7 @@ Size size(this RangeSlider[S TrackStyle], c Constraints) => c:fit(Size(160, 18))
 
 Drawn draw(this RangeSlider[S TrackStyle], size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
-	line _Rail(size, Bool(false));
+	line _Rail(size, false);
 	low Float = this.low;
 	high Float = this.high;
 	this._drag!update(r, input);
@@ -350,7 +350,7 @@ Drawn draw(this RangeSlider[S TrackStyle], size Size, input Input) mut {
 	this.changed = ~(this.low == low) or ~(this.high == high);
 	state State{ hovered = input:over(r); held = this._drag.dragging; }
 	d Drawn();
-	d!rect(line:part(Float(0), Float(1)), Radii(2), this.style:track(state));
+	d!rect(line:part(0.0, 1.0), Radii(2), this.style:track(state));
 	d!rect(line:part(this.low, this.high), Radii(2), this.style:fill(state));
 	d!circle(line:at(this.low), line.thumb, this.style:thumb(state));
 	d!circle(line:at(this.high), line.thumb, this.style:thumb(state));
@@ -438,7 +438,7 @@ Drawn draw(this Link[S LinkStyle], size Size, input Input) mut {
 	d!cursor(r, Cursor.hand);
 	d!text(run, Point(0, 0), color);
 	if(this._click.hovered or focused) {
-		d!rect(Rect(0, run.lineHeight * Float(0.88), run.size.width, 1), color);
+		d!rect(Rect(0, run.lineHeight * 0.88, run.size.width, 1), color);
 	}
 	return d;
 }
@@ -470,16 +470,16 @@ Size size(this Breadcrumb[S LinkStyle], c Constraints) {
 
 Drawn draw(this Breadcrumb[S LinkStyle], size Size, input Input) mut {
 	d Drawn();
-	x Px = Px(Float(0));
+	x Px(0);
 	this._links!clear();
 	loop(this.pages:size()) {
 		(i);
 		run TextRun = this.style:text(this.pages[i], unbounded);
 		if(1 < i) {
-			d!symbol(Symbol.right, Rect(x, 0, run.lineHeight, run.lineHeight), this.style:ink(State{}):fade(Float(0.5)));
+			d!symbol(Symbol.right, Rect(x, 0, run.lineHeight, run.lineHeight), this.style:ink(State{}):fade(0.5));
 			x = x + run.lineHeight;
 		}
-		r Rect = Rect(Point(x, Px(Float(0))), run.size);
+		r Rect = Rect(Point(x, 0), run.size);
 		color Color = this.style:ink(State{});
 		if(i < this.pages:size()) {
 			color = this.style:link(State{ hovered = input:over(r); });
@@ -510,7 +510,7 @@ Drawn draw(this Enabled[W Widget], size Size, input Input) mut {
 		return this.content!draw(size, input);
 	}
 	d Drawn();
-	d!add(Rect(0, 0, size), this.content!draw(size, input:_none()), Float(0.4));
+	d!add(Rect(0, 0, size), this.content!draw(size, input:_none()), 0.4);
 	return d;
 }
 
@@ -518,7 +518,7 @@ Drawn draw(this Enabled[W Widget], size Size, input Input) mut {
 // release, which ends a press or a drag that began before.
 Input _none(this Input) {
 	quiet Input = this;
-	quiet.events = List([Event.release(Click._made(this._to, MouseButton.left, Int(1), Bool(true)))]);
+	quiet.events = List([Event.release(Click._made(this._to, MouseButton.left, 1, true))]);
 	quiet._all = List(Event);
 	quiet._from = this._to;
 	quiet._covered = Bool(true);
@@ -570,7 +570,7 @@ Drawn draw(this FileDrop[S FieldStyle], size Size, input Input) mut {
 	d!add(r, asking);
 	d!cursor(r, Cursor.hand);
 	d!box(r, box);
-	d!text(run:aligned(inner.width, TextAlign.center), Point(inner.x, _centered(run.size, box, size).y), this.style:ink(state):fade(Float(0.8)));
+	d!text(run:aligned(inner.width, TextAlign.center), Point(inner.x, _centered(run.size, box, size).y), this.style:ink(state):fade(0.8));
 	return d;
 }
 

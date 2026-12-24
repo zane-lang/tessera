@@ -18,13 +18,13 @@ type FileQuery = struct {
 }
 
 /// Asks for one file to read.
-FileQuery.open(filters List[FileFilter]) => FileQuery._made(FileAction.open, String(""), filters);
+FileQuery.open(filters List[FileFilter]) => FileQuery._made(FileAction.open, "", filters);
 
 /// Asks for one or several files to read.
-FileQuery.openMany(filters List[FileFilter]) => FileQuery._made(FileAction.openMany, String(""), filters);
+FileQuery.openMany(filters List[FileFilter]) => FileQuery._made(FileAction.openMany, "", filters);
 
 /// Asks for a folder.
-FileQuery.folder() => FileQuery._made(FileAction.folder, String(""), List(FileFilter));
+FileQuery.folder() => FileQuery._made(FileAction.folder, "", List(FileFilter));
 
 /// Asks where to save a file, with the suggested file name `name`. For a
 /// file that exists, the system first shows the user a question. On Linux the user

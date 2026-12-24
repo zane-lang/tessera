@@ -22,7 +22,7 @@ _visible Int(600);
 _kept Int(6000);
 
 Live() => init{
-	runs = Toggle(Bool(true));
+	runs = Toggle(true);
 	signal = _signal();
 	load = _load();
 	_count = _visible;
@@ -31,21 +31,21 @@ Live() => init{
 
 Plot[ChartStyle] _signal() {
 	values List[Float] = table(_visible, Float(i Float) => _signalAt(i));
-	plot Plot[ChartStyle] = Plot(List([_recent(values):named("signal")]));
+	plot Plot[ChartStyle] = Plot([_recent(values):named("signal")]);
 	plot.title = String("Signal");
 	plot.x.recent = Float(10);
-	plot.y = Axis.linear("volts", Range(~Float(2), Float(2)));
+	plot.y = Axis.linear("volts", Range(~2.0, 2.0));
 	return plot;
 }
 
 Plot[ChartStyle] _load() {
 	values List[Float] = table(_visible, Float(i Float) => _loadAt(i));
-	plot Plot[ChartStyle] = Plot(List([_recent(values):named("load"):filledTo(Float(0))]));
+	plot Plot[ChartStyle] = Plot([_recent(values):named("load"):filledTo(0.0)]);
 	plot.title = String("Load");
 	plot.x = Axis.linear("time (s)");
 	plot.x.recent = Float(10);
-	plot.y = Axis.linear("percent", Range(Float(0), Float(100)));
-	plot.annotations = List([Annotation.rows(Range(Float(80), Float(100)), "too high")]);
+	plot.y = Axis.linear("percent", Range(0.0, 100.0));
+	plot.annotations = List([Annotation.rows(Range(80.0, 100.0), "too high")]);
 	return plot;
 }
 
@@ -66,10 +66,10 @@ Drawn draw(this Live, size Size, input Input) mut {
 	style DefaultStyle();
 	free Constraints = Constraints.loose(size);
 	caption TextRun = style:text("Take samples", unbounded);
-	column layout$Flex = layout$Flex.column(12, List([Float(0), Float(1), Float(1)]));
-	parts List[Rect] = column:layout$place(size, List([this.runs:size(free), Size(0, 0), Size(0, 0)]));
+	column layout$Flex = layout$Flex.column(12, [0.0, 1.0, 1.0]);
+	parts List[Rect] = column:layout$place(size, [this.runs:size(free), Size(0, 0), Size(0, 0)]);
 	row layout$Row = layout$Row(10, layout$Align.center);
-	controls List[Rect] = row:layout$place(parts[1]:size(), List([this.runs:size(free), caption.size]));
+	controls List[Rect] = row:layout$place(parts[1]:size(), [this.runs:size(free), caption.size]);
 
 	bar Drawn();
 	bar!add(controls[1], this.runs!draw(controls[1]:size(), input:within(parts[1]):within(controls[1])));

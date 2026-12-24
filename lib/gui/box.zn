@@ -40,10 +40,10 @@ Box{
 	padding Insets(0);
 	fill Paint(Color.clear);
 	radii Radii(0);
-	borderWidth Px(Float(0));
+	borderWidth Px(0);
 	borderColor Color = Color.clear;
 	shadowOffset Point(0, 0);
-	shadowBlur Px(Float(0));
+	shadowBlur Px(0);
 	shadowColor Color = Color.clear;
 } => init{ padding; fill; radii; borderWidth; borderColor; shadowOffset; shadowBlur; shadowColor; }
 
@@ -58,19 +58,19 @@ Size size(this Box, content Size) => Size(
 Rect inner(this Box, size Size) => Rect(
 	this.padding.left,
 	this.padding.top,
-	_larger(Px(Float(0)), size.width - this.padding.left - this.padding.right),
-	_larger(Px(Float(0)), size.height - this.padding.top - this.padding.bottom)
+	_larger(0, size.width - this.padding.left - this.padding.right),
+	_larger(0, size.height - this.padding.top - this.padding.bottom)
 );
 
 /// Draws `box` over the rectangle `r`: its shadow, its fill and its border.
 /// The shadow reaches past `r`, and the parent of this drawing clips the part
 /// outside the drawing's own space.
 Unit box(this Drawn, r Rect, box Box) mut {
-	if(Float(0) < box.shadowColor.alpha) {
+	if(0.0 < box.shadowColor.alpha) {
 		this!shadow(Rect(r:origin() + box.shadowOffset, r:size()), box.radii, box.shadowBlur, box.shadowColor);
 	}
 	this!rect(r, box.radii, box.fill);
-	if(Px(Float(0)) < box.borderWidth) {
+	if(0 < box.borderWidth) {
 		this!border(r, box.radii, box.borderWidth, box.borderColor);
 	}
 	return Unit();

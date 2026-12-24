@@ -27,13 +27,13 @@ type Controls = struct {
 
 Controls() => init{
 	button = Button("Click me");
-	off = Enabled(Button("Reset the count"), Bool(false));
-	toggle = Toggle(Bool(true));
-	checkbox = Checkbox("Snap to the grid", Bool(true));
-	radio = Radio(List([String("Small"), String("Medium"), String("Large")]), 2);
-	segments = Segments(List([String("Day"), String("Week"), String("Month")]), 2);
-	slider = Slider(Float(0.4));
-	range = RangeSlider(Float(0.25), Float(0.7));
+	off = Enabled(Button("Reset the count"), false);
+	toggle = Toggle(true);
+	checkbox = Checkbox("Snap to the grid", true);
+	radio = Radio(["Small", "Medium", "Large"], 2);
+	segments = Segments(["Day", "Week", "Month"], 2);
+	slider = Slider(0.4);
+	range = RangeSlider(0.25, 0.7);
 	number = _number();
 	select = Select(_fruit(), 1);
 	combo = Combo("", _fruit());
@@ -41,17 +41,17 @@ Controls() => init{
 	area = TextArea("Several lines of text.\nEnter starts a new line, and a long line wraps at the edge.");
 	color = ColorPicker(Color.rgb(86, 156, 255));
 	link = Link("Set the slider to its middle");
-	files = FileDrop("Drop images here, or click", List([String(".png"), String(".jpg")]));
+	files = FileDrop("Drop images here, or click", [".png", ".jpg"]);
 	_clicks = Int(0);
 }
 
 NumberField[DefaultStyle] _number() {
-	field NumberField[DefaultStyle] = NumberField(Float(12), Float(0), Float(100), Float(1), 0);
+	field NumberField[DefaultStyle] = NumberField(12.0, 0.0, 100.0, 1.0, 0);
 	field.unit = String(" mm");
 	return field;
 }
 
-List[String] _fruit() => List([String("Apple"), String("Apricot"), String("Banana"), String("Cherry"), String("Grape"), String("Peach")]);
+List[String] _fruit() => List(["Apple", "Apricot", "Banana", "Cherry", "Grape", "Peach"], String);
 
 /// Whether each control has the keyboard focus. The button that `off` holds comes
 /// last, and only while it is on.
@@ -100,17 +100,17 @@ Size size(this Controls, c Constraints) => c:fill();
 Drawn draw(this Controls, size Size, input Input) mut {
 	free Constraints = room(size);
 	names List[String] = List([
-		String("Button"), String("Enabled"), String("Toggle"), String("Checkbox"),
-		String("Radio"), String("Segments"), String("Slider"), String("RangeSlider"),
-		String("NumberField"), String("Select"), String("Combo"), String("TextField"),
-		String("TextArea"), String("ColorPicker"), String("Link"), String("FileDrop")
-	]);
-	board Board = Board(size, names, List([
+		"Button", "Enabled", "Toggle", "Checkbox",
+		"Radio", "Segments", "Slider", "RangeSlider",
+		"NumberField", "Select", "Combo", "TextField",
+		"TextArea", "ColorPicker", "Link", "FileDrop"
+	], String);
+	board Board = Board(size, names, [
 		this.button:size(free), this.off:size(free), this.toggle:size(free), this.checkbox:size(free),
 		this.radio:size(free), this.segments:size(free), this.slider:size(free), this.range:size(free),
 		this.number:size(free), this.select:size(free), this.combo:size(free), this.field:size(free),
 		this.area:size(free), this.color:size(free), this.link:size(free), this.files:size(free)
-	]));
+	]);
 	at List[Rect] = board.spots;
 	d Drawn = board:captions();
 	d!add(at[1], this.button!draw(at[1]:size(), input:within(at[1])));

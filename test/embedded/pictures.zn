@@ -21,7 +21,7 @@ Bool _presents(this Editor, d gui$Drawn, size gui$Size) mut {
 	cpu gui$CpuRenderer();
 	width Int = Int.truncate(size.width.value);
 	height Int = Int.truncate(size.height.value);
-	wanted List[U8] = cpu:gui$render(d, size, Float(1)).rgba;
+	wanted List[U8] = cpu:gui$render(d, size, 1.0).rgba;
 	loop(100) {
 		if(near(this!pixels(width, height), wanted)) {
 			return Bool(true);
@@ -38,7 +38,7 @@ Bool _redraws(this Editor, d gui$Drawn, size gui$Size, time Float) mut {
 	cpu gui$CpuRenderer();
 	width Int = Int.truncate(size.width.value);
 	height Int = Int.truncate(size.height.value);
-	wanted List[U8] = cpu:gui$render(d, size, Float(1)).rgba;
+	wanted List[U8] = cpu:gui$render(d, size, 1.0).rgba;
 	loop(100) {
 		if(this.view!desktop$isDue(time)) {
 			this.view!desktop$input(time);
@@ -60,28 +60,28 @@ Bool _isPainted(this Editor) mut {
 	loop(10) {
 		this._host!_wait();
 	}
-	shown List[U8] = this!pixels(Int(1), Int(1));
+	shown List[U8] = this!pixels(1, 1);
 	return shown[1] == U8(0) and shown[2] == U8(255) and shown[3] == U8(0);
 }
 
 /// Draws into the two open views, of the sizes `small` and `large`. Paint that the
 /// host puts over a view stays until the view draws.
 Unit run(this Pictures, small gui$Size, large gui$Size) mut {
-	first gui$Drawn = marked(small, Float(10));
-	next gui$Drawn = marked(small, Float(20));
-	this._one.view!desktop$setScale(Float(1));
+	first gui$Drawn = marked(small, 10.0);
+	next gui$Drawn = marked(small, 20.0);
+	this._one.view!desktop$setScale(1.0);
 	this._other.view!desktop$resize(small);
 	this._host!raise(this._one.parent);
-	this._checks!check(this._one!settles(first, Float(4)) and this._other!settles(next, Float(4)), "two views with separate pictures rest");
+	this._checks!check(this._one!settles(first, 4.0) and this._other!settles(next, 4.0), "two views with separate pictures rest");
 	this._checks!check(this._one!_presents(first, small), "the first of two views shows its own picture");
 
 	// The views draw in turns, as the timer of a plugin host has them do.
 	this._host!paint(this._one!child());
 	loop(3) {
 		(i);
-		this._other.view!desktop$input(Float(5) + Float(i) * 0.016);
+		this._other.view!desktop$input(5.0 + Float(i) * 0.016);
 		this._other!draw(next);
-		this._one.view!desktop$input(Float(5) + Float(i) * 0.016);
+		this._one.view!desktop$input(5.0 + Float(i) * 0.016);
 		this._one!draw(first);
 	}
 	this._checks!check(this._one!_isPainted(), "a view does not draw the picture that it shows");
@@ -91,22 +91,22 @@ Unit run(this Pictures, small gui$Size, large gui$Size) mut {
 	this._host!expose(this._one!child());
 	// The view's next frame is due at 5.032 anyway, so only the lost picture makes it
 	// due at 5.02.
-	this._checks!check(this._one!becomesDue(Float(5.02)), "a view needs a frame when the window system lost its picture");
-	this._checks!check(this._one!_redraws(next, small, Float(5.06)), "a view draws the same picture again when the window system lost it");
+	this._checks!check(this._one!becomesDue(5.02), "a view needs a frame when the window system lost its picture");
+	this._checks!check(this._one!_redraws(next, small, 5.06), "a view draws the same picture again when the window system lost it");
 
 	// The second view takes the picture that only the first showed so far.
 	this._host!raise(this._other.parent);
-	this._checks!check(this._other!settles(first, Float(6)) and this._other!_presents(first, small), "a view draws a picture that another view shows");
+	this._checks!check(this._other!settles(first, 6.0) and this._other!_presents(first, small), "a view draws a picture that another view shows");
 
 	// An animation that starts without an event, at a check.
-	this._checks!check(nearly(this._other.view!desktop$input(Float(7)):gui$delta(), Float(0.2)), "a long pause passes the time of one check");
+	this._checks!check(nearly(this._other.view!desktop$input(7.0):gui$delta(), 0.2), "a long pause passes the time of one check");
 	this._other!draw(first);
-	this._checks!check(nearly(this._other.view!desktop$input(Float(7.016)):gui$delta(), Float(0.016)), "a tick of the host passes its time while the picture rests");
+	this._checks!check(nearly(this._other.view!desktop$input(7.016):gui$delta(), 0.016), "a tick of the host passes its time while the picture rests");
 	this._other!draw(first);
 
-	this._one.view!desktop$setScale(Float(1.5));
+	this._one.view!desktop$setScale(1.5);
 	this._other.view!desktop$resize(large);
-	this._checks!check(this._other!shows(large, Float(1), 180, 120), "a view with its old size draws again");
+	this._checks!check(this._other!shows(large, 1.0, 180, 120), "a view with its old size draws again");
 	return Unit();
 }
 

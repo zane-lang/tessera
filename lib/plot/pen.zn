@@ -48,8 +48,8 @@ Unit to(this _Pen, p Point) mut {
 	from Point = this._last;
 	by Point = p + ~from;
 	// The part of the segment inside the rectangle runs from `enter` to `leave`.
-	enter Float = Float(0);
-	leave Float = Float(1);
+	enter Float(0);
+	leave Float(1);
 	in(List([
 		Point(Px(~by.x.value), from.x - this._low.x),
 		Point(by.x, this._high.x - from.x),
@@ -58,13 +58,13 @@ Unit to(this _Pen, p Point) mut {
 	])) {
 		(side);
 		// `x` is the speed towards this side and `y` the distance to it.
-		if(side.x.value == Float(0) and side.y.value < Float(0)) {
+		if(side.x.value == 0.0 and side.y.value < 0.0) {
 			leave = ~Float(1);
 		}
-		if(side.x.value < Float(0)) {
+		if(side.x.value < 0.0) {
 			enter = math$max(enter, side.y / side.x);
 		}
-		if(Float(0) < side.x.value) {
+		if(0.0 < side.x.value) {
 			leave = math$min(leave, side.y / side.x);
 		}
 	}
@@ -74,11 +74,11 @@ Unit to(this _Pen, p Point) mut {
 		return Unit();
 	}
 	if(~this._joined) {
-		this.parts!push(List([from + by * enter]));
+		this.parts!push([from + by * enter]);
 	}
-	this._joined = ~(leave < Float(1));
+	this._joined = ~(leave < 1.0);
 	number Int = this.parts:size();
-	if(leave < Float(1)) {
+	if(leave < 1.0) {
 		this.parts[number]!push(from + by * leave);
 		return Unit();
 	}
@@ -97,12 +97,12 @@ List[Point] _straightened(points List[Point]) {
 	out List[Point] = List([points[1]]);
 	anchor Point = points[1];
 	last Point = points[1];
-	reached Float = Float(0);
+	reached Float(0);
 	// The directions from the anchor that pass every skipped point within the
 	// tolerance lie between `left` and `right`.
 	left Point = Point(0, 0);
 	right Point = Point(0, 0);
-	bounded Bool = Bool(false);
+	bounded Bool(false);
 	loop(2, count) {
 		(i);
 		p Point = points[i];
@@ -110,7 +110,7 @@ List[Point] _straightened(points List[Point]) {
 		distance Float = math$hypot(by.x.value, by.y.value);
 		outside Bool = distance < reached;
 		if(bounded) {
-			outside = outside or _turn(left, by) < Float(0) or Float(0) < _turn(right, by);
+			outside = outside or _turn(left, by) < 0.0 or 0.0 < _turn(right, by);
 		}
 		if(outside) {
 			out!push(last);
@@ -126,10 +126,10 @@ List[Point] _straightened(points List[Point]) {
 			side Point = Point(Px(~by.y.value), by.x) * (0.1 / distance);
 			a Point = by + ~side;
 			b Point = by + side;
-			if(~bounded or Float(0) < _turn(left, a)) {
+			if(~bounded or 0.0 < _turn(left, a)) {
 				left = a;
 			}
-			if(~bounded or _turn(right, b) < Float(0)) {
+			if(~bounded or _turn(right, b) < 0.0) {
 				right = b;
 			}
 			bounded = Bool(true);
@@ -214,10 +214,10 @@ Unit to(this _Fill, x Float, a Float, b Float) mut {
 // Adds the area from `fromX`, which the last part already holds, to `x`.
 Unit _run(this _Fill, fromX Float, fromA Float, fromB Float, x Float, a Float, b Float) mut {
 	// The places where a line crosses an edge, as parts of the way.
-	cuts List[Float] = List([Float(1)]);
+	cuts List[Float] = List([1.0], Float);
 	in(List([(this._left - fromX) / (x - fromX), (this._right - fromX) / (x - fromX), (this._low - fromA) / (a - fromA), (this._high - fromA) / (a - fromA), (this._low - fromB) / (b - fromB), (this._high - fromB) / (b - fromB)])) {
 		(t);
-		if(Float(0) < t and t < Float(1)) {
+		if(0.0 < t and t < 1.0) {
 			cuts!push(t);
 		}
 	}

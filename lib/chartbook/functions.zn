@@ -17,9 +17,9 @@ type Functions = struct {
 }
 
 Functions() => init{
-	wave = _wave(_parameters(Float(0.4), Float(0.3)));
-	speed = Slider(Float(0.4));
-	damping = Slider(Float(0.3));
+	wave = _wave(_parameters(0.4, 0.3));
+	speed = Slider(0.4);
+	damping = Slider(0.3);
 	fall = _fall();
 	filter = _filter();
 }
@@ -32,9 +32,9 @@ Plot[ChartStyle] _wave(start List[Float]) {
 	wave Series = Series.function(Float(t Float, p List[Float]) => math$exp(~p[2] * t) * math$sin(p[1] * t), start):named("wave");
 	upper Series = Series.function(Float(t Float, p List[Float]) => math$exp(~p[2] * t), start):named("upper bound"):dashedLine();
 	lower Series = Series.function(Float(t Float, p List[Float]) => ~math$exp(~p[2] * t), start):named("lower bound"):dashedLine();
-	plot Plot[ChartStyle] = Plot(List([wave, upper, lower]));
+	plot Plot[ChartStyle] = Plot([wave, upper, lower]);
 	plot.title = String("A damped wave");
-	plot.x = Axis.linear("time (s)", Range(Float(0), Float(10)));
+	plot.x = Axis.linear("time (s)", Range(0.0, 10.0));
 	return plot;
 }
 
@@ -45,24 +45,24 @@ Plot[ChartStyle] _fall() {
 	heights List[Float] = table(9, Float(i Float) => 20.0 - i * i / 5.1 + math$sin(i * 2.0) / 2.0);
 	measured Series = Series.errors(times, heights, List(9, Float(0.9))):named("measured");
 	model Series = Series.function(Float(t Float) => 20.0 - 4.905 * t * t):named("model");
-	plot Plot[ChartStyle] = Plot(List([measured, model]));
+	plot Plot[ChartStyle] = Plot([measured, model]);
 	plot.title = String("A falling ball");
 	plot.x.title = String("time (s)");
 	plot.y.title = String("height (m)");
-	plot.annotations = List([Annotation.horizontal(Float(12), "drag this line"):movedByUser()]);
+	plot.annotations = List([Annotation.horizontal(12.0, "drag this line"):movedByUser()]);
 	return plot;
 }
 
 // The response of two filters over the range of hearing.
 Plot[ChartStyle] _filter() {
-	first Series = Series.function(Float(f Float) => 1.0 / math$sqrt(1.0 + math$pow(f / 1000.0, Float(2)))):named("one pole");
-	second Series = Series.function(Float(f Float) => 1.0 / math$sqrt(1.0 + math$pow(f / 1000.0, Float(8)))):named("four poles");
-	plot Plot[ChartStyle] = Plot(List([first, second]));
+	first Series = Series.function(Float(f Float) => 1.0 / math$sqrt(1.0 + math$pow(f / 1000.0, 2.0))):named("one pole");
+	second Series = Series.function(Float(f Float) => 1.0 / math$sqrt(1.0 + math$pow(f / 1000.0, 8.0))):named("four poles");
+	plot Plot[ChartStyle] = Plot([first, second]);
 	plot.title = String("Two low-pass filters");
-	plot.x = Axis.logarithmic("frequency", Range(Float(20), Float(20000)));
+	plot.x = Axis.logarithmic("frequency", Range(20.0, 20000.0));
 	plot.x.unit = String(" Hz");
-	plot.y = Axis.logarithmic("gain", Range(Float(0.001), Float(2)));
-	plot.annotations = List([Annotation.vertical(Float(1000), "cutoff")]);
+	plot.y = Axis.logarithmic("gain", Range(0.001, 2.0));
+	plot.annotations = List([Annotation.vertical(1000.0, "cutoff")]);
 	return plot;
 }
 
@@ -94,18 +94,18 @@ Drawn draw(this Functions, size Size, input Input) mut {
 	dampingText TextRun = style:text("Damping " + decimal(parameters[2], 2), 110);
 
 	// The wave over both columns, the sliders below it, and the two other plots.
-	shares List[layout$Track] = List([layout$Track.share(Float(1)), layout$Track.share(Float(1))]);
-	rows List[layout$Track] = List([layout$Track.share(Float(1)), layout$Track.content(Unit()), layout$Track.share(Float(1))]);
+	shares List[layout$Track] = List([layout$Track.share(1.0), layout$Track.share(1.0)]);
+	rows List[layout$Track] = List([layout$Track.share(1.0), layout$Track.content(Unit()), layout$Track.share(1.0)]);
 	cells List[layout$Cell] = List([layout$Cell(1, 1, 2, 1), layout$Cell(1, 2, 2, 1), layout$Cell(1, 3), layout$Cell(2, 3)]);
 	sizes List[Size] = List([Size(0, 0), Size(0, 22), Size(0, 0), Size(0, 0)]);
 	parts List[Rect] = layout$Tracks(shares, rows, 12):layout$place(size, cells, sizes);
-	line layout$Flex = layout$Flex.row(10, List([Float(0), Float(1), Float(0), Float(1)]), layout$Align.center);
-	controls List[Rect] = line:layout$place(parts[2]:size(), List([
+	line layout$Flex = layout$Flex.row(10, [0.0, 1.0, 0.0, 1.0], layout$Align.center);
+	controls List[Rect] = line:layout$place(parts[2]:size(), [
 		Size(90, speedText.size.height),
 		this.speed:size(free),
 		Size(110, dampingText.size.height),
 		this.damping:size(free)
-	]));
+	]);
 	inner Input = input:within(parts[2]);
 
 	bar Drawn();

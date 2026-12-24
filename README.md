@@ -92,7 +92,7 @@ Drawn draw(this Hello, size Size, input Input) mut {
 }
 
 Unit?@primitives$String main(desktop Desktop) {
-	ran Unit = desktop!run(Hello(Toggle(Bool(true))), "Hello") ? reason {
+	ran Unit = desktop!run(Hello(Toggle(true)), "Hello") ? reason {
 		abort @primitives$String(reason);
 	}
 	return ran;
@@ -177,7 +177,7 @@ delete Button[Danger] = Button("Delete", Danger());
 ```zane
 measured Series = Series.points(times, heights):named("measured"):scattered();
 model Series = Series.function(Float(t Float) => 20.0 - 4.905 * t * t):named("model");
-fall Plot[ChartStyle] = Plot(List([measured, model]));
+fall Plot[ChartStyle] = Plot([measured, model]);
 fall.title = String("A falling ball");
 fall.x.title = String("time (s)");
 fall.y.title = String("height (m)");

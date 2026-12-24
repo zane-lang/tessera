@@ -18,7 +18,7 @@ type Displays = struct {
 
 Displays(picture Image) => init{
 	text = Text("A text wraps to the space that it gets. Its style gives the font, the size and the colour, and it may stand at the left, in the middle or at the right.");
-	rich = RichText(List([
+	rich = RichText([
 		Span("Rich text joins ", Ink(Color.rgb(236, 239, 244), 13)),
 		Span("large words", Ink(Color.rgb(250, 190, 90), 20)),
 		Span(", ", Ink(Color.rgb(236, 239, 244), 13)),
@@ -26,16 +26,16 @@ Displays(picture Image) => init{
 		Span(" and ", Ink(Color.rgb(236, 239, 244), 13)),
 		Span("links", Ink(Color.rgb(86, 156, 255), 13), 1),
 		Span(" that the user clicks.", Ink(Color.rgb(236, 239, 244), 13))
-	]));
+	]);
 	picture = Picture(picture, Fit.cover);
-	path = Breadcrumb(List([String("Home"), String("Pictures"), String("Sunset")]));
-	known = Progress(Float(0.65));
+	path = Breadcrumb(["Home", "Pictures", "Sunset"]);
+	known = Progress(0.65);
 	unknown = _unknown();
 	spinner = Spinner();
 }
 
 Progress[DefaultStyle] _unknown() {
-	bar Progress[DefaultStyle] = Progress(Float(0));
+	bar Progress[DefaultStyle] = Progress(0.0);
 	bar.known = Bool(false);
 	return bar;
 }
@@ -59,15 +59,15 @@ Drawn draw(this Displays, size Size, input Input) mut {
 	free Constraints = room(size);
 	width Px = free.max.width;
 	names List[String] = List([
-		String("Text"), String("RichText"), String("Picture"), String("Icon"),
-		String("Badge"), String("Breadcrumb"), String("Progress, for a known fraction"),
-		String("Progress, for an unknown fraction"), String("Spinner"), String("Divider")
-	]);
-	board Board = Board(size, names, List([
+		"Text", "RichText", "Picture", "Icon",
+		"Badge", "Breadcrumb", "Progress, for a known fraction",
+		"Progress, for an unknown fraction", "Spinner", "Divider"
+	], String);
+	board Board = Board(size, names, [
 		this.text:size(free), this.rich:size(free), Size(width, 180), Size(width, layout$Wrap(16):layout$measure(width, _iconSizes()).height),
 		Size(width, 22), this.path:size(free), Size(width, 6),
 		Size(width, 6), this.spinner:size(free), Size(width, 1)
-	]));
+	]);
 	at List[Rect] = board.spots;
 	d Drawn = board:captions();
 	d!add(at[1], this.text!draw(at[1]:size(), input:within(at[1])));
@@ -119,8 +119,8 @@ Drawn _badges(size Size, input Input) {
 
 /// The pixels of the picture: a sun over the sea at dusk.
 Pixels sunset() {
-	width Int = Int(320);
-	height Int = Int(200);
+	width Int(320);
+	height Int(200);
 	bytes List[U8] = List(U8);
 	loop(height) {
 		(row);
@@ -129,7 +129,7 @@ Pixels sunset() {
 			color Color = _sunsetAt(Float(column) / Float(width), Float(row) / Float(height));
 			in(List([color.red, color.green, color.blue, Float(1)])) {
 				(channel);
-				level Float = math$max(Float(0), math$min(Float(1), channel));
+				level Float = math$max(0.0, math$min(1.0, channel));
 				bytes!push(U8.wrap(Int.truncate(level * 255.0)));
 			}
 		}
@@ -140,9 +140,9 @@ Pixels sunset() {
 // The colour at a place whose coordinates run from 0 to 1.
 Color _sunsetAt(x Float, y Float) {
 	// Below the horizon, the sea mirrors the sky.
-	horizon Float = Float(0.65);
+	horizon Float(0.65);
 	sky Float = y / horizon;
-	shade Float = Float(1);
+	shade Float(1);
 	if(horizon < y) {
 		sky = (1.0 - y) / (1.0 - horizon);
 		shade = 0.6 + 0.12 * math$sin(y * y * 260.0);
@@ -154,5 +154,5 @@ Color _sunsetAt(x Float, y Float) {
 	if(distance < 0.09) {
 		glow = Float(1.4);
 	}
-	return Color((0.22 + 0.6 * sky + glow * 0.5) * shade, (0.14 + 0.24 * sky + glow * 0.5) * shade, (0.36 + 0.06 * sky + glow * 0.1) * shade, Float(1));
+	return Color((0.22 + 0.6 * sky + glow * 0.5) * shade, (0.14 + 0.24 * sky + glow * 0.5) * shade, (0.36 + 0.06 * sky + glow * 0.1) * shade, 1.0);
 }

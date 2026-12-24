@@ -56,7 +56,7 @@ Unit _follow(this Clickable, e Event, r Rect) mut => match (e) {
 /// Counts Space and Enter as a click of a widget that has the keyboard focus. A
 /// widget calls it after `update`.
 Unit keys(this Clickable, focused Bool, input Input) mut {
-	if(focused and (input:wentDown(Int(32)) or input:wentDown(KeyPress.enter))) {
+	if(focused and (input:wentDown(32) or input:wentDown(KeyPress.enter))) {
 		this.clicked = Bool(true);
 	}
 	return Unit();

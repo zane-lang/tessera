@@ -15,11 +15,11 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	if(editor.parent == 0) {
 		abort @primitives$String("the tests need an X11 display");
 	}
-	small gui$Size = gui$Size(gui$Px(Float(100)), gui$Px(Float(80)));
-	large gui$Size = gui$Size(gui$Px(Float(180)), gui$Px(Float(120)));
+	small gui$Size = gui$Size(100, 80);
+	large gui$Size = gui$Size(180, 120);
 
 	// Before the view opens.
-	checks!check(editor.view!desktop$input(Float(1)).events:size() == 0, "a closed view has no events");
+	checks!check(editor.view!desktop$input(1.0).events:size() == 0, "a closed view has no events");
 	checks!check(editor!draw(scene(small)), "a closed view draws nothing and does not fail");
 	checks!check(~editor.view!desktop$isOpen(), "a view starts closed");
 	checks!check(0.0 < editor.view!desktop$scale(), "a closed view has the window system's scale");
@@ -27,45 +27,45 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	checks!check(~homeless!open(small), "a view needs a parent window");
 
 	// The window, its size and its pixels.
-	editor.view!desktop$setScale(Float(1));
+	editor.view!desktop$setScale(1.0);
 	checks!check(editor!open(small), "the view opens");
 	checks!check(~editor!open(small) and editor.view!desktop$isOpen(), "an open view does not open again");
-	checks!check(editor!shows(small, Float(1), 100, 80), "the host's window shows the drawing");
+	checks!check(editor!shows(small, 1.0, 100, 80), "the host's window shows the drawing");
 	first Int = editor!child();
 	checks!check(host!width(first) == 100, "the view has the size it opened with");
 	editor.view!desktop$resize(large);
-	checks!check(editor!shows(large, Float(1), 180, 120), "a resized view draws its new size");
+	checks!check(editor!shows(large, 1.0, 180, 120), "a resized view draws its new size");
 	editor.view!desktop$resize(small);
-	editor.view!desktop$setScale(Float(1.5));
-	checks!check(editor!shows(small, Float(1.5), 150, 120), "a scaled view keeps its logical size");
+	editor.view!desktop$setScale(1.5);
+	checks!check(editor!shows(small, 1.5, 150, 120), "a scaled view keeps its logical size");
 	checks!check(host!width(first) == 150, "a scaled view covers more pixels");
 
 	// The events.
-	editor.view!desktop$input(Float(2));
+	editor.view!desktop$input(2.0);
 	host!move(first, 30, 45);
-	host!button(first, 30, 45, Bool(true));
-	host!button(first, 60, 45, Bool(false));
-	host!button(first, 30, 45, Bool(true));
-	host!button(first, 30, 45, Bool(false));
-	host!button(first, 30, 45, Bool(true));
+	host!button(first, 30, 45, true);
+	host!button(first, 60, 45, false);
+	host!button(first, 30, 45, true);
+	host!button(first, 30, 45, false);
+	host!button(first, 30, 45, true);
 	host!key(first);
-	host!control(first, Bool(false), Bool(true), Bool(false));
-	host!control(first, Bool(true), Bool(true), Bool(true));
-	host!control(first, Bool(false), Bool(false), Bool(true));
-	host!control(first, Bool(true), Bool(false), Bool(true));
-	log String = String("");
+	host!control(first, false, true, false);
+	host!control(first, true, true, true);
+	host!control(first, false, false, true);
+	host!control(first, true, false, true);
+	log String("");
 	// A frame with a new picture, whose next input has the time since this one.
-	editor!draw(marked(small, Float(1)));
-	input gui$Input = editor.view!desktop$input(Float(2.5));
+	editor!draw(marked(small, 1.0));
+	input gui$Input = editor.view!desktop$input(2.5);
 	delta Float = input:gui$delta();
-	wanted String = String("motion 20,30 press 20,30 1 release 40,30 1 press 20,30 2 release 20,30 2 press 20,30 3 key 97 text a control key 1114144 key 1114145 key 1114144 none key 1114145 ");
+	wanted String("motion 20,30 press 20,30 1 release 40,30 1 press 20,30 2 release 20,30 2 press 20,30 3 key 97 text a control key 1114144 key 1114145 key 1114144 none key 1114145 ");
 	// The X server hands the view the events a moment after the host sent them.
 	loop(100) {
 		(i);
 		if(~(log == wanted)) {
 			if(1 < i) {
 				host!_wait();
-				input = editor.view!desktop$input(Float(2.5));
+				input = editor.view!desktop$input(2.5);
 			}
 			in(input.events) {
 				(e);
@@ -76,15 +76,15 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	checks!check(log == wanted, "the events arrive in order and in logical pixels, not " + log);
 	checks!check(delta == 0.5, "the delta is the time since the last frame of a picture that changes");
 	checks!check(input:gui$pointer().x.value == 20.0, "the pointer follows the motions");
-	checks!check(editor.view!desktop$input(Float(3)).events:size() == 0, "each event arrives once");
+	checks!check(editor.view!desktop$input(3.0).events:size() == 0, "each event arrives once");
 
 	// A second view beside the first, as a host opens the windows of two
 	// instances of one plugin.
 	second Editor(desktop$Embedded(windows, windows!desktop$view()), host);
 	second!place(200, 150);
-	second.view!desktop$setScale(Float(1));
+	second.view!desktop$setScale(1.0);
 	checks!check(second!open(large), "a second view opens beside the first");
-	checks!check(second!shows(large, Float(1), 180, 120), "the second view shows its drawing");
+	checks!check(second!shows(large, 1.0, 180, 120), "the second view shows its drawing");
 	pictures Pictures(checks, editor, second, host);
 	pictures!run(small, large);
 
@@ -95,28 +95,28 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	asking gui$Drawn = scene(large);
 	asking!gui$paste();
 	second!draw(asking);
-	text String = String("");
+	text String("");
 	// The view that copied the text hands it out while it handles its events.
 	loop(100) {
 		(i);
 		if(text == "") {
-			editor.view!desktop$input(Float(4));
-			text = pastedIn(second.view!desktop$input(Float(4)));
+			editor.view!desktop$input(4.0);
+			text = pastedIn(second.view!desktop$input(4.0));
 			host!_wait();
 		}
 	}
 	checks!check(text == "Größe 1", "a copied text arrives in the other view, not '" + text + "'");
 	// The user drags two files from another program into the first view.
 	dragged Int = editor!child();
-	editor.view!desktop$input(Float(4));
-	host!drag(dragged, Int(30), Int(45), Bool(false));
-	editor.view!desktop$input(Float(4));
-	host!drag(dragged, Int(30), Int(45), Bool(true));
-	drops String = String("");
+	editor.view!desktop$input(4.0);
+	host!drag(dragged, 30, 45, false);
+	editor.view!desktop$input(4.0);
+	host!drag(dragged, 30, 45, true);
+	drops String("");
 	loop(100) {
 		(i);
 		if(drops == "") {
-			in(editor.view!desktop$input(Float(4)).events) {
+			in(editor.view!desktop$input(4.0).events) {
 				(e);
 				drops = drops + told(e);
 			}
@@ -135,75 +135,75 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	pointing!gui$cursor(gui$Rect(0, 0, small), gui$Cursor.text);
 	checks!check(editor!draw(pointing), "a view that sets the pointer's shape draws");
 	host!raise(editor.parent);
-	checks!check(editor!shows(small, Float(1.5), 150, 120), "the first view still draws");
+	checks!check(editor!shows(small, 1.5, 150, 120), "the first view still draws");
 
 	// The frames that the view needs. `settles` ends the frames that follow the
 	// events before.
 	still gui$Drawn = scene(small);
-	checks!check(editor!settles(still, Float(10)), "a view without a change needs no frame");
-	checks!check(editor!checksAt(still, Float(12)), "a picture that rests needs a check every tenth of a second");
+	checks!check(editor!settles(still, 10.0), "a view without a change needs no frame");
+	checks!check(editor!checksAt(still, 12.0), "a picture that rests needs a check every tenth of a second");
 	editor.view!desktop$resize(large);
-	checks!check(editor!becomesDue(Float(20)), "a new size needs a frame");
+	checks!check(editor!becomesDue(20.0), "a new size needs a frame");
 	editor.view!desktop$resize(small);
-	checks!check(editor!settles(still, Float(30)), "a view with its new size needs no frame");
-	host!drag(editor!child(), Int(30), Int(45), Bool(false));
-	editor.view!desktop$input(Float(40));
+	checks!check(editor!settles(still, 30.0), "a view with its new size needs no frame");
+	host!drag(editor!child(), 30, 45, false);
+	editor.view!desktop$input(40.0);
 	editor!draw(still);
-	checks!check(~editor.view!desktop$isDue(Float(40)), "files that the user still drags need no frame");
-	host!drag(editor!child(), Int(30), Int(45), Bool(true));
-	due Bool = Bool(false);
+	checks!check(~editor.view!desktop$isDue(40.0), "files that the user still drags need no frame");
+	host!drag(editor!child(), 30, 45, true);
+	due Bool(false);
 	loop(100) {
 		(i);
 		if(~due) {
-			due = editor.view!desktop$isDue(Float(40));
+			due = editor.view!desktop$isDue(40.0);
 			host!offer("file:///a.wav\r\n");
 			host!_wait();
 		}
 	}
 	checks!check(due, "an event needs a frame");
-	checks!check(0 < editor.view!desktop$input(Float(41)).events:size(), "`isDue` leaves the events to `input`");
-	checks!check(editor.view!desktop$isDue(Float(41)), "an input needs its drawing");
-	checks!check(editor!settles(still, Float(50)), "a view needs no frame once it showed the event");
+	checks!check(0 < editor.view!desktop$input(41.0).events:size(), "`isDue` leaves the events to `input`");
+	checks!check(editor.view!desktop$isDue(41.0), "an input needs its drawing");
+	checks!check(editor!settles(still, 50.0), "a view needs no frame once it showed the event");
 	waiting gui$Drawn = scene(small);
-	waiting!gui$wake(Float(0.05));
-	editor.view!desktop$input(Float(60));
+	waiting!gui$wake(0.05);
+	editor.view!desktop$input(60.0);
 	checks!check(editor!draw(waiting), "a drawing that asks for a frame draws");
-	checks!check(~editor.view!desktop$isDue(Float(60.04)) and editor.view!desktop$isDue(Float(60.06)), "a view needs a frame at the time its drawing asked for");
+	checks!check(~editor.view!desktop$isDue(60.04) and editor.view!desktop$isDue(60.06), "a view needs a frame at the time its drawing asked for");
 
 	// Hidden, closed and opened again.
-	editor.view!desktop$setHidden(Bool(true));
-	checks!check(host!turnsVisible(first, Bool(false)), "a view hides without another frame");
-	checks!check(~editor.view!desktop$isDue(Float(1000)), "a hidden view needs no frame");
+	editor.view!desktop$setHidden(true);
+	checks!check(host!turnsVisible(first, false), "a view hides without another frame");
+	checks!check(~editor.view!desktop$isDue(1000.0), "a hidden view needs no frame");
 	checks!check(editor!draw(scene(small)), "a hidden view does not fail to draw");
-	editor.view!desktop$input(Float(4.5));
+	editor.view!desktop$input(4.5);
 	checks!check(editor.view!desktop$isOpen(), "a hidden view stays open");
-	editor.view!desktop$setHidden(Bool(false));
-	checks!check(editor.view!desktop$isDue(Float(5)), "a view that shows again needs a frame");
-	editor.view!desktop$input(Float(5));
-	checks!check(host!turnsVisible(first, Bool(true)), "the host's window shows the view again");
-	editor.view!desktop$setHidden(Bool(true));
+	editor.view!desktop$setHidden(false);
+	checks!check(editor.view!desktop$isDue(5.0), "a view that shows again needs a frame");
+	editor.view!desktop$input(5.0);
+	checks!check(host!turnsVisible(first, true), "the host's window shows the view again");
+	editor.view!desktop$setHidden(true);
 	editor.view!desktop$close();
 	editor.view!desktop$close();
 	checks!check(editor!leaves() and ~editor.view!desktop$isOpen(), "a closed view leaves the host's window");
 	checks!check(editor!open(small), "a closed view opens again");
-	checks!check(editor.view!desktop$input(Float(5.5)):gui$pointer().x.value == 0.0, "a view opened again forgets the pointer");
-	checks!check(editor!shows(small, Float(1.5), 150, 120), "a view that was hidden draws once it is opened again");
+	checks!check(editor.view!desktop$input(5.5):gui$pointer().x.value == 0.0, "a view opened again forgets the pointer");
+	checks!check(editor!shows(small, 1.5, 150, 120), "a view that was hidden draws once it is opened again");
 	editor.view!desktop$close();
 	checks!check(editor!open(small), "a closed view opens a third time");
-	checks!check(editor.view!desktop$input(~Float(2)):gui$delta() == 0.0, "the first input has no delta, whatever its time");
-	checks!check(editor.view!desktop$input(~Float(1.5)):gui$delta() == 0.5, "a clock may start below 0");
+	checks!check(editor.view!desktop$input(~2.0):gui$delta() == 0.0, "the first input has no delta, whatever its time");
+	checks!check(editor.view!desktop$input(~1.5):gui$delta() == 0.5, "a clock may start below 0");
 
 	// A host that destroys its window before it closes the view.
 	host!destroy(editor.parent);
 	editor.view!desktop$resize(large);
-	editor.view!desktop$setHidden(Bool(true));
-	editor.view!desktop$setHidden(Bool(false));
-	arrived Int = editor.view!desktop$input(Float(6)).events:size();
+	editor.view!desktop$setHidden(true);
+	editor.view!desktop$setHidden(false);
+	arrived Int = editor.view!desktop$input(6.0).events:size();
 	loop(100) {
 		(i);
 		if(editor.view!desktop$isOpen()) {
 			host!_wait();
-			arrived = arrived + editor.view!desktop$input(Float(6)).events:size();
+			arrived = arrived + editor.view!desktop$input(6.0).events:size();
 		}
 	}
 	checks!check(arrived == 0, "a view without its parent window has no events");
@@ -214,13 +214,13 @@ Unit?@primitives$String main(console @capabilities$Console, host Host, windows d
 	second!place(200, 150);
 	checks!check(second!open(small), "a view that lost its parent window opens in another");
 	// The window system's report of the size is still in the queue.
-	second.view!desktop$input(Float(7));
+	second.view!desktop$input(7.0);
 	second.view!desktop$resize(large);
 	// Sends the request for the new size too.
-	second.view!desktop$setHidden(Bool(false));
+	second.view!desktop$setHidden(false);
 	host!_wait();
 	host!destroy(second.parent);
-	checks!check(second.view!desktop$input(Float(8)).events:size() == 0 and second!draw(scene(large)), "a size reported before the end of the parent window does no harm");
+	checks!check(second.view!desktop$input(8.0).events:size() == 0 and second!draw(scene(large)), "a size reported before the end of the parent window does no harm");
 	checks!check(~second!open(small), "a view does not open in a window that is gone");
 	return checks:finish() ? report {
 		abort report;

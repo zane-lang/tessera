@@ -17,8 +17,8 @@ Hsv(color Color) {
 	high Float = math$max(color.red, math$max(color.green, color.blue));
 	low Float = math$min(color.red, math$min(color.green, color.blue));
 	range Float = high - low;
-	if(~(Float(0) < range)) {
-		return Hsv(Float(0), Float(0), high);
+	if(~(0.0 < range)) {
+		return Hsv(0.0, 0.0, high);
 	}
 	sixth Float = (color.red - color.green) / range + 4.0;
 	if(color.green == high) {
@@ -27,27 +27,27 @@ Hsv(color Color) {
 	if(color.red == high) {
 		sixth = (color.green - color.blue) / range;
 	}
-	if(sixth < Float(0)) {
+	if(sixth < 0.0) {
 		sixth = sixth + 6.0;
 	}
 	return Hsv(sixth / 6.0, range / high, high);
 }
 
 /// The colour with the opacity `a`.
-Color color(this Hsv, a Float) => Color(this:_channel(Float(5)), this:_channel(Float(3)), this:_channel(Float(1)), a);
+Color color(this Hsv, a Float) => Color(this:_channel(5.0), this:_channel(3.0), this:_channel(1.0), a);
 
 Float _channel(this Hsv, n Float) {
 	k Float = n + this.hue * 6.0;
 	k = k - math$floor(k / 6.0) * 6.0;
-	part Float = math$max(Float(0), math$min(Float(1), math$min(k, Float(4) - k)));
-	return this.value * (Float(1) - this.saturation * part);
+	part Float = math$max(0.0, math$min(1.0, math$min(k, 4.0 - k)));
+	return this.value * (1.0 - this.saturation * part);
 }
 
 /// The colour's red, green and blue as six hexadecimal digits after `#`, with
 /// two more for the opacity of a colour that is not opaque.
 String hex(this Color) {
 	all String = "#" + _hexByte(this.red) + _hexByte(this.green) + _hexByte(this.blue);
-	if(this.alpha < Float(1)) {
+	if(this.alpha < 1.0) {
 		return all + _hexByte(this.alpha);
 	}
 	return all;
@@ -56,7 +56,7 @@ String hex(this Color) {
 String _hexByte(part Float) {
 	byte Int = Int.truncate(math$floor(_part(part) * 255.0 + 0.5));
 	digits String("0123456789abcdef");
-	return digits:slice(byte / 16 + 1, Int(1)) + digits:slice(math$rem(byte, Int(16)) + 1, Int(1));
+	return digits:slice(byte / 16 + 1, 1) + digits:slice(math$rem(byte, 16) + 1, 1);
 }
 
 /// The colour that `text` names with 3, 6 or 8 hexadecimal digits, with or
@@ -66,12 +66,12 @@ Color Color.fromHex(text String, other Color) {
 	count Int = digits:byteCount();
 	if(digits:startsWith("#")) {
 		count = count - 1;
-		digits = digits:slice(Int(2), count);
+		digits = digits:slice(2, count);
 	}
 	values List[Int] = List(Int);
 	loop(count) {
 		(i);
-		values!push(String("0123456789abcdef"):indexOf(digits:slice(i, Int(1))) - 1);
+		values!push(String("0123456789abcdef"):indexOf(digits:slice(i, 1)) - 1);
 	}
 	in(values) {
 		(v);
@@ -80,12 +80,12 @@ Color Color.fromHex(text String, other Color) {
 		}
 	}
 	if(count == 3) {
-		return Color(_unit(values[1] * 17), _unit(values[2] * 17), _unit(values[3] * 17), Float(1));
+		return Color(_unit(values[1] * 17), _unit(values[2] * 17), _unit(values[3] * 17), 1.0);
 	}
 	if(~(count == 6) and ~(count == 8)) {
 		return other;
 	}
-	a Float = Float(1);
+	a Float(1);
 	if(count == 8) {
 		a = _unit(values[7] * 16 + values[8]);
 	}
@@ -139,40 +139,40 @@ Unit focus(this ColorPicker[S FieldStyle], focused Bool) mut {
 
 /// 200 logical pixels wide and as high as its parts, where the constraints
 /// allow it.
-Size size(this ColorPicker[S FieldStyle], c Constraints) => c:fit(Size(Px(Float(200)), Px(Float(130)) + this:_below()));
+Size size(this ColorPicker[S FieldStyle], c Constraints) => c:fit(Size(200, 130 + this:_below()));
 
 // The height of the parts below the surface.
 Px _below(this ColorPicker[S FieldStyle]) {
 	field Px = this._field:size(Constraints.loose(Size(unbounded, unbounded))).height;
 	if(this.fades) {
-		return field + Px(Float(48));
+		return field + 48;
 	}
-	return field + Px(Float(28));
+	return field + 28;
 }
 
 Drawn draw(this ColorPicker[S FieldStyle], size Size, input Input) mut {
-	height Px = _larger(Px(Float(0)), size.height - this:_below());
+	height Px = _larger(0, size.height - this:_below());
 	surface Rect = Rect(0, 0, size.width, height);
-	hues Rect = Rect(0, height + Px(Float(8)), size.width, 12);
-	opacities Rect = Rect(0, height + Px(Float(28)), size.width, 12);
-	fieldHeight Px = this:_below() - Px(Float(28));
+	hues Rect = Rect(0, height + 8, size.width, 12);
+	opacities Rect = Rect(0, height + 28, size.width, 12);
+	fieldHeight Px = this:_below() - 28;
 	if(this.fades) {
-		fieldHeight = fieldHeight - Px(Float(20));
+		fieldHeight = fieldHeight - 20;
 	}
-	field Rect = Rect(0, size.height - fieldHeight, size.width - fieldHeight - Px(Float(8)), fieldHeight);
+	field Rect = Rect(0, size.height - fieldHeight, size.width - fieldHeight - 8, fieldHeight);
 	sample Rect = Rect(size.width - fieldHeight, field.y, fieldHeight, fieldHeight);
 	old Color = this:color();
 	this._surface!update(surface, input);
 	this._hues!update(hues, input);
 	moved Bool = this._surface:_active() or this._hues:_active();
-	if(this._surface:_active() and Px(Float(0)) < height) {
+	if(this._surface:_active() and 0 < height) {
 		at Point = this._surface.at;
 		this._color.saturation = _part(at.x / size.width);
-		this._color.value = Float(1) - _part(at.y / height);
+		this._color.value = 1.0 - _part(at.y / height);
 	}
 	if(this._hues:_active()) {
 		// The two ends of the strip are the same red.
-		this._color.hue = math$min(Float(0.999), _part(this._hues.at.x / size.width));
+		this._color.hue = math$min(0.999, _part(this._hues.at.x / size.width));
 	}
 	if(this.fades) {
 		this._opacities!update(opacities, input);
@@ -199,14 +199,14 @@ Drawn draw(this ColorPicker[S FieldStyle], size Size, input Input) mut {
 		this._field.text = text;
 	}
 	this.changed = ~(this:color():_isSame(old));
-	pure Color = Hsv(this._color.hue, Float(1), Float(1)):color(Float(1));
-	white Color = Color(Float(1), Float(1), Float(1), Float(1));
-	black Color = Color(Float(0), Float(0), Float(0), Float(1));
+	pure Color = Hsv(this._color.hue, 1.0, 1.0):color(1.0);
+	white Color = Color(1.0, 1.0, 1.0, 1.0);
+	black Color = Color(0.0, 0.0, 0.0, 1.0);
 	d Drawn();
 	d!cursor(surface, Cursor.cross);
 	d!rect(surface, Paint.linear(Point(0, 0), Point(size.width, 0), white, pure));
-	d!rect(surface, Paint.linear(Point(0, 0), Point(0, height), black:fade(Float(0)), black));
-	mark Point = Point(size.width * this._color.saturation, height * (Float(1) - this._color.value));
+	d!rect(surface, Paint.linear(Point(0, 0), Point(0, height), black:fade(0.0), black));
+	mark Point = Point(size.width * this._color.saturation, height * (1.0 - this._color.value));
 	opaque Color = this:color();
 	opaque.alpha = Float(1);
 	pointer Drawn();
@@ -215,27 +215,27 @@ Drawn draw(this ColorPicker[S FieldStyle], size Size, input Input) mut {
 	d!add(surface, pointer);
 	loop(6) {
 		(i);
-		part Px = size.width / Float(6);
+		part Px = size.width / 6.0;
 		x Px = part * Float(i - 1);
-		first Color = Hsv(Float(i - 1) / 6.0, Float(1), Float(1)):color(Float(1));
-		last Color = Hsv(Float(i) / 6.0, Float(1), Float(1)):color(Float(1));
+		first Color = Hsv(Float(i - 1) / 6.0, 1.0, 1.0):color(1.0);
+		last Color = Hsv(Float(i) / 6.0, 1.0, 1.0):color(1.0);
 		// Each part runs on below the next part, so no seam shows between them.
 		d!rect(Rect(x, hues.y, size.width - x, hues.height), Paint.linear(Point(x, 0), Point(x + part, 0), first, last));
 	}
 	d!_marker(hues, this._color.hue);
 	if(this.fades) {
 		// Squares of two greys show through a colour that is not opaque.
-		square Px = opacities.height / Float(2);
-		light Color = Color(Float(0.8), Float(0.8), Float(0.8), Float(1));
+		square Px = opacities.height / 2.0;
+		light Color = Color(0.8, 0.8, 0.8, 1.0);
 		d!rect(opacities, light);
 		grid Drawn();
 		loop(Int.truncate(math$ceil(size.width / square))) {
 			(i);
-			row Int = math$rem(i, Int(2));
-			grid!rect(Rect(square * Float(i - 1), square * Float(row), square, square), Color(Float(0.5), Float(0.5), Float(0.5), Float(1)));
+			row Int = math$rem(i, 2);
+			grid!rect(Rect(square * Float(i - 1), square * Float(row), square, square), Color(0.5, 0.5, 0.5, 1.0));
 		}
 		d!add(opacities, grid);
-		d!rect(opacities, Paint.linear(Point(0, 0), Point(size.width, 0), opaque:fade(Float(0)), opaque));
+		d!rect(opacities, Paint.linear(Point(0, 0), Point(size.width, 0), opaque:fade(0.0), opaque));
 		d!_marker(opacities, this._opacity);
 	}
 	d!add(field, child);
@@ -248,9 +248,9 @@ Bool _active(this Draggable) => this.started or this.dragging or this.ended;
 
 // The marker of a strip of colours at `value`.
 Unit _marker(this Drawn, r Rect, value Float) mut {
-	x Px = _larger(r.x, _smaller(r.x + r.width * value, r.x + r.width) - Px(Float(2)));
-	this!rect(Rect(x - Px(Float(1)), r.y - Px(Float(2)), 6, r.height + Px(Float(4))), Color(Float(0), Float(0), Float(0), Float(0.5)));
-	return this!rect(Rect(x, r.y - Px(Float(1)), 4, r.height + Px(Float(2))), Color(Float(1), Float(1), Float(1), Float(1)));
+	x Px = _larger(r.x, _smaller(r.x + r.width * value, r.x + r.width) - 2);
+	this!rect(Rect(x - 1, r.y - 2, 6, r.height + 4), Color(0.0, 0.0, 0.0, 0.5));
+	return this!rect(Rect(x, r.y - 1, 4, r.height + 2), Color(1.0, 1.0, 1.0, 1.0));
 }
 
 /// A day of the Gregorian calendar.
@@ -270,7 +270,7 @@ Bool <(left Date, right Date) => left.year * 512 + left.month * 32 + left.day < 
 Int daysInMonth(this Date) {
 	if(this.month == 2) {
 		year Int = this.year;
-		leap Bool = math$rem(year, Int(4)) == 0 and (~(math$rem(year, Int(100)) == 0) or math$rem(year, Int(400)) == 0);
+		leap Bool = math$rem(year, 4) == 0 and (~(math$rem(year, 100) == 0) or math$rem(year, 400) == 0);
 		if(leap) {
 			return Int(29);
 		}
@@ -292,13 +292,13 @@ Int weekday(this Date) {
 		year = year - 1;
 	}
 	days Int = 365 * year + year / 4 - year / 100 + year / 400 + (153 * month + 2) / 5 + this.day;
-	return math$mod(days + 1, Int(7)) + 1;
+	return math$mod(days + 1, 7) + 1;
 }
 
 /// The date `count` months later, on the last day of a shorter month.
 Date plusMonths(this Date, count Int) {
 	months Int = this.year * 12 + this.month - 1 + count;
-	date Date = Date(months / 12, math$rem(months, Int(12)) + 1, Int(1));
+	date Date = Date(months / 12, math$rem(months, 12) + 1, 1);
 	date.day = math$min(this.day, date:daysInMonth());
 	return date;
 }
@@ -307,11 +307,11 @@ Date plusMonths(this Date, count Int) {
 Date plusDays(this Date, count Int) {
 	day Int = this.day + count;
 	if(day < 1) {
-		before Date = Date(this.year, this.month, Int(1)):plusMonths(~Int(1));
+		before Date = Date(this.year, this.month, 1):plusMonths(~1);
 		return Date(before.year, before.month, before:daysInMonth()):plusDays(day);
 	}
 	if(this:daysInMonth() < day) {
-		return Date(this.year, this.month, Int(1)):plusMonths(Int(1)):plusDays(day - this:daysInMonth() - 1);
+		return Date(this.year, this.month, 1):plusMonths(1):plusDays(day - this:daysInMonth() - 1);
 	}
 	return Date(this.year, this.month, day);
 }
@@ -338,8 +338,8 @@ DatePicker[S](date Date, style S RowStyle) => init{
 	style;
 	focused = Bool(false);
 	changed = Bool(false);
-	months = List([String("January"), String("February"), String("March"), String("April"), String("May"), String("June"), String("July"), String("August"), String("September"), String("October"), String("November"), String("December")]);
-	weekdays = List([String("Mo"), String("Tu"), String("We"), String("Th"), String("Fr"), String("Sa"), String("Su")]);
+	months = List(["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], String);
+	weekdays = List(["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"], String);
 	firstWeekday = Int(1);
 	_shown = date;
 }
@@ -356,13 +356,13 @@ Unit show(this DatePicker[S RowStyle], date Date) mut {
 /// days.
 Size size(this DatePicker[S RowStyle], c Constraints) {
 	cell Size = this:_cell();
-	return c:fit(Size(cell.width * Float(7), cell.height * Float(8)));
+	return c:fit(Size(cell.width * 7.0, cell.height * 8.0));
 }
 
 Size _cell(this DatePicker[S RowStyle]) {
 	run TextRun = this.style:text("00", unbounded);
-	height Px = run.lineHeight + Px(Float(8));
-	return Size(_larger(height, run.size.width + Px(Float(12))), height);
+	height Px = run.lineHeight + 8;
+	return Size(_larger(height, run.size.width + 12), height);
 }
 
 Drawn draw(this DatePicker[S RowStyle], size Size, input Input) mut {
@@ -370,17 +370,17 @@ Drawn draw(this DatePicker[S RowStyle], size Size, input Input) mut {
 	if(input:pressed()) {
 		this.focused = input:pressedIn(Rect(0, 0, size));
 	}
-	cell Size = Size(size.width / Float(7), size.height / Float(8));
+	cell Size = Size(size.width / 7.0, size.height / 8.0);
 	back Rect = Rect(0, 0, cell);
 	next Rect = Rect(size.width - cell.width, 0, cell);
 	shown Date = this._shown;
 	if(input:pressedIn(back)) {
-		shown = shown:plusMonths(~Int(1));
+		shown = shown:plusMonths(~1);
 	}
 	if(input:pressedIn(next)) {
-		shown = shown:plusMonths(Int(1));
+		shown = shown:plusMonths(1);
 	}
-	by Int = Int(0);
+	by Int(0);
 	if(this.focused) {
 		by = _daysOf(input);
 	}
@@ -393,20 +393,20 @@ Drawn draw(this DatePicker[S RowStyle], size Size, input Input) mut {
 	d!_cell(this.style, Symbol.right, next, State{ hovered = input:over(next); });
 	title TextRun = this.style:text(this.months[shown.month] + " " + String(shown.year), unbounded);
 	d!text(title, _centered(title.size, Box{}, Size(size.width, cell.height)), this.style:ink(State{}));
-	first Date = Date(shown.year, shown.month, Int(1));
-	lead Int = math$mod(first:weekday() - this.firstWeekday, Int(7));
+	first Date = Date(shown.year, shown.month, 1);
+	lead Int = math$mod(first:weekday() - this.firstWeekday, 7);
 	loop(7) {
 		(i);
-		name String = this.weekdays[math$mod(this.firstWeekday + i - 2, Int(7)) + 1];
+		name String = this.weekdays[math$mod(this.firstWeekday + i - 2, 7) + 1];
 		run TextRun = this.style:text(name, unbounded);
 		at Point = _centered(run.size, Box{}, cell);
-		d!text(run, at + Point(cell.width * Float(i - 1), cell.height), this.style:ink(State{}):fade(Float(0.6)));
+		d!text(run, at + Point(cell.width * Float(i - 1), cell.height), this.style:ink(State{}):fade(0.6));
 	}
 	loop(first:daysInMonth()) {
 		(day);
 		place Int = lead + day - 1;
 		date Date = Date(shown.year, shown.month, day);
-		r Rect = Rect(cell.width * Float(math$rem(place, Int(7))), cell.height * Float(place / 7 + 2), cell);
+		r Rect = Rect(cell.width * Float(math$rem(place, 7)), cell.height * Float(place / 7 + 2), cell);
 		if(input:pressedIn(r)) {
 			this.date = date;
 		}
@@ -424,7 +424,7 @@ Drawn draw(this DatePicker[S RowStyle], size Size, input Input) mut {
 
 // The days that the arrow keys of a frame move by.
 Int _daysOf(input Input) {
-	days Int = Int(0);
+	days Int(0);
 	if(input:wentDown(KeyPress.left)) {
 		days = days - 1;
 	}

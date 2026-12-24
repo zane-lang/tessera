@@ -5,7 +5,7 @@ import std.math;
 import gui;
 import plot$;
 
-Bool close(a Float, b Float) => math$abs(a - b) < 0.000001 * math$max(Float(1), math$abs(b));
+Bool close(a Float, b Float) => math$abs(a - b) < 0.000001 * math$max(1.0, math$abs(b));
 
 String joined(ticks List[Tick]) {
 	out String("");
@@ -19,55 +19,55 @@ String joined(ticks List[Tick]) {
 Unit same(this Checks, actual String, expected String) mut => this!check(actual == expected, "expected " + expected + " and got " + actual);
 
 Unit ranges(this Checks) mut {
-	r Range = Range.empty:with(Float(3)):with(missing):with(Float(1));
+	r Range = Range.empty:with(3.0):with(missing):with(1.0);
 	this!check(Range.empty:isEmpty() and ~r:isEmpty(), "a range with a value is not empty");
-	this!check(r == Range(Float(1), Float(3)), "a range grows to its values and skips missing ones");
-	this!check(r:contains(Float(3)) and ~r:contains(Float(3.1)) and ~r:contains(missing), "a range holds its ends and no missing value");
-	parts List[Range] = extremes(List([Float(5), Float(1), Float(4), Float(9)]), Float(0), Float(1), Int(2));
-	this!check(parts[1] == Range(Float(1), Float(5)) and parts[2] == Range(Float(4), Float(9)), "extremes keeps the lowest and the highest value of each part");
+	this!check(r == Range(1.0, 3.0), "a range grows to its values and skips missing ones");
+	this!check(r:contains(3.0) and ~r:contains(3.1) and ~r:contains(missing), "a range holds its ends and no missing value");
+	parts List[Range] = extremes(List([5.0, 1.0, 4.0, 9.0], Float), 0.0, 1.0, 2);
+	this!check(parts[1] == Range(1.0, 5.0) and parts[2] == Range(4.0, 9.0), "extremes keeps the lowest and the highest value of each part");
 	return Unit();
 }
 
 Unit linearTicks(this Checks) mut {
-	this!same(joined(Axis.linear("", Range(Float(0), Float(10))):ticks(Int(5))), "|0|2|4|6|8|10");
-	this!same(joined(Axis.linear("", Range(~Float(0.25), Float(0.25))):ticks(Int(5))), "|-0.2|-0.1|0.0|0.1|0.2");
-	this!same(Axis.linear("", Range(Float(0), Float(10))):text(Float(3.14159)), "3.14");
+	this!same(joined(Axis.linear("", Range(0.0, 10.0)):ticks(5)), "|0|2|4|6|8|10");
+	this!same(joined(Axis.linear("", Range(~0.25, 0.25)):ticks(5)), "|-0.2|-0.1|0.0|0.1|0.2");
+	this!same(Axis.linear("", Range(0.0, 10.0)):text(3.14159), "3.14");
 	return Unit();
 }
 
 Unit otherTicks(this Checks) mut {
-	this!same(joined(Axis.logarithmic("", Range(Float(1), Float(1000))):ticks(Int(4))), "|1|10|100|1000");
-	this!same(joined(Axis.time("", Range(Float(0), Float(86400))):ticks(Int(4))), "|1 Jan|06:00|12:00|18:00|2 Jan");
-	this!same(joined(Axis.logarithmic("", Range(Float(1), Float(10))):ticks(Int(4))), "|1|2|5|10");
-	this!same(joined(Axis.logarithmic("", Range(Float(3), Float(9))):ticks(Int(3))), "|4|6|8");
-	this!same(Axis.time("", Range(Float(0), Float(10))):text(Float(59.9996)), "00:01:00.000");
-	names Axis = Axis.categories("", List([String("a"), String("b"), String("c")]));
-	this!same(joined(names:ticks(Int(1))), "|a|b|c");
+	this!same(joined(Axis.logarithmic("", Range(1.0, 1000.0)):ticks(4)), "|1|10|100|1000");
+	this!same(joined(Axis.time("", Range(0.0, 86400.0)):ticks(4)), "|1 Jan|06:00|12:00|18:00|2 Jan");
+	this!same(joined(Axis.logarithmic("", Range(1.0, 10.0)):ticks(4)), "|1|2|5|10");
+	this!same(joined(Axis.logarithmic("", Range(3.0, 9.0)):ticks(3)), "|4|6|8");
+	this!same(Axis.time("", Range(0.0, 10.0)):text(59.9996), "00:01:00.000");
+	names Axis = Axis.categories("", ["a", "b", "c"]);
+	this!same(joined(names:ticks(1)), "|a|b|c");
 	return Unit();
 }
 
 Unit axisMoves(this Checks) mut {
-	x Axis = Axis.logarithmic("", Range(Float(1), Float(100)));
-	this!check(close(x:position(Float(10)), Float(0.5)) and close(x:value(Float(0.5)), Float(10)), "a logarithmic axis has 10 between 1 and 100");
-	this!check(~(x:position(Float(0)) == x:position(Float(0))), "a logarithmic axis has no place for 0");
+	x Axis = Axis.logarithmic("", Range(1.0, 100.0));
+	this!check(close(x:position(10.0), 0.5) and close(x:value(0.5), 10.0), "a logarithmic axis has 10 between 1 and 100");
+	this!check(~(x:position(0.0) == x:position(0.0)), "a logarithmic axis has no place for 0");
 	return Unit();
 }
 
 Unit pushes(this Checks) mut {
-	s Series = Series.samples(List([Float(1), Float(2), Float(3)]), Float(0), Float(2));
+	s Series = Series.samples([1.0, 2.0, 3.0], 0.0, 2.0);
 	s.keep = Int(3);
 	loop(1000) {
 		(i);
 		s!push(Float(i + 3));
 	}
-	this!check(s:count() == 3 and s:y(Int(1)) == Float(1001) and s:y(Int(3)) == Float(1003), "a series keeps its last values");
-	this!check(close(s:x(Int(3)), Float(1002)), "a kept value keeps its x coordinate");
+	this!check(s:count() == 3 and s:y(1) == 1001.0 and s:y(3) == 1003.0, "a series keeps its last values");
+	this!check(close(s:x(3), 1002.0), "a kept value keeps its x coordinate");
 	p Series = Series.points(List(Datum));
-	p!push(Float(1), Float(5));
-	p!push(Float(2), Float(6));
-	p!push(Float(4), Float(7));
-	p!move(Int(2), Float(9), Float(0));
-	this!check(p:x(Int(2)) == Float(4) and p:y(Int(2)) == Float(0), "a moved point stays between its neighbours");
+	p!push(1.0, 5.0);
+	p!push(2.0, 6.0);
+	p!push(4.0, 7.0);
+	p!move(2, 9.0, 0.0);
+	this!check(p:x(2) == 4.0 and p:y(2) == 0.0, "a moved point stays between its neighbours");
 	return Unit();
 }
 
@@ -75,40 +75,40 @@ Unit pushes(this Checks) mut {
 Int partsOf(plot Plot[ChartStyle]) {
 	copy Plot[ChartStyle] = plot;
 	d gui$Drawn = copy!draw(gui$Size(400, 300), still());
-	return d:gui$primitives(Float(1)):size();
+	return d:gui$primitives(1.0):size();
 }
 
-gui$Input still() => gui$Input(gui$Point(~10, ~10), List(gui$Event), Float(0), Float(0));
+gui$Input still() => gui$Input(gui$Point(~10, ~10), List(gui$Event), 0.0, 0.0);
 
 Unit functions(this Checks) mut {
-	line Series = Series.function(Float(x Float, p List[Float]) => p[1] + p[2] * x, List([Float(1), Float(2)]));
-	this!check(line:at(Float(3)) == Float(7), "a function reads its parameters");
-	line!setParameters(List([Float(0), Float(1)]));
-	this!check(line:at(Float(3)) == Float(3), "a function reads its new parameters");
-	tangent Plot[ChartStyle] = Plot.function(Float(x Float) => math$sin(x) / math$cos(x), Range(~Float(6), Float(6)));
+	line Series = Series.function(Float(x Float, p List[Float]) => p[1] + p[2] * x, [1.0, 2.0]);
+	this!check(line:at(3.0) == 7.0, "a function reads its parameters");
+	line!setParameters([0.0, 1.0]);
+	this!check(line:at(3.0) == 3.0, "a function reads its new parameters");
+	tangent Plot[ChartStyle] = Plot.function(Float(x Float) => math$sin(x) / math$cos(x), Range(~6.0, 6.0));
 	tangent.title = String("tan x");
 	this!golden("tangent", tangent:rendered());
-	jumps Plot[ChartStyle] = Plot.function(Float(x Float) => math$floor(x), Range(Float(0), Float(5)));
+	jumps Plot[ChartStyle] = Plot.function(Float(x Float) => math$floor(x), Range(0.0, 5.0));
 	this!golden("function-steps", jumps:rendered());
-	fast Plot[ChartStyle] = Plot.function(Float(x Float) => math$sin(1.0 / x), Range(~Float(0.2), Float(0.2)));
+	fast Plot[ChartStyle] = Plot.function(Float(x Float) => math$sin(1.0 / x), Range(~0.2, 0.2));
 	this!golden("function-fast", fast:rendered());
 	return Unit();
 }
 
 Unit statistics(this Checks) mut {
-	h Series = Series.histogram(List([Float(0), Float(1), Float(1.5), Float(4), missing]), Int(4));
-	this!check(h:count() == 4 and h:y(Int(1)) == Float(1) and h:y(Int(2)) == Float(2) and h:y(Int(3)) == Float(0) and h:y(Int(4)) == Float(1), "a histogram counts the values of each interval");
-	this!check(close(h:x(Int(1)), Float(0.5)), "the middle of an interval is its x coordinate");
-	b Series = Series.boxes(List([List([Float(1), Float(2), Float(3), Float(4), Float(5), Float(40)])]));
-	this!check(close(b:y(Int(1)), Float(3.5)), "a box shows the median");
+	h Series = Series.histogram([Float(0), Float(1), Float(1.5), Float(4), missing], 4);
+	this!check(h:count() == 4 and h:y(1) == 1.0 and h:y(2) == 2.0 and h:y(3) == 0.0 and h:y(4) == 1.0, "a histogram counts the values of each interval");
+	this!check(close(h:x(1), 0.5), "the middle of an interval is its x coordinate");
+	b Series = Series.boxes([List([1.0, 2.0, 3.0, 4.0, 5.0, 40.0], Float)]);
+	this!check(close(b:y(1), 3.5), "a box shows the median");
 	return Unit();
 }
 
 // Whether a line of the plot runs neither along a row nor along a column.
 Bool slanted(p Plot[ChartStyle]) {
 	copy Plot[ChartStyle] = p;
-	found Bool = Bool(false);
-	in(copy!draw(frame(), still()):gui$primitives(Float(1))) {
+	found Bool(false);
+	in(copy!draw(frame(), still()):gui$primitives(1.0)) {
 		(part);
 		if(part.shape == gui$Primitive.line and 1.0 < math$abs(part.x1 - part.x0) and 1.0 < math$abs(part.y1 - part.y0)) {
 			found = Bool(true);
@@ -124,18 +124,18 @@ Unit reduction(this Checks) mut {
 		values!push(math$sin(Float(i) / 500.0));
 	}
 	values[50000] = Float(5);
-	big Plot[ChartStyle] = Plot(List([Series.samples(values)]));
+	big Plot[ChartStyle] = Plot([Series.samples(values)]);
 	this!check(partsOf(big) < 2500, "a line of 100000 points draws few primitives");
 	// Many points close together, and then a wide gap.
-	xs List[Float] = table(Int(5000), Float(i Float) => i / 5000.0);
-	ys List[Float] = table(Int(5000), Float(i Float) => i * 0.0);
-	xs!push(Float(10));
-	ys!push(Float(5));
-	this!check(~slanted(Plot(List([Series.points(xs, ys):stepped()]))), "a reduced line in steps has no slanted segment");
-	rows Series = Series.heatmap(List([Float(1), Float(2), Float(3)]), Int(2), Range(Float(0), Float(2)), Range(Float(0), Float(4)));
-	grid Plot[ChartStyle] = Plot(List([rows]));
+	xs List[Float] = table(5000, Float(i Float) => i / 5000.0);
+	ys List[Float] = table(5000, Float(i Float) => i * 0.0);
+	xs!push(10.0);
+	ys!push(5.0);
+	this!check(~slanted(Plot([Series.points(xs, ys):stepped()])), "a reduced line in steps has no slanted segment");
+	rows Series = Series.heatmap([1.0, 2.0, 3.0], 2, Range(0.0, 2.0), Range(0.0, 4.0));
+	grid Plot[ChartStyle] = Plot([rows]);
 	grid!draw(frame(), still());
 	this!check(grid.y.range.to < 5.0, "an incomplete last row stays in the range of a heatmap");
-	this!check(Series.heatmap(List([missing]), Int(1)):centered(Float(0)).levels:isEmpty(), "a heatmap without values has no levels");
+	this!check(Series.heatmap([missing], 1):centered(0.0).levels:isEmpty(), "a heatmap without values has no levels");
 	return Unit();
 }

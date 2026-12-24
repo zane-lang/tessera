@@ -30,7 +30,7 @@ type Tree[S ListStyle] = struct {
 	_bar ScrollBar[S];
 }
 
-Tree[S](rows List[TreeRow], chosen Int, style S ListStyle) => init{ rows; chosen; style; focused = Bool(false); changed = Bool(false); opened = Int(0); _bar = ScrollBar(style, Bool(true)); }
+Tree[S](rows List[TreeRow], chosen Int, style S ListStyle) => init{ rows; chosen; style; focused = Bool(false); changed = Bool(false); opened = Int(0); _bar = ScrollBar(style, true); }
 Tree[DefaultStyle](rows List[TreeRow], chosen Int) => Tree(rows, chosen, DefaultStyle());
 
 /// Whether rows are nested in the row number `row`.
@@ -44,7 +44,7 @@ Bool hasRows(this Tree[S ListStyle], row Int) {
 // The numbers of the rows that no closed row hides.
 List[Int] _shownRows(this Tree[S ListStyle]) {
 	shown List[Int] = List(Int);
-	hidden Int = Int(1000000);
+	hidden Int(1000000);
 	loop(this.rows:size()) {
 		(i);
 		row TreeRow = this.rows[i];
@@ -75,7 +75,7 @@ Size size(this Tree[S ListStyle], c Constraints) {
 // The distance from the left edge to the caption of `row`.
 Px _indent(this Tree[S ListStyle], row TreeRow) {
 	line Px = this.style:text("", unbounded).lineHeight;
-	return this.style:row(State{}).padding.left + line * Float(row.depth) + line + Px(Float(4));
+	return this.style:row(State{}).padding.left + line * Float(row.depth) + line + 4;
 }
 
 Drawn draw(this Tree[S ListStyle], size Size, input Input) mut {
@@ -104,7 +104,7 @@ Drawn draw(this Tree[S ListStyle], size Size, input Input) mut {
 	loop(range.first, range.last) {
 		(i);
 		row TreeRow = this.rows[shown[i]];
-		r Rect = Rect(Px(Float(0)), height * Float(i - 1) - this._bar.offset, size.width, height);
+		r Rect = Rect(0, height * Float(i - 1) - this._bar.offset, size.width, height);
 		state State{ hovered = i == hit; on = shown[i] == this.chosen; focused = this.focused; }
 		box Box = this.style:row(state);
 		run TextRun = this.style:text(row.caption, unbounded);
@@ -117,7 +117,7 @@ Drawn draw(this Tree[S ListStyle], size Size, input Input) mut {
 			if(row.open) {
 				symbol = Symbol.down;
 			}
-			line!symbol(symbol, Rect(x - run.lineHeight - Px(Float(4)), y, run.lineHeight, run.lineHeight), this.style:ink(state));
+			line!symbol(symbol, Rect(x - run.lineHeight - 4, y, run.lineHeight, run.lineHeight), this.style:ink(state));
 		}
 		line!text(run, Point(x, y), this.style:ink(state));
 		d!add(r, line);
@@ -150,7 +150,7 @@ Unit _pressed(this Tree[S ListStyle], k KeyPress, height Px) mut {
 		return Unit();
 	}
 	shown List[Int] = this:_shownRows();
-	at Int = Int(0);
+	at Int(0);
 	loop(shown:size()) {
 		(i);
 		if(shown[i] == this.chosen) {
@@ -229,12 +229,12 @@ type Table[C CellSet, S ListStyle] = struct {
 	_resize Draggable;
 }
 
-Table[C, S](cells C CellSet, columns List[TableColumn], style S ListStyle) => init{ cells; columns; chosen = Int(0); style; focused = Bool(false); changed = Bool(false); opened = Int(0); sortedBy = Int(0); falling = Bool(false); reordered = Bool(false); _bar = ScrollBar(style, Bool(true)); _sizing = Int(0); _resize = Draggable(); }
+Table[C, S](cells C CellSet, columns List[TableColumn], style S ListStyle) => init{ cells; columns; chosen = Int(0); style; focused = Bool(false); changed = Bool(false); opened = Int(0); sortedBy = Int(0); falling = Bool(false); reordered = Bool(false); _bar = ScrollBar(style, true); _sizing = Int(0); _resize = Draggable(); }
 Table[C, DefaultStyle](cells C CellSet, columns List[TableColumn]) => Table(cells, columns, DefaultStyle());
 
 /// The width of the columns, and the height of the headings and all rows.
 Size size(this Table[C CellSet, S ListStyle], c Constraints) {
-	width Px = Px(Float(10));
+	width Px(10);
 	in(this.columns) {
 		(column);
 		width = width + column.width;
@@ -248,7 +248,7 @@ Drawn draw(this Table[C CellSet, S ListStyle], size Size, input Input) mut {
 	before Int = this.chosen;
 	this.opened = Int(0);
 	this.reordered = Bool(false);
-	view Rect = Rect(0, height, size.width, _larger(Px(Float(0)), size.height - height));
+	view Rect = Rect(0, height, size.width, _larger(0, size.height - height));
 	if(input:pressed()) {
 		this.focused = input:pressedIn(Rect(0, 0, size));
 	}
@@ -281,7 +281,7 @@ Drawn draw(this Table[C CellSet, S ListStyle], size Size, input Input) mut {
 	range _Rows = _visible(this._bar, height, count);
 	loop(range.first, range.last) {
 		(i);
-		r Rect = Rect(Px(Float(0)), height * Float(i - 1) - this._bar.offset, size.width, height);
+		r Rect = Rect(0, height * Float(i - 1) - this._bar.offset, size.width, height);
 		state State{ hovered = i == hit; on = i == this.chosen; focused = this.focused; }
 		body!add(r, this:_row(i, r:size(), state));
 	}
@@ -316,7 +316,7 @@ Drawn _row(this Table[C CellSet, S ListStyle], row Int, size Size, state State) 
 	box Box = this.style:row(state);
 	d Drawn();
 	d!box(Rect(0, 0, size), box);
-	x Px = Px(Float(0));
+	x Px(0);
 	loop(this.columns:size()) {
 		(i);
 		column TableColumn = this.columns[i];
@@ -332,11 +332,11 @@ Drawn _row(this Table[C CellSet, S ListStyle], row Int, size Size, state State) 
 // `text` on one line, cut with an ellipsis at `width`.
 TextRun _shortened(style S TextStyle, text String, width Px) {
 	run TextRun = style:text(text, unbounded);
-	cut Int = run:cutAt(Int(1), width, style:text("…", unbounded).size.width);
+	cut Int = run:cutAt(1, width, style:text("…", unbounded).size.width);
 	if(cut == text:byteCount()) {
 		return run;
 	}
-	return style:text(text:slice(Int(1), cut) + "…", unbounded);
+	return style:text(text:slice(1, cut) + "…", unbounded);
 }
 
 Drawn _headings(this Table[C CellSet, S ListStyle], size Size, input Input) mut {
@@ -346,12 +346,12 @@ Drawn _headings(this Table[C CellSet, S ListStyle], size Size, input Input) mut 
 		this._sizing = Int(0);
 		this._resize = Draggable();
 	}
-	x Px = Px(Float(0));
+	x Px(0);
 	pressed Rect = Rect(0, 0, 0, 0);
 	loop(this.columns:size()) {
 		(i);
 		x = x + this.columns[i].width;
-		edge Rect = Rect(x - Px(Float(4)), 0, 8, size.height);
+		edge Rect = Rect(x - 4, 0, 8, size.height);
 		if(input:pressedIn(edge)) {
 			pressed = edge;
 			this._sizing = i;
@@ -360,15 +360,15 @@ Drawn _headings(this Table[C CellSet, S ListStyle], size Size, input Input) mut 
 	this._resize!update(pressed, input);
 	sizing Int = this._sizing;
 	if(0 < sizing) {
-		width Px = _larger(Px(Float(24)), this.columns[sizing].width + this._resize.moved.x);
+		width Px = _larger(24, this.columns[sizing].width + this._resize.moved.x);
 		this.columns[sizing].width = width;
 	}
-	x = Px(Float(0));
+	x = Px(0);
 	loop(this.columns:size()) {
 		(i);
 		column TableColumn = this.columns[i];
 		r Rect = Rect(x, 0, column.width, size.height);
-		edge Rect = Rect(x + column.width - Px(Float(4)), 0, 8, size.height);
+		edge Rect = Rect(x + column.width - 4, 0, 8, size.height);
 		beside Input = input:outside(edge);
 		if(sizing == 0 and column.sorts and input:pressedIn(r)) {
 			this!_sort(i);
@@ -378,7 +378,7 @@ Drawn _headings(this Table[C CellSet, S ListStyle], size Size, input Input) mut 
 		inner Rect = box:inner(r:size());
 		d!box(r, box);
 		cell Drawn();
-		side Px = Px(Float(0));
+		side Px(0);
 		if(this.sortedBy == i) {
 			side = inner.height;
 			symbol Symbol = Symbol.up;
@@ -387,14 +387,14 @@ Drawn _headings(this Table[C CellSet, S ListStyle], size Size, input Input) mut 
 			}
 			cell!symbol(symbol, Rect(inner.width - side, 0, side, side), this.style:ink(state));
 		}
-		room Px = _larger(Px(Float(0)), inner.width - side);
-		cell!text(_shortened(this.style, column.title, room):aligned(room, column.align), Point(0, 0), this.style:ink(state):fade(Float(0.7)));
+		room Px = _larger(0, inner.width - side);
+		cell!text(_shortened(this.style, column.title, room):aligned(room, column.align), Point(0, 0), this.style:ink(state):fade(0.7));
 		d!add(Rect(x + inner.x, inner.y, inner:size()), cell);
 		x = x + column.width;
-		d!rect(Rect(x - Px(Float(1)), size.height * Float(0.25), 1, size.height * Float(0.5)), this.style:track(State{}));
+		d!rect(Rect(x - 1, size.height * 0.25, 1, size.height * 0.5), this.style:track(State{}));
 		d!cursor(edge, Cursor.leftRight);
 	}
-	d!rect(Rect(0, size.height - Px(Float(1)), size.width, 1), this.style:track(State{}));
+	d!rect(Rect(0, size.height - 1, size.width, 1), this.style:track(State{}));
 	if(~this._resize.dragging) {
 		this._sizing = Int(0);
 	}
@@ -433,7 +433,7 @@ type Reorder[P RowSet, S LineStyle] = struct {
 	_by Px;
 }
 
-Reorder[P, S](rows P RowSet, rowHeight Px, style S LineStyle) => init{ rows; rowHeight; style; moved = Bool(false); from = Int(0); to = Int(0); _drag = Draggable(); _row = Int(0); _by = Px(Float(0)); }
+Reorder[P, S](rows P RowSet, rowHeight Px, style S LineStyle) => init{ rows; rowHeight; style; moved = Bool(false); from = Int(0); to = Int(0); _drag = Draggable(); _row = Int(0); _by = Px(0); }
 Reorder[P, DefaultStyle](rows P RowSet, rowHeight Px) => Reorder(rows, rowHeight, DefaultStyle());
 
 /// Moves the element number `from` of a list to the number `to`, as a program
@@ -458,7 +458,7 @@ Drawn draw(this Reorder[P RowSet, S LineStyle], size Size, input Input) mut {
 	drag Draggable = this._drag;
 	if(drag.started) {
 		this._row = _rowOf(drag.at.y - drag.moved.y, height, count);
-		this._by = Px(Float(0));
+		this._by = Px(0);
 	}
 	// The program may have removed the row.
 	if(count < this._row) {
@@ -467,10 +467,10 @@ Drawn draw(this Reorder[P RowSet, S LineStyle], size Size, input Input) mut {
 	this._by = this._by + drag.moved.y;
 	by Px = this._by;
 	row Int = this._row;
-	lifted Bool = 0 < row and (Px(Float(4)) <= by or by <= Px(~Float(4)));
+	lifted Bool = 0 < row and (4 <= by or by <= ~4.0);
 	target Int = row;
 	if(lifted) {
-		target = math$max(Int(1), math$min(count, row + Int.truncate(math$floor(by / height + 0.5))));
+		target = math$max(1, math$min(count, row + Int.truncate(math$floor(by / height + 0.5))));
 	}
 	if(drag.ended) {
 		if(lifted and ~(target == row)) {
@@ -486,7 +486,7 @@ Drawn draw(this Reorder[P RowSet, S LineStyle], size Size, input Input) mut {
 	loop(count) {
 		(i);
 		r Rect = Rect(0, height * Float(i - 1), size.width, height);
-		opacity Float = Float(1);
+		opacity Float(1);
 		if(shows and i == row) {
 			opacity = Float(0.3);
 		}
@@ -502,8 +502,8 @@ Drawn draw(this Reorder[P RowSet, S LineStyle], size Size, input Input) mut {
 			y = y + height;
 		}
 		r Rect = Rect(0, height * Float(row - 1) + by, size.width, height);
-		d!add(r, held, Float(0.8));
-		d!rect(Rect(0, y - Px(Float(1)), size.width, 2), this.style:line());
+		d!add(r, held, 0.8);
+		d!rect(Rect(0, y - 1, size.width, 2), this.style:line());
 		d!cursor(input:window(), Cursor.upDown);
 	}
 	return d;

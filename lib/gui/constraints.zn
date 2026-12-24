@@ -5,7 +5,7 @@ import std.core$;
 /// The maximum of an unbounded axis: IEEE infinity (design §4.3). A child
 /// measured with it may take any size on that axis, and still answers with
 /// a finite size.
-unbounded Px(Float(1) / Float(0));
+unbounded Px(Float(1) / 0.0);
 
 /// The sizes a child may take: at least `min` and at most `max` on each axis.
 type Constraints = struct {
@@ -56,8 +56,8 @@ Bool boundedWidth(this Constraints) => this.max.width < unbounded;
 Bool boundedHeight(this Constraints) => this.max.height < unbounded;
 
 Size _shrunk(s Size, by Px) => Size(
-	_larger(Px(Float(0)), s.width - by * Float(2)),
-	_larger(Px(Float(0)), s.height - by * Float(2))
+	_larger(0, s.width - by * 2.0),
+	_larger(0, s.height - by * 2.0)
 );
 
 Px _smaller(left Px, right Px) {

@@ -16,29 +16,29 @@ type Lists = struct {
 
 Lists() => init{
 	list = _several();
-	tree = Tree(List([
-		TreeRow("lib", 0, Bool(true)),
-		TreeRow("gui", 1, Bool(true)),
+	tree = Tree([
+		TreeRow("lib", 0, true),
+		TreeRow("gui", 1, true),
 		TreeRow("widgets.zn", 2),
 		TreeRow("tables.zn", 2),
 		TreeRow("layout", 1),
 		TreeRow("grid.zn", 2),
 		TreeRow("test", 0),
 		TreeRow("main.zn", 1)
-	]), 3);
+	], 3);
 	date = DatePicker(Date(2026, 12, 24));
-	table = Table(Planets(), List([
+	table = Table(Planets(), [
 		TableColumn("Planet", 100),
-		TableColumn("Radius (km)", 90, Bool(true), TextAlign.right),
-		TableColumn("Moons", 70, Bool(true), TextAlign.right)
-	]));
+		TableColumn("Radius (km)", 90, true, TextAlign.right),
+		TableColumn("Moons", 70, true, TextAlign.right)
+	]);
 	order = Reorder(Steps(), 30);
 	numbers = VirtualList(Squares{}, 24);
 }
 
 // A list of which the user selects several rows with Shift or Control.
 ListBox[DefaultStyle] _several() {
-	list ListBox[DefaultStyle] = ListBox(List([String("Sine"), String("Triangle"), String("Saw"), String("Square"), String("Noise")]), 2);
+	list ListBox[DefaultStyle] = ListBox(["Sine", "Triangle", "Saw", "Square", "Noise"], 2);
 	list.several = Bool(true);
 	return list;
 }
@@ -101,7 +101,7 @@ type Steps = struct {
 	names List[String];
 }
 
-Steps() => init{ names = List([String("Measure"), String("Lay out"), String("Draw"), String("Compare")]); }
+Steps() => init{ names = List(["Measure", "Lay out", "Draw", "Compare"], String); }
 
 /// Moves the row number `from` to the number `to`.
 Unit move(this Steps, from Int, to Int) mut {
@@ -113,10 +113,10 @@ Int rowCount(this Steps) => this.names:size();
 
 Drawn drawRow(this Steps, row Int, size Size, input Input) mut {
 	style DefaultStyle();
-	r Rect = Rect(0, 0, size.width, size.height - Px(Float(4)));
+	r Rect = Rect(0, 0, size.width, size.height - 4);
 	d Drawn();
 	d!rect(r, Radii(5), style.theme.surface);
-	d!symbol(Symbol.menu, Rect(8, 6, 14, 14), style:ink(State{}):fade(Float(0.5)));
+	d!symbol(Symbol.menu, Rect(8, 6, 14, 14), style:ink(State{}):fade(0.5));
 	d!text(style:text(this.names[row], unbounded), Point(30, 4), style:ink(State{}));
 	return d;
 }
@@ -131,7 +131,7 @@ Int rowCount(this Squares) => Int(1000000);
 Drawn drawRow(this Squares, row Int, size Size, input Input) mut {
 	style DefaultStyle();
 	d Drawn();
-	if(math$rem(row, Int(2)) == 0) {
+	if(math$rem(row, 2) == 0) {
 		d!rect(Rect(0, 0, size), style.theme.surface);
 	}
 	d!text(style:text(String(row) + " squared is " + String(row * row), unbounded), Point(8, 3), style:ink(State{}));
@@ -152,8 +152,8 @@ Size size(this Lists, c Constraints) => c:fill();
 
 Drawn draw(this Lists, size Size, input Input) mut {
 	free Constraints = room(size);
-	names List[String] = List([String("ListBox"), String("Tree"), String("DatePicker"), String("Table"), String("Reorder"), String("VirtualList")]);
-	board Board = Board(size, names, List([
+	names List[String] = List(["ListBox", "Tree", "DatePicker", "Table", "Reorder", "VirtualList"], String);
+	board Board = Board(size, names, [
 		Size(free.max.width, this.list:size(free).height),
 		// The tree keeps this height when the user opens a row.
 		Size(free.max.width, 190),
@@ -161,7 +161,7 @@ Drawn draw(this Lists, size Size, input Input) mut {
 		Size(free.max.width, this.table:size(free).height),
 		this.order:size(free),
 		Size(free.max.width, 190)
-	]));
+	]);
 	at List[Rect] = board.spots;
 	d Drawn = board:captions();
 	d!add(at[1], this.list!draw(at[1]:size(), input:within(at[1])));

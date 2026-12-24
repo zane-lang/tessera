@@ -15,7 +15,7 @@ type ChartBook = struct {
 }
 
 ChartBook() => init{
-	tabs = Tabs(List([String("Functions"), String("Live data"), String("Shares"), String("Samples"), String("Maps")]), 1);
+	tabs = Tabs(["Functions", "Live data", "Shares", "Samples", "Maps"], 1);
 	functions = Functions();
 	live = Live();
 	shares = Shares();
@@ -30,8 +30,8 @@ Drawn draw(this ChartBook, size Size, input Input) mut {
 	this!focus(input:tab(this:stops()));
 	rest Input = input:withoutTab();
 	content Rect = layout$Inset(16):layout$place(size, Size(0, 0));
-	column layout$Flex = layout$Flex.column(14, List([Float(0), Float(1)]), layout$Align.start);
-	parts List[Rect] = column:layout$place(content:size(), List([this.tabs:size(Constraints.loose(content:size())), Size(content.width, 0)]));
+	column layout$Flex = layout$Flex.column(14, [0.0, 1.0], layout$Align.start);
+	parts List[Rect] = column:layout$place(content:size(), [this.tabs:size(Constraints.loose(content:size())), Size(content.width, 0)]);
 	inner Input = rest:within(content);
 	inside Drawn();
 	inside!add(parts[1], this.tabs!draw(parts[1]:size(), inner:within(parts[1])));
@@ -81,7 +81,7 @@ List[Bool] stops(this ChartBook) {
 Unit focus(this ChartBook, stop Int) mut {
 	this.tabs.focused = stop == 1;
 	open Int = this.tabs.chosen;
-	inner Int = Int(0);
+	inner Int(0);
 	if(open == 1) {
 		inner = stop - 1;
 	}

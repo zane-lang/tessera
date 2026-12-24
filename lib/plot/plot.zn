@@ -150,7 +150,7 @@ Plot[ChartStyle](series List[Series]) => Plot(series, ChartStyle());
 
 /// The graph of one function over the x-range `x`.
 Plot[ChartStyle].function(f [Float|Float], x Range) {
-	plot Plot[ChartStyle] = Plot(List([Series.function(f)]));
+	plot Plot[ChartStyle] = Plot([Series.function(f)]);
 	plot.x!show(x);
 	return plot;
 }
@@ -184,7 +184,7 @@ String png(this Plot[S PlotStyle], size Size, scale Float, renderer CpuRenderer)
 	copy Plot[S] = this;
 	copy._drag = Draggable();
 	copy._shares = Bool(false);
-	drawn Drawn = copy!draw(size, Input(Point(~1, ~1), List(Event), Float(0), Float(0)));
+	drawn Drawn = copy!draw(size, Input(Point(~1, ~1), List(Event), 0.0, 0.0));
 	return renderer:render(drawn, size, scale):png();
 }
 
@@ -203,7 +203,7 @@ Color _colorOf(this Plot[S PlotStyle], number Int) {
 }
 
 Bool _usesRight(this Plot[S PlotStyle]) {
-	found Bool = Bool(false);
+	found Bool(false);
 	loop(this.series:size()) {
 		(i);
 		found = found or this.series[i].right;
@@ -227,7 +227,7 @@ Drawn draw(this Plot[S PlotStyle], size Size, input Input) mut {
 	sides _Sides = this:_arrange(Rect(inner.x, top, inner.width, _larger(_none(), inner.y + inner.height - top)));
 	this._field = sides.field;
 	field Rect = sides.field;
-	if(~(Px(Float(1)) < field.width) or ~(Px(Float(1)) < field.height)) {
+	if(~(1 < field.width) or ~(1 < field.height)) {
 		return d;
 	}
 	loop(this.series:size()) {
@@ -255,7 +255,7 @@ Drawn draw(this Plot[S PlotStyle], size Size, input Input) mut {
 // Sets the ranges that follow the data.
 Unit _fit(this Plot[S PlotStyle], size Size) mut {
 	own Range = Range.empty;
-	roomy Bool = Bool(false);
+	roomy Bool(false);
 	loop(this.series:size()) {
 		(i);
 		guard(this.series[i]._kind == _Kind.function);
@@ -265,7 +265,7 @@ Unit _fit(this Plot[S PlotStyle], size Size) mut {
 		roomy = roomy or ~(this.series[i].marker == Marker.none);
 	}
 	this._own = own;
-	room Float = Float(0);
+	room Float(0);
 	if(roomy) {
 		room = Float(0.03);
 	}
@@ -276,12 +276,12 @@ Unit _fit(this Plot[S PlotStyle], size Size) mut {
 		this.series[i]!_sample(this.x, Int.truncate(size.width.value));
 		this.series[i]!_learn();
 	}
-	left Range = this:_extentOf(Bool(false), this.y:_positive());
-	this.y!_fit(left, this:_roomOf(Bool(false)));
-	this.y!_ground(left, this:_stands(Bool(false)));
-	other Range = this:_extentOf(Bool(true), this.right:_positive());
-	this.right!_fit(other, this:_roomOf(Bool(true)));
-	this.right!_ground(other, this:_stands(Bool(true)));
+	left Range = this:_extentOf(false, this.y:_positive());
+	this.y!_fit(left, this:_roomOf(false));
+	this.y!_ground(left, this:_stands(false));
+	other Range = this:_extentOf(true, this.right:_positive());
+	this.right!_fit(other, this:_roomOf(true));
+	this.right!_ground(other, this:_stands(true));
 	return Unit();
 }
 
@@ -312,11 +312,11 @@ Unit _ground(this Axis, data Range, stands Bool) mut {
 	if(~this.fits or ~stands or this:_positive()) {
 		return Unit();
 	}
-	if(data.from == Float(0)) {
-		this.range = Range(Float(0), this.range.to);
+	if(data.from == 0.0) {
+		this.range = Range(0.0, this.range.to);
 	}
-	if(data.to == Float(0)) {
-		this.range = Range(this.range.from, Float(0));
+	if(data.to == 0.0) {
+		this.range = Range(this.range.from, 0.0);
 	}
 	return Unit();
 }
@@ -332,7 +332,7 @@ Range _extentOf(this Plot[S PlotStyle], onRight Bool, positive Bool) {
 			loop(starts:size()) {
 				(k);
 				end Float = starts[k] + this.series[i]:y(k);
-				if(~positive or Float(0) < end) {
+				if(~positive or 0.0 < end) {
 					all = all:with(end);
 				}
 			}
@@ -351,7 +351,7 @@ List[Float] _starts(this Plot[S PlotStyle], number Int) {
 		loop(math$min(starts:size(), this.series[i]:count())) {
 			(k);
 			below Float = this.series[i]:y(k);
-			if(_finite(below) and (below < Float(0)) == (this.series[number]:y(k) < Float(0))) {
+			if(_finite(below) and (below < 0.0) == (this.series[number]:y(k) < 0.0)) {
 				starts[k] = starts[k] + below;
 			}
 		}
@@ -362,10 +362,10 @@ List[Float] _starts(this Plot[S PlotStyle], number Int) {
 // The place of the bars of the series `number` among the bars side by side.
 _Slot _slotOf(this Plot[S PlotStyle], number Int) {
 	if(this.stacked or this.series[number]._touching) {
-		return _Slot(Int(1), Int(1));
+		return _Slot(1, 1);
 	}
-	at Int = Int(0);
-	all Int = Int(0);
+	at Int(0);
+	all Int(0);
 	loop(this.series:size()) {
 		(i);
 		guard(~this.series[i].shown or ~(this.series[i]._kind == _Kind.bars) or this.series[i]._touching);
@@ -374,7 +374,7 @@ _Slot _slotOf(this Plot[S PlotStyle], number Int) {
 			at = all;
 		}
 	}
-	return _Slot(at, math$max(all, Int(1)));
+	return _Slot(at, math$max(all, 1));
 }
 
 // The title and the legend. `_placeHeading` finds the places of the names and returns
@@ -383,9 +383,9 @@ Px _placeHeading(this Plot[S PlotStyle], inner Rect) mut {
 	this._names = List(_Name);
 	y Px = inner.y;
 	if(~this.title:isEmpty()) {
-		y = y + this.style:text(this.title, inner.width).size.height + Px(Float(6));
+		y = y + this.style:text(this.title, inner.width).size.height + 6;
 	}
-	named Int = Int(0);
+	named Int(0);
 	loop(this.series:size()) {
 		(i);
 		if(~this.series[i].name:isEmpty()) {
@@ -402,21 +402,21 @@ Px _placeHeading(this Plot[S PlotStyle], inner Rect) mut {
 		(i);
 		guard(this.series[i].name:isEmpty());
 		run TextRun = this.style:text(this.series[i].name, unbounded);
-		width Px = run.size.width + Px(Float(20));
+		width Px = run.size.width + 20;
 		if(inner.x < x and inner.x + inner.width < x + width) {
 			x = inner.x;
-			y = y + run.lineHeight + Px(Float(4));
+			y = y + run.lineHeight + 4;
 		}
 		this._names!push(_Name(i, Rect(x, y, width, run.lineHeight)));
-		x = x + width + Px(Float(14));
+		x = x + width + 14;
 		height = run.lineHeight;
 	}
 	// A small plot keeps its height for the data.
-	if(inner.y + inner.height - y - height < Px(Float(90))) {
+	if(inner.y + inner.height - y - height < 90) {
 		this._names = List(_Name);
 		return above;
 	}
-	return y + height + Px(Float(6));
+	return y + height + 6;
 }
 
 Drawn _heading(this Plot[S PlotStyle], inner Rect) {
@@ -427,12 +427,12 @@ Drawn _heading(this Plot[S PlotStyle], inner Rect) {
 	in(this._names) {
 		(name);
 		r Rect = name.rect;
-		opacity Float = Float(0.85);
+		opacity Float(0.85);
 		if(~this.series[name.number].shown) {
 			opacity = Float(0.35);
 		}
-		d!_swatch(this.series[name.number], Rect(r.x, r.y + r.height / Float(2) - Px(Float(5)), 14, 10), this:_colorOf(name.number):fade(opacity));
-		d!text(this.style:text(this.series[name.number].name, unbounded), Point(r.x + Px(Float(20)), r.y), this.style:ink(State{}):fade(opacity));
+		d!_swatch(this.series[name.number], Rect(r.x, r.y + r.height / 2.0 - 5, 14, 10), this:_colorOf(name.number):fade(opacity));
+		d!text(this.style:text(this.series[name.number].name, unbounded), Point(r.x + 20, r.y), this.style:ink(State{}):fade(opacity));
 		d!cursor(r, Cursor.hand);
 	}
 	return d;
@@ -440,20 +440,20 @@ Drawn _heading(this Plot[S PlotStyle], inner Rect) {
 
 // A sample of how a series looks, for the legend and the readout.
 Unit _swatch(this Drawn, s Series, r Rect, color Color) mut {
-	middle Point = Point(r.x + r.width / Float(2), r.y + r.height / Float(2));
+	middle Point = Point(r.x + r.width / 2.0, r.y + r.height / 2.0);
 	lined Bool = s:_isCurve() and s.line;
 	if(lined and s.dashed) {
-		this!line(Point(r.x + Px(Float(1)), middle.y), Point(r.x + Px(Float(4)), middle.y), s.width, color);
-		this!line(Point(r.x + r.width - Px(Float(4)), middle.y), Point(r.x + r.width - Px(Float(1)), middle.y), s.width, color);
+		this!line(Point(r.x + 1, middle.y), Point(r.x + 4, middle.y), s.width, color);
+		this!line(Point(r.x + r.width - 4, middle.y), Point(r.x + r.width - 1, middle.y), s.width, color);
 	}
 	if(lined and ~s.dashed) {
-		this!line(Point(r.x + Px(Float(1)), middle.y), Point(r.x + r.width - Px(Float(1)), middle.y), s.width, color);
+		this!line(Point(r.x + 1, middle.y), Point(r.x + r.width - 1, middle.y), s.width, color);
 	}
 	if(~(s.marker == Marker.none)) {
 		return this!_marker(s.marker, middle, 4, color);
 	}
 	if(~lined) {
-		this!rect(Rect(middle.x - Px(Float(5)), r.y, 10, r.height), Radii(2), color);
+		this!rect(Rect(middle.x - 5, r.y, 10, r.height), Radii(2), color);
 	}
 	return Unit();
 }
@@ -486,12 +486,12 @@ Px _widest(this Plot[S PlotStyle], ticks List[Tick]) {
 // Divides `space` between the plot area, the texts of the axes and their titles.
 _Sides _arrange(this Plot[S PlotStyle], space Rect) {
 	line Px = this.style:text("", unbounded).lineHeight;
-	gap Px = Px(Float(6));
-	titled Px = line + Px(Float(4));
+	gap Px(6);
+	titled Px = line + 4;
 	bottom Px = line + gap;
 	sides _Sides(space);
-	sides.below = ~(space.height < Px(Float(100)));
-	sides.beside = ~(space.width < Px(Float(180)));
+	sides.below = ~(space.height < 100);
+	sides.beside = ~(space.width < 180);
 	if(sides.below and ~this.x.title:isEmpty()) {
 		bottom = bottom + titled;
 	}
@@ -502,7 +502,7 @@ _Sides _arrange(this Plot[S PlotStyle], space Rect) {
 		left = left + titled;
 	}
 	// The last number under the x-axis reaches past the plot area.
-	other Px = Px(Float(12));
+	other Px(12);
 	if(this:_usesRight()) {
 		sides.right = this.right:ticks(yCount);
 		other = this:_widest(sides.right) + gap;
@@ -511,22 +511,22 @@ _Sides _arrange(this Plot[S PlotStyle], space Rect) {
 		}
 	}
 	width Px = _larger(_none(), space.width - left - other);
-	room Float = Float(56);
+	room Float(56);
 	loop(4) {
 		sides.x = this.x:ticks(Int.truncate(width.value / room));
 		needed Float = this:_widest(sides.x).value + 16.0;
 		room = math$max(room, needed);
 	}
 	if(this.x._scale == _Scale.categories and 0 < sides.x:size()) {
-		each Px = width / math$max(this.x.range:span(), Float(1));
+		each Px = width / math$max(this.x.range:span(), 1.0);
 		text Px = this:_widest(sides.x);
-		if(each < text + Px(Float(8))) {
+		if(each < text + 8) {
 			sides.slanted = Bool(true);
-			sides.every = math$max(Int(1), Int.truncate(math$ceil((line * Float(1.2)) / each)));
-			bottom = bottom + _smaller(space.height * Float(0.35), (text + line) * Float(0.7071)) - line;
+			sides.every = math$max(1, Int.truncate(math$ceil((line * 1.2) / each)));
+			bottom = bottom + _smaller(space.height * 0.35, (text + line) * 0.7071) - line;
 		}
 	}
-	top Px = line / Float(2);
+	top Px = line / 2.0;
 	sides.field = Rect(_whole(space.x + left), _whole(space.y + top), _whole(width), _whole(_larger(_none(), space.height - top - bottom)));
 	return sides;
 }
@@ -535,24 +535,24 @@ _Sides _arrange(this Plot[S PlotStyle], space Rect) {
 Drawn _axes(this Plot[S PlotStyle], sides _Sides, inner Rect) {
 	d Drawn();
 	field Rect = sides.field;
-	ink Color = this.style:ink(State{}):fade(Float(0.7));
+	ink Color = this.style:ink(State{}):fade(0.7);
 	bottom Px = field.y + field.height;
 	in(sides.y) {
 		(t);
 		at Px = _whole(bottom - field.height * this.y:position(t.at));
-		guard(bottom + Px(Float(1)) < at or at < field.y - Px(Float(1)));
+		guard(bottom + 1 < at or at < field.y - 1);
 		if(this.y.grid) {
 			d!rect(Rect(field.x, at, field.width, 1), this.style:grid());
 		}
 		run TextRun = this.style:text(t.text, unbounded);
-		d!text(run, Point(field.x - Px(Float(6)) - run.size.width, at - run.size.height / Float(2)), ink);
+		d!text(run, Point(field.x - 6 - run.size.width, at - run.size.height / 2.0), ink);
 	}
 	in(sides.right) {
 		(t);
 		at Px = _whole(bottom - field.height * this.right:position(t.at));
 		run TextRun = this.style:text(t.text, unbounded);
-		d!rect(Rect(field.x + field.width, at, 4, 1), ink:fade(Float(0.5)));
-		d!text(run, Point(field.x + field.width + Px(Float(6)), at - run.size.height / Float(2)), ink);
+		d!rect(Rect(field.x + field.width, at, 4, 1), ink:fade(0.5));
+		d!text(run, Point(field.x + field.width + 6, at - run.size.height / 2.0), ink);
 	}
 	loop(sides.x:size()) {
 		(i);
@@ -564,28 +564,28 @@ Drawn _axes(this Plot[S PlotStyle], sides _Sides, inner Rect) {
 		guard(~(math$mod(i - 1, sides.every) == 0));
 		run TextRun = this.style:text(t.text, unbounded);
 		if(sides.slanted) {
-			half Px = run.lineHeight * Float(0.3536);
-			reach Px = run.size.width * Float(0.7071);
-			d!text(run, Point(at - reach - half, bottom + Px(Float(4)) + reach), ~_pi() / 4.0, ink);
+			half Px = run.lineHeight * 0.3536;
+			reach Px = run.size.width * 0.7071;
+			d!text(run, Point(at - reach - half, bottom + 4 + reach), ~_pi() / 4.0, ink);
 		}
 		if(~sides.slanted) {
-			x Px = _smaller(_larger(inner.x, at - run.size.width / Float(2)), inner.x + inner.width - run.size.width);
-			d!text(run, Point(x, bottom + Px(Float(6))), ink);
+			x Px = _smaller(_larger(inner.x, at - run.size.width / 2.0), inner.x + inner.width - run.size.width);
+			d!text(run, Point(x, bottom + 6), ink);
 		}
 	}
-	d!rect(Rect(field.x, bottom, field.width, 1), ink:fade(Float(0.5)));
-	strong Color = this.style:ink(State{}):fade(Float(0.85));
+	d!rect(Rect(field.x, bottom, field.width, 1), ink:fade(0.5));
+	strong Color = this.style:ink(State{}):fade(0.85);
 	if(sides.below and ~this.x.title:isEmpty()) {
 		run TextRun = this.style:text(this.x.title, unbounded);
-		d!text(run, Point(field.x + (field.width - run.size.width) / Float(2), inner.y + inner.height - run.size.height), strong);
+		d!text(run, Point(field.x + (field.width - run.size.width) / 2.0, inner.y + inner.height - run.size.height), strong);
 	}
 	if(sides.beside and ~this.y.title:isEmpty()) {
 		run TextRun = this.style:text(this.y.title, unbounded);
-		d!text(run, Point(inner.x, field.y + (field.height + run.size.width) / Float(2)), ~_pi() / 2.0, strong);
+		d!text(run, Point(inner.x, field.y + (field.height + run.size.width) / 2.0), ~_pi() / 2.0, strong);
 	}
 	if(sides.beside and ~this.right.title:isEmpty() and this:_usesRight()) {
 		run TextRun = this.style:text(this.right.title, unbounded);
-		d!text(run, Point(inner.x + inner.width, field.y + (field.height - run.size.width) / Float(2)), _pi() / 2.0, strong);
+		d!text(run, Point(inner.x + inner.width, field.y + (field.height - run.size.width) / 2.0), _pi() / 2.0, strong);
 	}
 	return d;
 }
@@ -604,7 +604,7 @@ Drawn _content(this Plot[S PlotStyle], size Size) {
 	}
 	in(this.annotations) {
 		(a);
-		d!_ground(a, this.x, this:_axisOf(a.right), size, a:_colorOr(ink:fade(Float(0.8))));
+		d!_ground(a, this.x, this:_axisOf(a.right), size, a:_colorOr(ink:fade(0.8)));
 	}
 	loop(this.series:size()) {
 		(i);
@@ -628,7 +628,7 @@ Drawn _content(this Plot[S PlotStyle], size Size) {
 	}
 	in(this.annotations) {
 		(a);
-		d!_line(a, this.x, this:_axisOf(a.right), size, a:_colorOr(ink:fade(Float(0.7))));
+		d!_line(a, this.x, this:_axisOf(a.right), size, a:_colorOr(ink:fade(0.7)));
 	}
 	loop(this.series:size()) {
 		(i);
@@ -648,8 +648,8 @@ Drawn _content(this Plot[S PlotStyle], size Size) {
 		from Point = _place(this.x, this.y, size, this.selection.x.from, this.selection.y.to);
 		to Point = _place(this.x, this.y, size, this.selection.x.to, this.selection.y.from);
 		if(this.selecting == Selecting.range) {
-			from = Point(from.x, Px(~Float(2)));
-			to = Point(to.x, size.height + Px(Float(2)));
+			from = Point(from.x, ~2.0);
+			to = Point(to.x, size.height + 2);
 		}
 		if(_finite(from) and _finite(to)) {
 			left Px = Px(_edge(from.x.value, size.width.value));
@@ -658,14 +658,14 @@ Drawn _content(this Plot[S PlotStyle], size Size) {
 			bottom Px = Px(_edge(to.y.value, size.height.value));
 			r Rect = Rect(left, top, right - left, bottom - top);
 			d!rect(r, this.style:selection());
-			d!border(r, 1, ink:fade(Float(0.5)));
+			d!border(r, 1, ink:fade(0.5));
 		}
 	}
 	return d;
 }
 
 // `v` at most two pixels outside the space from 0 to `size`.
-Float _edge(v Float, size Float) => math$min(math$max(v, ~Float(2)), size + 2.0);
+Float _edge(v Float, size Float) => math$min(math$max(v, ~2.0), size + 2.0);
 
 ColorMap _mapOf(this Plot[S PlotStyle], number Int) {
 	if(this.series[number]._mapped) {
@@ -690,15 +690,15 @@ Unit _ground(this Drawn, a Annotation, x Axis, y Axis, size Size, color Color) m
 	// A logarithmic axis has no place for a negative end, so that end lies outside
 	// the plot area on the side of the small values.
 	if(a._mark == _Mark.columns) {
-		from Float = _edge(_orElse(size.width.value * x:position(a.at), ~Float(2)), size.width.value);
-		to Float = _edge(_orElse(size.width.value * x:position(a.to), ~Float(2)), size.width.value);
-		this!rect(Rect(Px(from), 0, Px(to - from), size.height), color:fade(Float(0.14)));
+		from Float = _edge(_orElse(size.width.value * x:position(a.at), ~2.0), size.width.value);
+		to Float = _edge(_orElse(size.width.value * x:position(a.to), ~2.0), size.width.value);
+		this!rect(Rect(Px(from), 0, Px(to - from), size.height), color:fade(0.14));
 	}
 	if(a._mark == _Mark.rows) {
 		below Float = size.height.value + 2.0;
 		from Float = _edge(_orElse(_heightOf(y, size, a.to), below), size.height.value);
 		to Float = _edge(_orElse(_heightOf(y, size, a.at), below), size.height.value);
-		this!rect(Rect(0, Px(from), size.width, Px(to - from)), color:fade(Float(0.14)));
+		this!rect(Rect(0, Px(from), size.width, Px(to - from)), color:fade(0.14));
 	}
 	return Unit();
 }
@@ -721,7 +721,7 @@ Unit _line(this Drawn, a Annotation, x Axis, y Axis, size Size, color Color) mut
 		return Unit();
 	}
 	if(a.dashed) {
-		return this!dashed(List([from, to]), 1.5, 6, 4, color);
+		return this!dashed([from, to], 1.5, 6, 4, color);
 	}
 	return this!line(from, to, 1.5, color);
 }
@@ -733,24 +733,24 @@ Unit _label(this Drawn, a Annotation, style S PlotStyle, x Axis, y Axis, size Si
 	}
 	run TextRun = style:text(a.text, unbounded);
 	at Point = _place(x, y, size, a.at, a.to);
-	gap Px = Px(Float(5));
-	place Point = Point(at.x + gap, Px(Float(3)));
+	gap Px(5);
+	place Point = Point(at.x + gap, 3);
 	if(a._mark == _Mark.vertical and size.width < place.x + run.size.width) {
-		place = Point(at.x - gap - run.size.width, Px(Float(3)));
+		place = Point(at.x - gap - run.size.width, 3);
 	}
 	if(a._mark == _Mark.horizontal) {
-		place = Point(size.width - run.size.width - gap, at.y - run.size.height - Px(Float(2)));
+		place = Point(size.width - run.size.width - gap, at.y - run.size.height - 2);
 		if(place.y < _none()) {
-			place = Point(place.x, at.y + Px(Float(2)));
+			place = Point(place.x, at.y + 2);
 		}
 	}
 	if(a._mark == _Mark.rows) {
 		place = Point(gap, Px(_heightOf(y, size, a.to) + 3.0));
 	}
 	if(a._mark == _Mark.note) {
-		place = Point(at.x + Px(Float(7)), at.y - run.size.height - Px(Float(3)));
+		place = Point(at.x + 7, at.y - run.size.height - 3);
 		if(size.width < place.x + run.size.width) {
-			place = Point(at.x - Px(Float(7)) - run.size.width, place.y);
+			place = Point(at.x - 7 - run.size.width, place.y);
 		}
 	}
 	if(~_finite(place)) {

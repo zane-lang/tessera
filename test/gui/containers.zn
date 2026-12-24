@@ -40,9 +40,9 @@ gui$Drawn drawRow(this Rows, row Int, size gui$Size, input gui$Input) mut {
 		this.hovered = row;
 	}
 	d gui$Drawn();
-	shade Float = Float(0.15) + Float(row) * 0.03;
-	d!gui$rect(r, gui$Color(shade, shade, Float(0.4), Float(1)));
-	d!gui$text(gui$TextRun("Row " + String(row), gui$standardFont, 12), gui$Point(6, 2), gui$Color(Float(1), Float(1), Float(1), Float(1)));
+	shade Float = 0.15 + Float(row) * 0.03;
+	d!gui$rect(r, gui$Color(shade, shade, 0.4, 1.0));
+	d!gui$text(gui$TextRun("Row " + String(row), gui$standardFont, 12), gui$Point(6, 2), gui$Color(1.0, 1.0, 1.0, 1.0));
 	return d;
 }
 
@@ -52,18 +52,18 @@ gui$Drawn drawPage(this Rows, page Int, size gui$Size, input gui$Input) mut => t
 
 Int sectionCount(this Rows) => Int(3);
 String sectionTitle(this Rows, section Int) => "Section " + String(section);
-gui$Px sectionHeight(this Rows, section Int, width gui$Px) => gui$Px(Float(30));
+gui$Px sectionHeight(this Rows, section Int, width gui$Px) => gui$Px(30);
 gui$Drawn drawSection(this Rows, section Int, size gui$Size, input gui$Input) mut => this!drawRow(section, size, input);
 
 Int toolCount(this Rows) => Int(4);
 gui$Size toolSize(this Rows, tool Int) => gui$Size(48, 20);
 gui$Drawn drawTool(this Rows, tool Int, size gui$Size, input gui$Input) mut => this!drawRow(tool, size, input);
 
-gui$Input after(seconds Float) => gui$Input(gui$Point(~10, ~10), List(gui$Event), Float(0), seconds);
+gui$Input after(seconds Float) => gui$Input(gui$Point(~10, ~10), List(gui$Event), 0.0, seconds);
 
 // The first frame of an animation, whose step is at most this long.
 gui$Input starting() => after(frameTime());
-Float frameTime() => Float(1) / Float(60);
+Float frameTime() => Float(1) / 60.0;
 
 Unit containers(this Checks) mut {
 	size gui$Size(420, 300);
@@ -73,53 +73,53 @@ Unit containers(this Checks) mut {
 	view gui$Size(100, 90);
 	scroll gui$Scroll[Rows, gui$DefaultStyle] = gui$Scroll(Rows());
 	scroll!gui$draw(view, wheelFrame(gui$Point(20, 20), 30));
-	this!check(scroll:gui$offset().y == gui$Px(Float(30)), "the wheel scrolls");
-	scroll!gui$draw(view, clickFrame(gui$Point(20, 15), Bool(true)));
+	this!check(scroll:gui$offset().y == 30, "the wheel scrolls");
+	scroll!gui$draw(view, clickFrame(gui$Point(20, 15), true));
 	this!check(scroll.content.pressed == 3, "a press reaches the row that shows there");
-	scroll!gui$draw(view, clickFrame(gui$Point(20, 95), Bool(true)));
-	scroll!gui$draw(view, clickFrame(gui$Point(95, 15), Bool(true)));
-	scroll!gui$draw(view, clickFrame(gui$Point(95, 15), Bool(false)));
+	scroll!gui$draw(view, clickFrame(gui$Point(20, 95), true));
+	scroll!gui$draw(view, clickFrame(gui$Point(95, 15), true));
+	scroll!gui$draw(view, clickFrame(gui$Point(95, 15), false));
 	this!check(scroll.content.pressed == 3, "a press outside the window or on the bar reaches no row");
 	d = put(d, 8, 8, view, scroll!gui$draw(view, idle()));
 	scroll!gui$reveal(gui$Rect(0, 180, 10, 20));
-	this!check(scroll:gui$offset().y == gui$Px(Float(110)), "a scroll reveals a rectangle");
+	this!check(scroll:gui$offset().y == 110, "a scroll reveals a rectangle");
 	scroll!gui$draw(view, wheelFrame(gui$Point(20, 20), 500));
-	this!check(scroll:gui$offset().y == gui$Px(Float(110)), "a scroll stops at the end");
+	this!check(scroll:gui$offset().y == 110, "a scroll stops at the end");
 	scroll!gui$draw(view, dragFrame(gui$Point(95, 80), gui$Point(95, 20)));
-	this!check(scroll:gui$offset().y == gui$Px(Float(0)), "a drag of the bar scrolls back");
+	this!check(scroll:gui$offset().y == 0, "a drag of the bar scrolls back");
 	twice gui$Scroll[gui$Scroll[Rows, gui$DefaultStyle], gui$DefaultStyle] = gui$Scroll(scroll);
 	twice!gui$draw(view, wheelFrame(gui$Point(20, 20), 30));
-	this!check(twice:gui$offset().y == gui$Px(Float(30)), "a child without overflow leaves the wheel to its parent");
+	this!check(twice:gui$offset().y == 30, "a child without overflow leaves the wheel to its parent");
 
 	list gui$VirtualList[Rows, gui$DefaultStyle] = gui$VirtualList(Rows(), 20);
 	list!gui$draw(view, idle());
 	list!gui$reveal(6);
-	list!gui$draw(view, clickFrame(gui$Point(20, 85), Bool(true)));
-	this!check(list.rows.pressed == 6 and list.bar.offset == gui$Px(Float(30)), "a list reveals a row");
+	list!gui$draw(view, clickFrame(gui$Point(20, 85), true));
+	this!check(list.rows.pressed == 6 and list.bar.offset == 30, "a list reveals a row");
 	d = put(d, 116, 8, view, list!gui$draw(view, idle()));
 
 	zoom gui$Zoom[Rows] = gui$Zoom(Rows());
 	zoom!gui$draw(view, wheelFrame(gui$Point(40, 20), ~48));
-	this!check(Float(1.19) < zoom.scale and zoom.scale < 1.21, "the wheel zooms");
+	this!check(1.19 < zoom.scale and zoom.scale < 1.21, "the wheel zooms");
 	zoom.scale = Float(2);
 	zoom.offset = gui$Point(10, ~20);
-	zoom!gui$draw(view, clickFrame(gui$Point(30, 28), Bool(true)));
-	this!check(zoom.content.pressed == 2 and zoom.content.at.y == gui$Px(Float(4)), "a zoomed child gets positions in its own scale");
-	zoom!gui$draw(view, clickFrame(gui$Point(30, 28), Bool(false)));
+	zoom!gui$draw(view, clickFrame(gui$Point(30, 28), true));
+	this!check(zoom.content.pressed == 2 and zoom.content.at.y == 4, "a zoomed child gets positions in its own scale");
+	zoom!gui$draw(view, clickFrame(gui$Point(30, 28), false));
 	d = put(d, 224, 8, view, zoom!gui$draw(view, idle()));
 
-	pages gui$Pages[Rows, gui$DefaultStyle] = gui$Pages(Rows(), Int(1));
+	pages gui$Pages[Rows, gui$DefaultStyle] = gui$Pages(Rows(), 1);
 	pages.arrows = Bool(true);
 	pages.dots = Bool(true);
-	pages!gui$draw(view, clickFrame(gui$Point(85, 45), Bool(true)));
+	pages!gui$draw(view, clickFrame(gui$Point(85, 45), true));
 	this!check(pages.page == 2 and pages.changed and pages.content.pressed == 0, "an arrow turns the page");
 	pages!gui$draw(view, starting());
-	d = put(d, 8, 106, view, pages!gui$draw(view, after(Float(0.1) - frameTime())));
-	pages!gui$draw(view, after(Float(1)));
-	pages!gui$draw(view, clickFrame(gui$Point(66, 78), Bool(true)));
+	d = put(d, 8, 106, view, pages!gui$draw(view, after(0.1 - frameTime())));
+	pages!gui$draw(view, after(1.0));
+	pages!gui$draw(view, clickFrame(gui$Point(66, 78), true));
 	this!check(pages.page == 3, "a dot chooses its page");
 
-	split gui$Split[Rows, gui$Scroll[Rows, gui$DefaultStyle], gui$DefaultStyle] = gui$Split(Rows(), gui$Scroll(Rows()), Float(0.5));
+	split gui$Split[Rows, gui$Scroll[Rows, gui$DefaultStyle], gui$DefaultStyle] = gui$Split(Rows(), gui$Scroll(Rows()), 0.5);
 	wide gui$Size(200, 90);
 	split!gui$draw(wide, dragFrame(gui$Point(100, 40), gui$Point(80, 40)));
 	this!check(split.part == 0.4 and split.changed, "a drag moves the divider");
@@ -128,37 +128,37 @@ Unit containers(this Checks) mut {
 	split.part = Float(0.4);
 	d = put(d, 116, 106, wide, split!gui$draw(wide, idle()));
 
-	tabs gui$Tabs[gui$DefaultStyle] = gui$Tabs(List([String("Main"), String("Envelope"), String("FX")]), Int(2));
+	tabs gui$Tabs[gui$DefaultStyle] = gui$Tabs(["Main", "Envelope", "FX"], 2);
 	ts gui$Size = tabs:gui$size(gui$Constraints.loose(size));
 	d = put(d, 8, 204, ts, tabs!gui$draw(ts, idle()));
 	tabs.focused = Bool(true);
 	tabs!gui$draw(ts, keyFrame(gui$KeyPress.right));
 	this!check(tabs.chosen == 3, "an arrow key chooses the next tab");
 
-	collapse gui$Collapse[Rows, gui$DefaultStyle] = gui$Collapse("Advanced", Rows(), Bool(false));
+	collapse gui$Collapse[Rows, gui$DefaultStyle] = gui$Collapse("Advanced", Rows(), false);
 	loose gui$Constraints = gui$Constraints.loose(gui$Size(90, 400));
 	closed gui$Px = collapse:gui$size(loose).height;
 	collapse!gui$draw(gui$Size(90, 300), dragFrame(gui$Point(10, 10), gui$Point(10, 10)));
 	collapse!gui$draw(gui$Size(90, 300), starting());
-	collapse!gui$draw(gui$Size(90, 300), after(Float(1)));
-	this!check(collapse.open and collapse:gui$size(loose).height == closed + gui$Px(Float(200)), "a heading opens its child");
+	collapse!gui$draw(gui$Size(90, 300), after(1.0));
+	this!check(collapse.open and collapse:gui$size(loose).height == closed + 200, "a heading opens its child");
 	d = put(d, 324, 8, gui$Size(90, 82), collapse!gui$draw(gui$Size(90, 300), idle()));
 
-	accordion gui$Accordion[Rows, gui$DefaultStyle] = gui$Accordion(Rows(), Int(1));
-	accordion!gui$draw(gui$Size(90, 200), clickFrame(gui$Point(10, 60), Bool(true)));
+	accordion gui$Accordion[Rows, gui$DefaultStyle] = gui$Accordion(Rows(), 1);
+	accordion!gui$draw(gui$Size(90, 200), clickFrame(gui$Point(10, 60), true));
 	this!check(accordion.open == 2 and accordion.content.pressed == 0, "one section opens at a time");
 	accordion!gui$draw(gui$Size(90, 200), starting());
-	accordion!gui$draw(gui$Size(90, 200), after(Float(1)));
+	accordion!gui$draw(gui$Size(90, 200), after(1.0));
 	acs gui$Size = accordion:gui$size(loose);
 	d = put(d, 324, 106, acs, accordion!gui$draw(acs, idle()));
 
-	group gui$Group[gui$Slider[gui$DefaultStyle], gui$DefaultStyle] = gui$Group("Filter", gui$Slider(Float(0.5)));
+	group gui$Group[gui$Slider[gui$DefaultStyle], gui$DefaultStyle] = gui$Group("Filter", gui$Slider(0.5));
 	gs gui$Size = group:gui$size(gui$Constraints.loose(gui$Size(140, 100)));
 	d = put(d, 8, 236, gs, group!gui$draw(gs, idle()));
 
 	bar gui$Toolbar[Rows, gui$DefaultStyle] = gui$Toolbar(Rows(), 4);
 	bs gui$Size(140, 24);
-	d = put(d, 160, 240, bs, bar!gui$draw(bs, clickFrame(gui$Point(130, 10), Bool(true))));
+	d = put(d, 160, 240, bs, bar!gui$draw(bs, clickFrame(gui$Point(130, 10), true)));
 	this!check(bar.open, "a toolbar without space has a button for the rest");
 	bar!gui$draw(gui$Size(300, 24), idle());
 	this!check(~bar.open, "a toolbar with space closes its popup");

@@ -32,7 +32,7 @@ Unit inputs(this Checks) mut {
 		gui$Event.wheel(gui$Point(0, 7)),
 		gui$Event.text("b")
 	]);
-	input gui$Input = gui$Input(gui$Point(10, 10), events, Float(2.5), Float(0.25));
+	input gui$Input = gui$Input(gui$Point(10, 10), events, 2.5, 0.25);
 	r gui$Rect(16, 24, 10, 10);
 	this!check(samePoint(input:gui$pointer(), gui$Point(20, 30)), "the pointer ends where the last motion puts it");
 	this!check(samePoint(input:gui$mouseDelta(), gui$Point(10, 20)), "the delta covers the whole frame");
@@ -43,27 +43,27 @@ Unit inputs(this Checks) mut {
 	this!check(~input:gui$released(), "a frame without a release reports none");
 	this!check(samePoint(input:gui$scrolled(), gui$Point(0, 12)), "wheel events add up");
 	this!check(input:gui$typed() == "ab", "text events join in order");
-	this!check(input:gui$time() == Float(2.5) and input:gui$delta() == Float(0.25), "the input carries the frame's time");
+	this!check(input:gui$time() == 2.5 and input:gui$delta() == 0.25, "the input carries the frame's time");
 
 	child gui$Input = input:gui$within(r);
 	this!check(child:gui$pressedIn(gui$Rect(0, 0, 10, 10)), "within shifts a press into the child's coordinates");
 	this!check(samePoint(child:gui$pointer(), gui$Point(4, 6)), "within shifts the pointer");
 	this!check(samePoint(child:gui$mouseDelta(), gui$Point(10, 20)), "within keeps distances");
-	this!check(child:gui$time() == Float(2.5) and child:gui$typed() == "ab", "within passes time and text on");
+	this!check(child:gui$time() == 2.5 and child:gui$typed() == "ab", "within passes time and text on");
 
 	beneath gui$Input = input:gui$outside(r);
 	this!check(input:gui$over(r) and ~beneath:gui$over(r), "a popup covers the pointer");
 	this!check(~beneath:gui$pressedIn(r), "a popup takes the presses inside it");
 	this!check(samePoint(beneath:gui$scrolled(), gui$Point(0, 0)), "a popup takes the scrolling over it");
 	this!check(~beneath:gui$within(r):gui$over(gui$Rect(0, 0, 10, 10)), "a covered pointer stays covered in a child");
-	release gui$Input = clickFrame(gui$Point(20, 30), Bool(false));
+	release gui$Input = clickFrame(gui$Point(20, 30), false);
 	this!check(release:gui$outside(r):gui$released(), "a release over a popup still reaches the widgets beneath");
 
 	// A key and the right button pass through both views of the input.
-	mixed gui$Input = gui$Input(gui$Point(20, 30), List([
-		gui$Event.key(gui$KeyPress(Int(97), Bool(true))),
+	mixed gui$Input = gui$Input(gui$Point(20, 30), [
+		gui$Event.key(gui$KeyPress(97, true)),
 		gui$Event.release(gui$Click(gui$Point(20, 30), gui$MouseButton.right))
-	]), Float(0), Float(0));
+	], 0.0, 0.0);
 	this!check(mixed:gui$released(gui$MouseButton.right) and ~mixed:gui$released(), "a release counts only for its button");
 	passed gui$Input = mixed:gui$within(r):gui$outside(gui$Rect(0, 0, 10, 10));
 	code Int = match (passed.events[1]) {
@@ -77,52 +77,52 @@ Unit inputs(this Checks) mut {
 Unit widgets(this Checks) mut {
 	// A toggle too low for its thumb draws none.
 	low gui$Size(8, 4);
-	flat gui$Toggle[gui$DefaultStyle] = gui$Toggle(Bool(false));
+	flat gui$Toggle[gui$DefaultStyle] = gui$Toggle(false);
 	flatPixels gui$Pixels = render(flat!gui$draw(low, idle()), low);
-	this!check(flatPixels:gui$at(Int(2), Int(2)) == flatPixels:gui$at(Int(5), Int(2)), "a tiny toggle draws no thumb");
+	this!check(flatPixels:gui$at(2, 2) == flatPixels:gui$at(5, 2), "a tiny toggle draws no thumb");
 
 	left gui$MouseButton = gui$MouseButton.left;
 	wide gui$Size(72, 28);
 	room gui$Constraints = gui$Constraints.loose(gui$Size(200, 200));
 	button gui$Button[gui$DefaultStyle] = gui$Button("Play");
 	natural gui$Size = button:gui$size(room);
-	this!check(natural.width == gui$textSize("Play", gui$standardFont, 13).width + gui$Px(Float(24)), "a button is as wide as its caption and padding");
+	this!check(natural.width == gui$textSize("Play", gui$standardFont, 13).width + 24, "a button is as wide as its caption and padding");
 	this!golden("button", shown(button!gui$draw(wide, idle()), wide));
-	this!golden("button-held", shown(button!gui$draw(wide, clickFrame(gui$Point(10, 10), Bool(true))), wide));
+	this!golden("button-held", shown(button!gui$draw(wide, clickFrame(gui$Point(10, 10), true)), wide));
 	this!check(~button.clicked, "a press alone is no click");
-	button!gui$draw(wide, clickFrame(gui$Point(12, 10), Bool(false)));
+	button!gui$draw(wide, clickFrame(gui$Point(12, 10), false));
 	this!check(button.clicked, "a release over the button clicks it");
 	button!gui$draw(wide, idle());
 	this!check(~button.clicked, "a click lasts one frame");
-	button!gui$draw(wide, clickFrame(gui$Point(10, 10), Bool(true)));
-	button!gui$draw(wide, clickFrame(gui$Point(10, 90), Bool(false)));
+	button!gui$draw(wide, clickFrame(gui$Point(10, 10), true));
+	button!gui$draw(wide, clickFrame(gui$Point(10, 90), false));
 	this!check(~button.clicked, "a release outside the button is no click");
 
 	// A release over the button is a click wherever the pointer goes next, and a
 	// popup over the button keeps the click.
-	button!gui$draw(wide, clickFrame(gui$Point(10, 10), Bool(true)));
-	leaving gui$Input = gui$Input(gui$Point(10, 10), List([
+	button!gui$draw(wide, clickFrame(gui$Point(10, 10), true));
+	leaving gui$Input = gui$Input(gui$Point(10, 10), [
 		gui$Event.release(gui$Click(gui$Point(10, 10), left)),
 		gui$Event.motion(gui$Point(10, 90))
-	]), Float(0), Float(0));
+	], 0.0, 0.0);
 	button!gui$draw(wide, leaving);
 	this!check(button.clicked, "motion after the release keeps the click");
-	button!gui$draw(wide, clickFrame(gui$Point(10, 10), Bool(true)));
+	button!gui$draw(wide, clickFrame(gui$Point(10, 10), true));
 	button!gui$draw(wide, leaving:gui$outside(gui$Rect(0, 0, 20, 20)));
 	this!check(~button.clicked, "a release over a popup is no click beneath it");
 
 	small gui$Size(40, 22);
-	toggle gui$Toggle[gui$DefaultStyle] = gui$Toggle(Bool(false));
+	toggle gui$Toggle[gui$DefaultStyle] = gui$Toggle(false);
 	this!check(sameSize(toggle:gui$size(room), small), "a toggle has a natural size");
 	this!golden("toggle", shown(toggle!gui$draw(small, idle()), small));
-	drawn gui$Drawn = toggle!gui$draw(small, clickFrame(gui$Point(5, 5), Bool(true)));
+	drawn gui$Drawn = toggle!gui$draw(small, clickFrame(gui$Point(5, 5), true));
 	this!check(toggle.on, "a press flips the toggle");
 	this!golden("toggle-on", shown(drawn, small));
 	return Unit();
 }
 
 // A frame with no events and the pointer outside every widget.
-gui$Input idle() => gui$Input(gui$Point(~1000, ~1000), List(gui$Event), Float(0), Float(0));
+gui$Input idle() => gui$Input(gui$Point(~1000, ~1000), List(gui$Event), 0.0, 0.0);
 
 // A frame in which the left button goes down or up at `at`.
 gui$Input clickFrame(at gui$Point, down Bool) {
@@ -134,7 +134,7 @@ gui$Input clickFrame(at gui$Point, down Bool) {
 	pressed:else() {
 		events!push(gui$Event.release(click));
 	}
-	return gui$Input(at, events, Float(0), Float(0));
+	return gui$Input(at, events, 0.0, 0.0);
 }
 
 // A widget's drawing over the paper background.

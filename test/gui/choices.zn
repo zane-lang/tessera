@@ -3,9 +3,9 @@ package test;
 import std.core$;
 import gui;
 
-List[String] shapes() => List([String("Sine"), String("Triangle"), String("Saw"), String("Square"), String("Pulse"), String("Noise")]);
+List[String] shapes() => List(["Sine", "Triangle", "Saw", "Square", "Pulse", "Noise"], String);
 
-gui$Input held(at gui$Point, modifiers gui$Modifiers) => gui$Input(at, List([gui$Event.modifiers(modifiers), gui$Event.press(gui$Click(at, gui$MouseButton.left))]), Float(0), Float(0));
+gui$Input held(at gui$Point, modifiers gui$Modifiers) => gui$Input(at, [gui$Event.modifiers(modifiers), gui$Event.press(gui$Click(at, gui$MouseButton.left))], 0.0, 0.0);
 
 String rowsOf(selected List[Bool]) {
 	out String("");
@@ -19,19 +19,19 @@ String rowsOf(selected List[Bool]) {
 }
 
 Unit choices(this Checks) mut {
-	list gui$ListBox[gui$DefaultStyle] = gui$ListBox(shapes(), Int(2));
+	list gui$ListBox[gui$DefaultStyle] = gui$ListBox(shapes(), 2);
 	size gui$Size(90, 70);
-	list!gui$draw(size, clickFrame(gui$Point(10, 60), Bool(true)));
+	list!gui$draw(size, clickFrame(gui$Point(10, 60), true));
 	this!check(list:gui$chosen() == 3 and list.changed and list.focused, "a press selects a row, not " + String(list:gui$chosen()));
 	list!gui$draw(size, keyFrame(gui$KeyPress.down));
 	list!gui$draw(size, keyFrame(gui$KeyPress.enter));
 	this!check(list:gui$chosen() == 4 and list.opened == 4, "the keys select and open a row");
-	list!gui$draw(size, held(gui$Point(10, 10), gui$Modifiers{ shift = Bool(true); }));
+	list!gui$draw(size, held(gui$Point(10, 10), gui$Modifiers{ shift = true; }));
 	this!check(list:gui$chosen() == 2 and rowsOf(list.selected) == "2", "a list with one selection ignores shift, not " + rowsOf(list.selected));
 	list.several = Bool(true);
-	list!gui$draw(size, held(gui$Point(10, 60), gui$Modifiers{ shift = Bool(true); }));
+	list!gui$draw(size, held(gui$Point(10, 60), gui$Modifiers{ shift = true; }));
 	this!check(rowsOf(list.selected) == "234", "shift selects a range, not " + rowsOf(list.selected));
-	list!gui$draw(size, held(gui$Point(10, 40), gui$Modifiers{ shortcut = Bool(true); }));
+	list!gui$draw(size, held(gui$Point(10, 40), gui$Modifiers{ shortcut = true; }));
 	this!check(rowsOf(list.selected) == "24", "a modifier takes a row out, not " + rowsOf(list.selected));
 	window gui$Size(320, 200);
 	place gui$Rect(0, 0, window);
@@ -40,28 +40,28 @@ Unit choices(this Checks) mut {
 	d = put(d, 8, 8, size, list!gui$draw(size, idle()));
 
 	session gui$Session();
-	pick gui$Select[gui$DefaultStyle] = gui$Select(shapes(), Int(3));
+	pick gui$Select[gui$DefaultStyle] = gui$Select(shapes(), 3);
 	ps gui$Size = pick:gui$size(gui$Constraints.loose(window));
 	at gui$Rect(110, 8, ps);
-	session!gui$shown(wrapped(at, pick!gui$draw(ps, session!gui$input(clickAt(gui$Point(120, 18)), window, Float(1)):gui$within(at))));
-	opened gui$Drawn = pick!gui$draw(ps, session!gui$input(List(gui$Event), window, Float(2)):gui$within(at));
+	session!gui$shown(wrapped(at, pick!gui$draw(ps, session!gui$input(clickAt(gui$Point(120, 18)), window, 1.0):gui$within(at))));
+	opened gui$Drawn = pick!gui$draw(ps, session!gui$input(List(gui$Event), window, 2.0):gui$within(at));
 	session!gui$shown(wrapped(at, opened));
 	d!gui$add(at, opened);
-	session!gui$shown(wrapped(at, pick!gui$draw(ps, session!gui$input(keyDown(gui$KeyPress.down), window, Float(3)):gui$within(at))));
-	session!gui$shown(wrapped(at, pick!gui$draw(ps, session!gui$input(keyDown(gui$KeyPress.enter), window, Float(4)):gui$within(at))));
+	session!gui$shown(wrapped(at, pick!gui$draw(ps, session!gui$input(keyDown(gui$KeyPress.down), window, 3.0):gui$within(at))));
+	session!gui$shown(wrapped(at, pick!gui$draw(ps, session!gui$input(keyDown(gui$KeyPress.enter), window, 4.0):gui$within(at))));
 	this!check(pick.chosen == 4 and pick.changed and ~pick.open, "the keys choose an option, not " + String(pick.chosen));
 
 	combo gui$Combo[gui$DefaultStyle] = gui$Combo("", shapes());
-	combo!gui$focus(Bool(true));
+	combo!gui$focus(true);
 	cs gui$Size(90, 26);
 	cr gui$Rect(222, 8, cs);
-	session!gui$shown(wrapped(cr, combo!gui$draw(cs, session!gui$input(List([gui$Event.text("s")]), window, Float(5)):gui$within(cr))));
-	offered gui$Drawn = combo!gui$draw(cs, session!gui$input(List(gui$Event), window, Float(6)):gui$within(cr));
+	session!gui$shown(wrapped(cr, combo!gui$draw(cs, session!gui$input([gui$Event.text("s")], window, 5.0):gui$within(cr))));
+	offered gui$Drawn = combo!gui$draw(cs, session!gui$input(List(gui$Event), window, 6.0):gui$within(cr));
 	d!gui$add(cr, offered);
 	session!gui$shown(wrapped(cr, offered));
-	session!gui$shown(wrapped(cr, combo!gui$draw(cs, session!gui$input(keyDown(gui$KeyPress.down), window, Float(7)):gui$within(cr))));
-	session!gui$shown(wrapped(cr, combo!gui$draw(cs, session!gui$input(keyDown(gui$KeyPress.down), window, Float(8)):gui$within(cr))));
-	combo!gui$draw(cs, session!gui$input(keyDown(gui$KeyPress.enter), window, Float(9)):gui$within(cr));
+	session!gui$shown(wrapped(cr, combo!gui$draw(cs, session!gui$input(keyDown(gui$KeyPress.down), window, 7.0):gui$within(cr))));
+	session!gui$shown(wrapped(cr, combo!gui$draw(cs, session!gui$input(keyDown(gui$KeyPress.down), window, 8.0):gui$within(cr))));
+	combo!gui$draw(cs, session!gui$input(keyDown(gui$KeyPress.enter), window, 9.0):gui$within(cr));
 	this!check(combo:gui$text() == "Saw" and combo.changed, "a combo offers the options that match, not " + combo:gui$text());
 	this!golden("choices", render(d, window));
 	return Unit();

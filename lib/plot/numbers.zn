@@ -5,7 +5,7 @@ import std.math;
 import gui$;
 
 /// Stands for a value that the data lacks. A line has a gap there.
-missing Float(Float(0) / Float(0));
+missing Float(Float(0) / 0.0);
 
 /// The values from `from` to `to`.
 type Range = struct {
@@ -16,7 +16,7 @@ type Range = struct {
 Range(from Float, to Float) => init{ from; to; }
 
 /// The range without a value.
-Range.empty Range(Float(1) / Float(0), ~Float(1) / Float(0));
+Range.empty Range(Float(1) / 0.0, ~Float(1) / 0.0);
 
 Bool ==(left Range, right Range) => left.from == right.from and left.to == right.to;
 
@@ -49,7 +49,7 @@ List[Range] extremes(values List[Float], from Float, to Float, count Int) {
 		if(0 < size) {
 			start Float = from + (to - from) * Float(i - 1) / Float(count);
 			stop Float = from + (to - from) * Float(i) / Float(count);
-			first Int = _within(Int.truncate(start * Float(size)) + 1, Int(1), size);
+			first Int = _within(Int.truncate(start * Float(size)) + 1, 1, size);
 			last Int = _within(Int.truncate(stop * Float(size)) + 1, first, size);
 			loop(first, last) {
 				(k);
@@ -66,7 +66,7 @@ Bool _finite(v Float) => v - v == Float(0);
 Bool _finite(p Point) => _finite(p.x.value) and _finite(p.y.value);
 
 Int _within(v Int, low Int, high Int) => math$max(low, math$min(v, high));
-Float _clamp(v Float) => math$min(math$max(v, Float(0)), Float(1));
+Float _clamp(v Float) => math$min(math$max(v, 0.0), 1.0);
 
 Px _smaller(a Px, b Px) {
 	if(b < a) {
@@ -82,21 +82,21 @@ Px _larger(a Px, b Px) {
 	return a;
 }
 
-Px _none() => Px(Float(0));
+Px _none() => Px(0);
 
-Float _log10(v Float) => math$log(v) / math$log(Float(10));
+Float _log10(v Float) => math$log(v) / math$log(10.0);
 
 // The exponent of the largest power of ten that is at most `v`, which is above 0.
 Int _magnitude(v Float) => Int.truncate(math$floor(_log10(v) + 0.000000001));
 
-Float _power(exponent Int) => math$pow(Float(10), Float(exponent));
+Float _power(exponent Int) => math$pow(10.0, Float(exponent));
 
 // `v` with `digits` digits after the point.
 String _decimal(v Float, digits Int) {
-	places Int = _within(digits, Int(0), Int(15));
+	places Int = _within(digits, 0, 15);
 	scaled Float = math$floor(math$abs(v) * _power(places) + 0.5);
 	sign String("");
-	if(v < Float(0) and Float(0) < scaled) {
+	if(v < 0.0 and 0.0 < scaled) {
 		sign = String("-");
 	}
 	if(~(scaled < 1000000000000000.0)) {
@@ -106,7 +106,7 @@ String _decimal(v Float, digits Int) {
 	if(places == 0) {
 		return sign + text;
 	}
-	padded String = String("0"):repeat(math$max(Int(0), places + 1 - text:byteCount())) + text;
+	padded String = String("0"):repeat(math$max(0, places + 1 - text:byteCount())) + text;
 	whole Int = padded:byteCount() - places;
 	return sign + padded:slice(1, whole) + "." + padded:slice(whole + 1, places);
 }
@@ -117,10 +117,10 @@ String _number(v Float, step Float, largest Float) {
 	if(~_finite(v)) {
 		return String("-");
 	}
-	if(~(Float(0) < step) or ~_finite(step)) {
+	if(~(0.0 < step) or ~_finite(step)) {
 		return String(v);
 	}
-	digits Int = math$max(Int(0), ~_magnitude(step));
+	digits Int = math$max(0, ~_magnitude(step));
 	if(largest < 10000000.0 and digits < 6) {
 		return _decimal(v, digits);
 	}
@@ -128,7 +128,7 @@ String _number(v Float, step Float, largest Float) {
 		return String("0");
 	}
 	exponent Int = _magnitude(math$abs(v));
-	return _trimmed(_decimal(v / _power(exponent), math$max(Int(0), exponent - _magnitude(step)))) + "e" + String(exponent);
+	return _trimmed(_decimal(v / _power(exponent), math$max(0, exponent - _magnitude(step)))) + "e" + String(exponent);
 }
 
 // `text` without the zeros at the end of its fraction.
@@ -137,7 +137,7 @@ String _trimmed(text String) {
 		return text;
 	}
 	kept Int = text:byteCount();
-	done Bool = Bool(false);
+	done Bool(false);
 	loop(text:byteCount()) {
 		if(~done and text:slice(kept, 1) == "0") {
 			kept = kept - 1;
@@ -166,7 +166,7 @@ List[Float] _known(values List[Float]) {
 // The value below which the part `part` of `sorted` lies, between two values where
 // it falls between them.
 Float _quantile(sorted List[Float], part Float) {
-	at Float = Float(1) + Float(sorted:size() - 1) * part;
+	at Float = 1.0 + Float(sorted:size() - 1) * part;
 	low Int = Int.truncate(at);
 	high Int = math$min(low + 1, sorted:size());
 	return sorted[low] + (sorted[high] - sorted[low]) * (at - Float(low));

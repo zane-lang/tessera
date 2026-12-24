@@ -7,33 +7,33 @@ Unit texts(this Checks) mut {
 	font gui$Font = gui$standardFont;
 	one gui$Size = gui$textSize("Aa", font, 16);
 	twice gui$Size = gui$textSize("AaAa", font, 16);
-	this!check(gui$Px(Float(0)) < one.width and near(twice.width, one.width * Float(2)), "advances add up");
-	this!check(near(gui$textSize("Aa", font, 32).width, one.width * Float(2)), "a text grows with its font size");
+	this!check(0 < one.width and near(twice.width, one.width * 2.0), "advances add up");
+	this!check(near(gui$textSize("Aa", font, 32).width, one.width * 2.0), "a text grows with its font size");
 	lines gui$TextRun = gui$TextRun("Aa\nAaAa", font, 16);
-	this!check(near(lines.size.width, twice.width) and near(lines.size.height, one.height * Float(2)), "a line feed starts a line");
+	this!check(near(lines.size.width, twice.width) and near(lines.size.height, one.height * 2.0), "a line feed starts a line");
 	empty gui$Size = gui$textSize("", font, 16);
-	this!check(empty.width == gui$Px(Float(0)) and empty.height == one.height, "an empty text is one line high");
+	this!check(empty.width == 0 and empty.height == one.height, "an empty text is one line high");
 
-	nan gui$Px = gui$Px(Float(0) / Float(0));
-	this!check(gui$TextRun("some words", gui$standardFont, gui$Px(Float(14)), nan):gui$lineCount() == 1, "a width that is not a number breaks no line");
+	nan gui$Px = gui$Px(Float(0) / 0.0);
+	this!check(gui$TextRun("some words", gui$standardFont, 14, nan):gui$lineCount() == 1, "a width that is not a number breaks no line");
 	// "aé€" takes 1, 2 and 3 bytes.
 	mixed String("aé€");
-	this!check(gui$nextCursor(mixed, Int(0)) == 1 and gui$nextCursor(mixed, Int(1)) == 3 and gui$nextCursor(mixed, Int(3)) == 6, "the cursor steps over whole characters");
-	this!check(gui$nextCursor(mixed, Int(6)) == 6 and gui$previousCursor(mixed, Int(0)) == 0, "the cursor stops at both ends");
-	this!check(gui$previousCursor(mixed, Int(6)) == 3 and gui$previousCursor(mixed, Int(3)) == 1, "the cursor steps back over whole characters");
+	this!check(gui$nextCursor(mixed, 0) == 1 and gui$nextCursor(mixed, 1) == 3 and gui$nextCursor(mixed, 3) == 6, "the cursor steps over whole characters");
+	this!check(gui$nextCursor(mixed, 6) == 6 and gui$previousCursor(mixed, 0) == 0, "the cursor stops at both ends");
+	this!check(gui$previousCursor(mixed, 6) == 3 and gui$previousCursor(mixed, 3) == 1, "the cursor steps back over whole characters");
 	this!check(gui$TextRun(mixed, font, 16).glyphs:size() == 3, "each character gets one glyph");
 	// A continuation byte alone, a cut character, an overlong form and a
 	// surrogate are each invalid from their first byte.
-	broken String(List([U8(128), U8(226), U8(130), U8(192), U8(175), U8(237), U8(160), U8(128)]));
+	broken String(List([128, 226, 130, 192, 175, 237, 160, 128], U8));
 	this!check(gui$TextRun(broken, font, 16).glyphs:size() == 8, "each invalid byte gets a replacement character");
 
 	run gui$TextRun = gui$TextRun(mixed, font, 16);
-	this!check(run:gui$cursor(Int(0)).x == gui$Px(Float(0)) and run:gui$cursor(Int(6)).x == run.size.width, "the cursor runs from edge to edge");
-	this!check(samePoint(run:gui$cursor(Int(2)), run:gui$cursor(Int(1))), "an offset inside a character gives its start");
-	this!check(run:gui$offsetAt(run:gui$cursor(Int(3))) == 3 and run:gui$offsetAt(gui$Point(900, 0)) == 6, "a point finds the nearest cursor position");
+	this!check(run:gui$cursor(0).x == 0 and run:gui$cursor(6).x == run.size.width, "the cursor runs from edge to edge");
+	this!check(samePoint(run:gui$cursor(2), run:gui$cursor(1)), "an offset inside a character gives its start");
+	this!check(run:gui$offsetAt(run:gui$cursor(3)) == 3 and run:gui$offsetAt(gui$Point(900, 0)) == 6, "a point finds the nearest cursor position");
 	this!check(lines:gui$offsetAt(gui$Point(0, 25)) == 3 and lines:gui$offsetAt(gui$Point(900, 5)) == 2 and lines:gui$offsetAt(gui$Point(900, 900)) == 7, "a point finds its line");
 
-	this!check(gui$nextCursor(mixed, Int(~3)) == 1, "an offset before the text counts as its start");
+	this!check(gui$nextCursor(mixed, ~3) == 1, "an offset before the text counts as its start");
 	this!check(near(font:gui$lineHeight(16), one.height) and lines.lineHeight == one.height, "a line is as high as the font's line height");
 
 	size gui$Size(96, 64);
@@ -43,7 +43,7 @@ Unit texts(this Checks) mut {
 	d!gui$text("Clipped", font, 20, gui$Point(70, 40), warm());
 	this!golden("text", render(d, size));
 	renderer gui$CpuRenderer();
-	this!golden("text@2x", renderer:gui$render(d, size, Float(2)));
+	this!golden("text@2x", renderer:gui$render(d, size, 2.0));
 
 	placed gui$Drawn = backdrop(size);
 	placed!gui$text(gui$TextRun("Tessera", font, 20), gui$Point(6, 4), ink());
@@ -71,8 +71,8 @@ Unit texts(this Checks) mut {
 	two!gui$text("2", digits, 20, gui$Point(6, 4), ink());
 	far gui$Drawn = backdrop(gui$Size(64, 32));
 	far!gui$text("𠀀", digits, 20, gui$Point(6, 4), ink());
-	this!check(String(renderer:gui$render(far, gui$Size(64, 32), Float(1)).rgba) == String(renderer:gui$render(two, gui$Size(64, 32), Float(1)).rgba), "a font maps characters above U+1FFFF");
-	this!golden("text-loaded", renderer:gui$render(bold, gui$Size(64, 32), Float(1)));
+	this!check(String(renderer:gui$render(far, gui$Size(64, 32), 1.0).rgba) == String(renderer:gui$render(two, gui$Size(64, 32), 1.0).rgba), "a font maps characters above U+1FFFF");
+	this!golden("text-loaded", renderer:gui$render(bold, gui$Size(64, 32), 1.0));
 	this!golden("text-unloaded", render(bold, gui$Size(64, 32)));
 
 	loaded gui$Font = renderer!gui$loadFont("not a font") ? e {
@@ -88,7 +88,7 @@ Unit textFields(this Checks) mut {
 	field!gui$draw(size, keyFrame(gui$KeyPress.backspace));
 	this!check(field.text == "hé" and ~field.focused, "a field without focus ignores keys");
 	this!golden("field", shown(field!gui$draw(size, idle()), size));
-	field!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
+	field!gui$draw(size, clickFrame(gui$Point(90, 10), true));
 	this!check(field.focused and field:gui$cursor() == 3, "a click past the text puts the cursor at its end");
 	field!gui$draw(size, typeFrame("llo"));
 	this!check(field.text == "héllo" and field:gui$cursor() == 6, "typed text goes in at the cursor");
@@ -107,36 +107,36 @@ Unit textFields(this Checks) mut {
 	field!gui$draw(size, keyFrame(gui$KeyPress.end));
 	field!gui$draw(size, typeFrame(" and a long line"));
 	this!golden("field-scrolled", shown(field!gui$draw(size, idle()), size));
-	field!gui$draw(size, clickFrame(gui$Point(10, 90), Bool(true)));
+	field!gui$draw(size, clickFrame(gui$Point(10, 90), true));
 	this!check(~field.focused, "a click elsewhere drops the focus");
 	// One frame types, clicks before the text and types again.
-	field!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
+	field!gui$draw(size, clickFrame(gui$Point(90, 10), true));
 	field.text = String("bc");
 	shorter gui$TextField[gui$DefaultStyle] = gui$TextField("bc");
-	shorter!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
+	shorter!gui$draw(size, clickFrame(gui$Point(90, 10), true));
 	this!check(String(shown(field!gui$draw(size, idle()), size).rgba) == String(shown(shorter!gui$draw(size, idle()), size).rgba), "a shortened text scrolls back into view");
-	field!gui$draw(size, gui$Input(gui$Point(0, 0), List([
+	field!gui$draw(size, gui$Input(gui$Point(0, 0), [
 		gui$Event.text("d"),
 		gui$Event.press(gui$Click(gui$Point(2, 10), gui$MouseButton.left)),
 		gui$Event.release(gui$Click(gui$Point(2, 10), gui$MouseButton.left)),
 		gui$Event.motion(gui$Point(90, 90)),
 		gui$Event.text("a")
-	]), Float(0), Float(0)));
+	], 0.0, 0.0));
 	this!check(field.text == "abcd" and field.focused, "a field applies a frame's events in order");
 	field!gui$draw(size, keyFrame(gui$KeyPress.end));
 	field!gui$draw(size, typeFrame("e\nf\t"));
 	this!check(field.text == "abcdef" and field:gui$cursor() == 6, "a field leaves control characters out of typed text");
 	broken gui$TextField[gui$DefaultStyle] = gui$TextField("a\nb");
 	spaced gui$TextField[gui$DefaultStyle] = gui$TextField("a b");
-	this!check(String(shown(broken!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true))), size).rgba) == String(shown(spaced!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true))), size).rgba), "a field draws a line feed as a space");
+	this!check(String(shown(broken!gui$draw(size, clickFrame(gui$Point(90, 10), true)), size).rgba) == String(shown(spaced!gui$draw(size, clickFrame(gui$Point(90, 10), true)), size).rgba), "a field draws a line feed as a space");
 	under gui$TextField[gui$DefaultStyle] = gui$TextField("a");
-	under!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
-	under!gui$draw(size, clickFrame(gui$Point(200, 10), Bool(true)):gui$outside(gui$Rect(190, 0, 20, 20)));
+	under!gui$draw(size, clickFrame(gui$Point(90, 10), true));
+	under!gui$draw(size, clickFrame(gui$Point(200, 10), true):gui$outside(gui$Rect(190, 0, 20, 20)));
 	this!check(under.focused, "a click in a popup keeps the focus beneath it");
 	field.text = String("x");
 	this!check(field:gui$cursor() == 1, "the cursor stays inside a text the parent shortens");
 	field.text = String("abc");
-	field!gui$draw(size, clickFrame(gui$Point(90, 10), Bool(true)));
+	field!gui$draw(size, clickFrame(gui$Point(90, 10), true));
 	field!gui$draw(size, keyFrame(gui$KeyPress.left));
 	field.text = String("a€");
 	field!gui$draw(size, typeFrame("b"));
@@ -149,26 +149,26 @@ Unit selections(this Checks) mut {
 	size gui$Size(120, 28);
 	left gui$MouseButton = gui$MouseButton.left;
 	field gui$TextField[gui$DefaultStyle] = gui$TextField("one two-three");
-	field!gui$draw(size, gui$Input(gui$Point(9, 10), List([
+	field!gui$draw(size, gui$Input(gui$Point(9, 10), [
 		gui$Event.press(gui$Click(gui$Point(9, 10), left)),
 		gui$Event.motion(gui$Point(500, 90)),
 		gui$Event.release(gui$Click(gui$Point(500, 90), left)),
 		gui$Event.motion(gui$Point(9, 10))
-	]), Float(0), Float(0)));
+	], 0.0, 0.0));
 	this!check(field:gui$selection() == "one two-three", "a drag selects text until the release");
 	this!golden("field-selected", shown(field!gui$draw(size, idle()), size));
 	field!gui$draw(size, keyFrame(gui$KeyPress.left));
 	this!check(field:gui$selection() == "" and field:gui$cursor() == 0, "an arrow key leaves the selection at its side");
-	field!gui$draw(size, gui$Input(gui$Point(0, 0), List([gui$Event.press(gui$Click(gui$Point(38, 10), left, Int(2)))]), Float(0), Float(0)));
+	field!gui$draw(size, gui$Input(gui$Point(0, 0), [gui$Event.press(gui$Click(gui$Point(38, 10), left, 2))], 0.0, 0.0));
 	this!check(field:gui$selection() == "two", "a double-click selects a word, not '" + field:gui$selection() + "'");
 	field!gui$draw(size, typeFrame("2"));
 	this!check(field.text == "one 2-three" and field:gui$cursor() == 5, "typed text replaces the selection");
-	field!gui$draw(size, gui$Input(gui$Point(0, 0), List([gui$Event.press(gui$Click(gui$Point(38, 10), left, Int(3)))]), Float(0), Float(0)));
+	field!gui$draw(size, gui$Input(gui$Point(0, 0), [gui$Event.press(gui$Click(gui$Point(38, 10), left, 3))], 0.0, 0.0));
 	this!check(field:gui$selection() == field.text, "a triple-click selects the whole text");
 
-	shift gui$Modifiers = gui$Modifiers{ shift = Bool(true); }
-	control gui$Modifiers = gui$Modifiers{ control = Bool(true); shortcut = Bool(true); }
-	both gui$Modifiers = gui$Modifiers{ shift = Bool(true); control = Bool(true); shortcut = Bool(true); }
+	shift gui$Modifiers = gui$Modifiers{ shift = true; }
+	control gui$Modifiers = gui$Modifiers{ control = true; shortcut = true; }
+	both gui$Modifiers = gui$Modifiers{ shift = true; control = true; shortcut = true; }
 	field!gui$draw(size, keyFrame(gui$KeyPress.home));
 	field!gui$draw(size, heldKey(gui$KeyPress.right, shift));
 	field!gui$draw(size, heldKey(gui$KeyPress.right, shift));
@@ -182,54 +182,54 @@ Unit selections(this Checks) mut {
 	this!check(field.text == "2-three", "control and backspace delete a word, leaving '" + field.text + "'");
 
 	session gui$Session();
-	field!gui$draw(size, heldKey(Int(97), control));
-	asked gui$Requests = session!gui$shown(field!gui$draw(size, heldKey(Int(120), control)));
+	field!gui$draw(size, heldKey(97, control));
+	asked gui$Requests = session!gui$shown(field!gui$draw(size, heldKey(120, control)));
 	this!check(asked.copied and asked.text == "2-three" and field.text == "", "cutting copies the selection and deletes it");
-	asked = session!gui$shown(field!gui$draw(size, heldKey(Int(118), control)));
+	asked = session!gui$shown(field!gui$draw(size, heldKey(118, control)));
 	this!check(asked.paste and ~asked.copied, "a field asks for the clipboard's text");
-	pasting gui$Input = gui$Input(gui$Point(0, 0), List([gui$Event.paste("a\nb")]), Float(0), Float(0));
+	pasting gui$Input = gui$Input(gui$Point(0, 0), [gui$Event.paste("a\nb")], 0.0, 0.0);
 	field!gui$draw(size, pasting);
 	this!check(field.text == "a b", "a field pastes several lines as one");
-	asked = session!gui$shown(field!gui$draw(size, heldKey(Int(99), control)));
+	asked = session!gui$shown(field!gui$draw(size, heldKey(99, control)));
 	this!check(~asked.copied, "a field without a selection copies nothing");
 	field.focused = Bool(false);
 	field!gui$draw(size, pasting);
 	this!check(field.text == "a b", "a field without focus takes no pasted text");
-	field!gui$select(Int(0), Int(2));
+	field!gui$select(0, 2);
 	field.text = String("x");
 	this!check(field:gui$selection() == "x", "the selection stays inside a text the parent shortens");
 	return Unit();
 }
 
-gui$Input heldKey(code Int, modifiers gui$Modifiers) => gui$Input(gui$Point(0, 0), List([gui$Event.key(gui$KeyPress(code, Bool(true), modifiers))]), Float(0), Float(0));
+gui$Input heldKey(code Int, modifiers gui$Modifiers) => gui$Input(gui$Point(0, 0), [gui$Event.key(gui$KeyPress(code, true, modifiers))], 0.0, 0.0);
 
 /// What `Draggable` reports.
 Unit drags(this Checks) mut {
 	left gui$MouseButton = gui$MouseButton.left;
 	r gui$Rect(0, 0, 20, 20);
 	drag gui$Draggable();
-	drag!gui$update(r, gui$Input(gui$Point(0, 0), List([
+	drag!gui$update(r, gui$Input(gui$Point(0, 0), [
 		gui$Event.motion(gui$Point(10, 10)),
-		gui$Event.press(gui$Click(gui$Point(10, 10), left, Int(2))),
+		gui$Event.press(gui$Click(gui$Point(10, 10), left, 2)),
 		gui$Event.motion(gui$Point(10, ~30)),
 		gui$Event.motion(gui$Point(15, ~20))
-	]), Float(0), Float(0)));
+	], 0.0, 0.0));
 	this!check(drag.dragging and drag.started and ~drag.ended and drag.count == 2, "a press starts a drag, which continues outside the rectangle");
 	this!check(samePoint(drag.moved, gui$Point(5, ~30)), "a drag adds up its motion since the press");
-	drag!gui$update(r, gui$Input(gui$Point(15, ~20), List([
+	drag!gui$update(r, gui$Input(gui$Point(15, ~20), [
 		gui$Event.motion(gui$Point(16, ~20)),
 		gui$Event.release(gui$Click(gui$Point(16, ~20), left)),
 		gui$Event.motion(gui$Point(90, 90))
-	]), Float(0), Float(0)));
+	], 0.0, 0.0));
 	this!check(~drag.dragging and drag.ended and ~drag.started and samePoint(drag.moved, gui$Point(1, 0)), "a release ends the drag, and later motion does not count");
-	drag!gui$update(r, clickFrame(gui$Point(30, 10), Bool(true)));
+	drag!gui$update(r, clickFrame(gui$Point(30, 10), true));
 	this!check(~drag.dragging and samePoint(drag.moved, gui$Point(0, 0)), "a press outside starts no drag");
 	return Unit();
 }
 
 gui$Input keyFrame(code Int) =>
-	gui$Input(gui$Point(0, 0), List([gui$Event.key(gui$KeyPress(code, Bool(true))), gui$Event.key(gui$KeyPress(code, Bool(false)))]), Float(0), Float(0));
+	gui$Input(gui$Point(0, 0), [gui$Event.key(gui$KeyPress(code, true)), gui$Event.key(gui$KeyPress(code, false))], 0.0, 0.0);
 
-gui$Input typeFrame(text String) => gui$Input(gui$Point(0, 0), List([gui$Event.text(text)]), Float(0), Float(0));
+gui$Input typeFrame(text String) => gui$Input(gui$Point(0, 0), [gui$Event.text(text)], 0.0, 0.0);
 
-Bool near(a gui$Px, b gui$Px) => a - b < gui$Px(Float(0.001)) and b - a < gui$Px(Float(0.001));
+Bool near(a gui$Px, b gui$Px) => a - b < 0.001 and b - a < 0.001;

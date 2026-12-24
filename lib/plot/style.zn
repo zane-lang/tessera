@@ -13,12 +13,12 @@ type ColorMap = struct {
 ColorMap(stops List[Color]) => init{ stops; }
 
 /// One hue from light to dark, for amounts on a light background.
-ColorMap.light ColorMap(List([Color.rgb(204, 227, 253), Color.rgb(132, 185, 243), Color.rgb(51, 140, 237), Color.rgb(27, 100, 190), Color.rgb(14, 61, 126)]));
+ColorMap.light ColorMap([Color.rgb(204, 227, 253), Color.rgb(132, 185, 243), Color.rgb(51, 140, 237), Color.rgb(27, 100, 190), Color.rgb(14, 61, 126)]);
 /// One hue from dark to light, for amounts on a dark background.
-ColorMap.dark ColorMap(List([Color.rgb(17, 45, 88), Color.rgb(23, 87, 172), Color.rgb(51, 140, 237), Color.rgb(132, 185, 243), Color.rgb(204, 227, 253)]));
+ColorMap.dark ColorMap([Color.rgb(17, 45, 88), Color.rgb(23, 87, 172), Color.rgb(51, 140, 237), Color.rgb(132, 185, 243), Color.rgb(204, 227, 253)]);
 /// Blue below the middle, grey at it and red above it, for values on both sides of
 /// a centre. The method `centered` of a `Series` puts the middle at a value.
-ColorMap.diverging ColorMap(List([Color.rgb(23, 87, 172), Color.rgb(106, 171, 241), Color.rgb(222, 222, 222), Color.rgb(240, 137, 126), Color.rgb(190, 38, 44)]));
+ColorMap.diverging ColorMap([Color.rgb(23, 87, 172), Color.rgb(106, 171, 241), Color.rgb(222, 222, 222), Color.rgb(240, 137, 126), Color.rgb(190, 38, 44)]);
 
 /// The colour at `part`, from 0 for the first stop to 1 for the last.
 Color at(this ColorMap, part Float) {
@@ -64,11 +64,11 @@ type ChartStyle = struct {
 ChartStyle(theme Theme) => init{ base = DefaultStyle(theme); }
 ChartStyle() => init{ base = DefaultStyle(); }
 
-TextRun text(this ChartStyle, text String, width Px) => TextRun(text, standardFont, this.base.theme.fontSize * Float(0.9), width);
+TextRun text(this ChartStyle, text String, width Px) => TextRun(text, standardFont, this.base.theme.fontSize * 0.9, width);
 Color ink(this ChartStyle, state State) => this.base:ink(state);
 Box note(this ChartStyle) => this.base:note();
 Color selection(this ChartStyle) => this.base:selection();
-Color grid(this ChartStyle) => this.base.theme.raised:fade(Float(0.7));
+Color grid(this ChartStyle) => this.base.theme.raised:fade(0.7);
 
 Box chart(this ChartStyle) {
 	fill Color = Color.rgb(24, 27, 34);
@@ -90,7 +90,7 @@ _darkCurves List([Color.rgb(51, 140, 237), Color.rgb(231, 102, 36), Color.rgb(0,
 /// colour would name two series.
 Color curve(this ChartStyle, number Int) {
 	if(number < 1 or 8 < number) {
-		return this.base.theme.ink:fade(Float(0.5));
+		return this.base.theme.ink:fade(0.5);
 	}
 	if(this:_isDark()) {
 		return _darkCurves[number];

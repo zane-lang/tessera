@@ -23,7 +23,7 @@ type _Shape = struct {
 _Shape(p Primitive) {
 	start Float = p.r1;
 	sweep Float = p.r2;
-	if(sweep < Float(0)) {
+	if(sweep < 0.0) {
 		start = start + sweep;
 		sweep = ~sweep;
 	}
@@ -37,7 +37,7 @@ _Shape(prim Primitive, startX Float, startY Float, endX Float, endY Float, sweep
 Float coverage(this _Shape, x Float, y Float) {
 	p Primitive = this.prim;
 	if(p.shape == Primitive.shadow) {
-		blur Float = math$max(p.blur, Float(1));
+		blur Float = math$max(p.blur, 1.0);
 		return _smooth(0.5 - _roundBox(p, x, y) / blur);
 	}
 	if(p.shape == Primitive.strip) {
@@ -51,7 +51,7 @@ Float _distance(this _Shape, x Float, y Float) {
 	p Primitive = this.prim;
 	if(p.shape == Primitive.rect or p.shape == Primitive.image) {
 		d Float = _roundBox(p, x, y);
-		if(Float(0) < p.stroke) {
+		if(0.0 < p.stroke) {
 			return math$abs(d + p.stroke / 2.0) - p.stroke / 2.0;
 		}
 		return d;
@@ -73,26 +73,26 @@ Float _roundBox(p Primitive, x Float, y Float) {
 	cy Float = (p.y0 + p.y1) / 2.0;
 	hx Float = math$abs(p.x1 - p.x0) / 2.0;
 	hy Float = math$abs(p.y1 - p.y0) / 2.0;
-	if(~(Float(0) < hx) or ~(Float(0) < hy)) {
+	if(~(0.0 < hx) or ~(0.0 < hy)) {
 		return _infinity();
 	}
 	px Float = x - cx;
 	py Float = y - cy;
 	r Float = p.r0;
-	if(Float(0) < px) {
+	if(0.0 < px) {
 		r = p.r1;
 	}
-	if(Float(0) < py) {
+	if(0.0 < py) {
 		r = p.r3;
-		if(Float(0) < px) {
+		if(0.0 < px) {
 			r = p.r2;
 		}
 	}
-	r = math$min(math$max(r, Float(0)), math$min(hx, hy));
+	r = math$min(math$max(r, 0.0), math$min(hx, hy));
 	qx Float = math$abs(px) - hx + r;
 	qy Float = math$abs(py) - hy + r;
-	outside Float = _length(math$max(qx, Float(0)), math$max(qy, Float(0)));
-	return math$min(math$max(qx, qy), Float(0)) + outside - r;
+	outside Float = _length(math$max(qx, 0.0), math$max(qy, 0.0));
+	return math$min(math$max(qx, qy), 0.0) + outside - r;
 }
 
 // The distance to the ellipse inside the box, from the implicit function
@@ -103,7 +103,7 @@ Float _ellipse(p Primitive, x Float, y Float) {
 	cy Float = (p.y0 + p.y1) / 2.0;
 	a Float = math$abs(p.x1 - p.x0) / 2.0;
 	b Float = math$abs(p.y1 - p.y0) / 2.0;
-	if(~(Float(0) < a) or ~(Float(0) < b)) {
+	if(~(0.0 < a) or ~(0.0 < b)) {
 		return _infinity();
 	}
 	px Float = x - cx;
@@ -113,7 +113,7 @@ Float _ellipse(p Primitive, x Float, y Float) {
 	}
 	k0 Float = _length(px / a, py / b);
 	k1 Float = _length(px / (a * a), py / (b * b));
-	if(~(Float(0) < k1)) {
+	if(~(0.0 < k1)) {
 		return ~math$min(a, b);
 	}
 	return k0 * (k0 - 1.0) / k1;
@@ -142,19 +142,19 @@ Float _arc(this _Shape, x Float, y Float) {
 // going the way the sweep runs.
 Bool _inSector(this _Shape, px Float, py Float) {
 	// A sweep of zero has no sector, only its round ends.
-	if(~(Float(0) < this.sweep)) {
+	if(~(0.0 < this.sweep)) {
 		return Bool(false);
 	}
 	afterStart Float = this.startX * py - this.startY * px;
 	beforeEnd Float = px * this.endY - py * this.endX;
 	if(~(_pi() < this.sweep)) {
-		return ~(afterStart < Float(0)) and ~(beforeEnd < Float(0));
+		return ~(afterStart < 0.0) and ~(beforeEnd < 0.0);
 	}
 	// A sweep past half a turn is the whole circle less the sector from the
 	// end round to the start, which is less than half a turn.
 	afterEnd Float = this.endX * py - this.endY * px;
 	beforeStart Float = px * this.startY - py * this.startX;
-	return ~(Float(0) < afterEnd and Float(0) < beforeStart);
+	return ~(0.0 < afterEnd and 0.0 < beforeStart);
 }
 
 // The coverage of the space between two edges. A pixel belongs to the strip that
@@ -181,7 +181,7 @@ Float _strip(p Primitive, x Float, y Float) {
 }
 
 // The part of a pixel below an edge, for a centre `below` under it.
-Float _edge(below Float, slope Float) => _clamp(0.5 + below / _length(Float(1), slope));
+Float _edge(below Float, slope Float) => _clamp(0.5 + below / _length(1.0, slope));
 
 // The distance to a line segment with round ends.
 Float _segment(p Primitive, x Float, y Float) {
@@ -190,8 +190,8 @@ Float _segment(p Primitive, x Float, y Float) {
 	bx Float = p.x1 - p.x0;
 	by Float = p.y1 - p.y0;
 	length Float = bx * bx + by * by;
-	h Float = Float(0);
-	if(Float(0) < length) {
+	h Float(0);
+	if(0.0 < length) {
 		h = _clamp((ax * bx + ay * by) / length);
 	}
 	return _length(ax - bx * h, ay - by * h) - p.stroke / 2.0;
@@ -199,7 +199,7 @@ Float _segment(p Primitive, x Float, y Float) {
 
 Float _pi() => Float(3.141592653589793);
 
-Float _clamp(v Float) => math$min(math$max(v, Float(0)), Float(1));
+Float _clamp(v Float) => math$min(math$max(v, 0.0), 1.0);
 
 Float _smooth(v Float) {
 	t Float = _clamp(v);

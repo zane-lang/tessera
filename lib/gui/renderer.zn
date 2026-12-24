@@ -99,7 +99,7 @@ Primitive _snapped(p Primitive) {
 		q.y1 = math$max(_pixelEdge(p.y1), q.y0 + 1.0);
 	}
 	if(_fillsPixel(p.stroke)) {
-		q.stroke = math$max(_pixelEdge(p.stroke), Float(1));
+		q.stroke = math$max(_pixelEdge(p.stroke), 1.0);
 	}
 	return q;
 }
@@ -107,7 +107,7 @@ Primitive _snapped(p Primitive) {
 // Whether `length` covers a pixel. A shorter length stays as it is, since
 // rounding would hide it or make it a whole pixel. The sum of a position and a
 // length of 1 may end up slightly less than 1 away from the position.
-Bool _fillsPixel(length Float) => Float(0.999999) < length;
+Bool _fillsPixel(length Float) => 0.999999 < length;
 
 // The pixel edge nearest to `v`, and the lower edge when `v` is the centre of a
 // pixel. A clip rectangle at `v` ends at the same edge, because a renderer
@@ -126,7 +126,7 @@ Float _nearest(v Float, along Float) {
 // The primitive in physical pixels: every coordinate and length times
 // `s`, angles unchanged.
 Primitive _scaled(p Primitive, s Float) {
-	if(s == Float(1)) {
+	if(s == 1.0) {
 		return p;
 	}
 	q Primitive = p;
@@ -171,8 +171,8 @@ Pixels pixels(this _Canvas) {
 		a Float = this.values[i * 4];
 		loop(3) {
 			(c);
-			v Float = Float(0);
-			if(Float(0) < a) {
+			v Float(0);
+			if(0.0 < a) {
 				v = this.values[(i - 1) * 4 + c] / a;
 			}
 			out!push(_byte(v));
@@ -182,7 +182,7 @@ Pixels pixels(this _Canvas) {
 	return Pixels(this.width, this.height, out);
 }
 
-U8 _byte(v Float) => U8.wrap(Int.truncate(math$min(math$max(v, Float(0)), Float(1)) * 255.0 + 0.5));
+U8 _byte(v Float) => U8.wrap(Int.truncate(math$min(math$max(v, 0.0), 1.0) * 255.0 + 0.5));
 
 // The corners of the pixel range a primitive may touch: its own bounds,
 // widened by its stroke, blur and one pixel of anti-aliasing, then cut to
@@ -212,8 +212,8 @@ _Span _reach(p Primitive, width Int, height Int) {
 		y1 = math$max(y1, math$max(p.y0 + p.r0, p.y1 + p.r1));
 	}
 	pad Float = p.stroke / 2.0 + p.blur + 1.0;
-	left Float = math$max(math$max(x0 - pad, p.cx0), Float(0));
-	top Float = math$max(math$max(y0 - pad, p.cy0), Float(0));
+	left Float = math$max(math$max(x0 - pad, p.cx0), 0.0);
+	top Float = math$max(math$max(y0 - pad, p.cy0), 0.0);
 	right Float = math$min(math$min(x1 + pad, p.cx1), Float(width));
 	bottom Float = math$min(math$min(y1 + pad, p.cy1), Float(height));
 	return _Span(Int.truncate(math$floor(left)), Int.truncate(math$floor(top)), Int.truncate(math$ceil(right)), Int.truncate(math$ceil(bottom)));
@@ -239,7 +239,7 @@ Unit draw(this _Canvas, p Primitive, renderer CpuRenderer) mut {
 		this!_cover(p, span, shape, source);
 		return Unit();
 	}
-	this!_cover(p, span, shape, Pixels.blank(Int(0), Int(0)));
+	this!_cover(p, span, shape, Pixels.blank(0, 0));
 	return Unit();
 }
 
@@ -256,10 +256,10 @@ Unit _glyph(this _Canvas, p Primitive, file String) mut {
 	if(bitmap:byteCount() < 16) {
 		return Unit();
 	}
-	x Int = Int.truncate(left) + _int32(bitmap, Int(0));
-	y Int = baseline + _int32(bitmap, Int(4));
-	width Int = _int32(bitmap, Int(8));
-	loop(_int32(bitmap, Int(12))) {
+	x Int = Int.truncate(left) + _int32(bitmap, 0);
+	y Int = baseline + _int32(bitmap, 4);
+	width Int = _int32(bitmap, 8);
+	loop(_int32(bitmap, 12)) {
 		(i);
 		row Int = y + i;
 		cy Float = Float(row) - 0.5;
@@ -286,7 +286,7 @@ Unit _cover(this _Canvas, p Primitive, span _Span, shape _Shape, source Pixels) 
 			inside Bool = ~(x < p.cx0) and x < p.cx1 and ~(y < p.cy0) and y < p.cy1;
 			if(inside) {
 				coverage Float = shape:coverage(x, y);
-				if(Float(0) < coverage) {
+				if(0.0 < coverage) {
 					this!_blend(column, row, _paint(p, x, y, source), coverage);
 				}
 			}
@@ -300,7 +300,7 @@ Unit _cover(this _Canvas, p Primitive, span _Span, shape _Shape, source Pixels) 
 Unit _blend(this _Canvas, column Int, row Int, color Color, coverage Float) mut {
 	i Int = ((row - 1) * this.width + column - 1) * 4;
 	a Float = color.alpha * coverage;
-	keep Float = Float(1) - a;
+	keep Float = 1.0 - a;
 	this.values[i + 1] = color.red * a + this.values[i + 1] * keep;
 	this.values[i + 2] = color.green * a + this.values[i + 2] * keep;
 	this.values[i + 3] = color.blue * a + this.values[i + 3] * keep;
@@ -315,33 +315,33 @@ Color _paint(p Primitive, x Float, y Float, source Pixels) {
 		row Int = _texel(y, p.gy0, p.gy1, source.height);
 		return source:at(column, row);
 	}
-	t Float = Float(0);
+	t Float(0);
 	if(p.style == 1) {
 		dx Float = p.gx1 - p.gx0;
 		dy Float = p.gy1 - p.gy0;
 		length Float = dx * dx + dy * dy;
-		if(Float(0) < length) {
+		if(0.0 < length) {
 			t = ((x - p.gx0) * dx + (y - p.gy0) * dy) / length;
 		}
 	}
-	if(p.style == 2 and Float(0) < p.gr) {
+	if(p.style == 2 and 0.0 < p.gr) {
 		t = _length(x - p.gx0, y - p.gy0) / p.gr;
 	}
-	return _mix(p.first, p.last, math$min(math$max(t, Float(0)), Float(1)));
+	return _mix(p.first, p.last, math$min(math$max(t, 0.0), 1.0));
 }
 
 // The column or row of `count` texels that the coordinate `at` samples
 // when the image spans `from` to `to`, counted from 1.
 Int _texel(at Float, from Float, to Float, count Int) {
 	i Int = Int.truncate(math$floor((at - from) / (to - from) * Float(count))) + 1;
-	return math$min(math$max(i, Int(1)), count);
+	return math$min(math$max(i, 1), count);
 }
 
 // The colour `t` of the way from `a` to `b`, mixed with premultiplied alpha.
 Color _mix(a Color, b Color, t Float) {
 	alpha Float = a.alpha + (b.alpha - a.alpha) * t;
-	if(~(Float(0) < alpha)) {
-		return Color(Float(0), Float(0), Float(0), Float(0));
+	if(~(0.0 < alpha)) {
+		return Color(0.0, 0.0, 0.0, 0.0);
 	}
 	red Float = (a.red * a.alpha + (b.red * b.alpha - a.red * a.alpha) * t) / alpha;
 	green Float = (a.green * a.alpha + (b.green * b.alpha - a.green * a.alpha) * t) / alpha;

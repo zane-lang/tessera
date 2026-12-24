@@ -48,8 +48,8 @@ Drawn draw(this Button[S ButtonStyle], size Size, input Input) mut {
 // Where content of the size `content` starts when it lies in the middle of the
 // space inside the padding of a box of the size `size`.
 Point _centered(content Size, box Box, size Size) => Point(
-	(size.width + box.padding.left - box.padding.right - content.width) / Float(2),
-	(size.height + box.padding.top - box.padding.bottom - content.height) / Float(2)
+	(size.width + box.padding.left - box.padding.right - content.width) / 2.0,
+	(size.height + box.padding.top - box.padding.bottom - content.height) / 2.0
 );
 
 /// An on-off switch, which a press flips.
@@ -70,10 +70,10 @@ Size size(this Toggle[S ToggleStyle], c Constraints) => c:fit(this.style:toggleS
 Drawn draw(this Toggle[S ToggleStyle], size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
 	this.focused = this.focused and ~input:pressed();
-	if(input:pressedIn(r) or this.focused and (input:wentDown(Int(32)) or input:wentDown(KeyPress.enter))) {
+	if(input:pressedIn(r) or this.focused and (input:wentDown(32) or input:wentDown(KeyPress.enter))) {
 		this.on = ~this.on;
 	}
-	radius Px = _smaller(size.width, size.height) / Float(2);
+	radius Px = _smaller(size.width, size.height) / 2.0;
 	state State{ hovered = input:over(r); on = this.on; focused = this.focused; }
 	x Px = radius;
 	if(this.on) {
@@ -84,6 +84,6 @@ Drawn draw(this Toggle[S ToggleStyle], size Size, input Input) mut {
 	if(this.focused) {
 		d!border(r, Radii(radius), 1, this.style:toggleThumb(state));
 	}
-	d!circle(Point(x, size.height / Float(2)), _larger(Px(Float(0)), radius - Px(Float(3))), this.style:toggleThumb(state));
+	d!circle(Point(x, size.height / 2.0), _larger(0, radius - 3), this.style:toggleThumb(state));
 	return d;
 }

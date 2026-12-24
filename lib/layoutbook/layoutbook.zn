@@ -10,7 +10,7 @@ type LayoutBook = struct {
 	split Split[Sidebar, Canvas, DefaultStyle];
 }
 
-LayoutBook() => init{ split = Split(Sidebar(), Canvas(), Float(0.26)); }
+LayoutBook() => init{ split = Split(Sidebar(), Canvas(), 0.26); }
 
 /// Takes all the space that its parent offers.
 Size size(this LayoutBook, c Constraints) => c:fill();

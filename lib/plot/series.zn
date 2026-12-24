@@ -140,7 +140,7 @@ Series._made(drawn _Kind, xs List[Float], ys List[Float]) => init{
 	shown = Bool(true);
 	right = Bool(false);
 	line = Bool(true);
-	width = Px(Float(2));
+	width = Px(2);
 	dashed = Bool(false);
 	steps = Bool(false);
 	marker = Marker.none;
@@ -197,7 +197,7 @@ Series.points(xs List[Float], ys List[Float]) {
 		return Series._made(_Kind.curve, xs, ys);
 	}
 	count Int = math$min(xs:size(), ys:size());
-	return Series._made(_Kind.curve, xs:slice(Int(1), count), ys:slice(Int(1), count));
+	return Series._made(_Kind.curve, xs:slice(1, count), ys:slice(1, count));
 }
 
 /// The same series from a list of points.
@@ -217,12 +217,12 @@ Series.samples(values List[Float], from Float, to Float) {
 	series Series = Series._made(_Kind.curve, List(Float), values);
 	series._even = Bool(true);
 	series._from = from;
-	series._step = (to - from) / Float(math$max(values:size() - 1, Int(1)));
+	series._step = (to - from) / Float(math$max(values:size() - 1, 1));
 	return series;
 }
 
 /// Values at the whole numbers from 1.
-Series.samples(values List[Float]) => Series.samples(values, Float(1), Float(values:size()));
+Series.samples(values List[Float]) => Series.samples(values, 1.0, Float(values:size()));
 
 /// The graph of `f`. The plot calls `f` for about four values in each pixel column
 /// of the range in view, so the graph stays sharp when the user zooms in. A result
@@ -266,7 +266,7 @@ Series.bars(xs List[Float], values List[Float]) {
 	series Series = Series.points(xs, values);
 	series._kind = _Kind.bars;
 	places List[Float] = _known(xs);
-	wide Float = Float(1) / Float(0);
+	wide Float = Float(1) / 0.0;
 	loop(places:size() - 1) {
 		(i);
 		if(places[i] < places[i + 1]) {
@@ -288,12 +288,12 @@ Series.histogram(values List[Float], bins Int) {
 		all = all:with(v);
 	}
 	if(all:isEmpty()) {
-		all = Range(Float(0), Float(1));
+		all = Range(0.0, 1.0);
 	}
 	if(all.from == all.to) {
 		all = Range(all.from - 0.5, all.to + 0.5);
 	}
-	count Int = math$max(bins, Int(1));
+	count Int = math$max(bins, 1);
 	wide Float = all:span() / Float(count);
 	counts List[Float] = List(count, Float(0));
 	in(values) {
@@ -313,7 +313,7 @@ Series.histogram(values List[Float], bins Int) {
 /// A histogram whose number of intervals grows with the number of values: the
 /// binary logarithm of that number, plus one (Sturges' rule).
 Series.histogram(values List[Float]) =>
-	Series.histogram(values, Int.truncate(math$ceil(math$log(math$max(Float(values:size()), Float(1))) / math$log(Float(2)))) + 1);
+	Series.histogram(values, Int.truncate(math$ceil(math$log(math$max(Float(values:size()), 1.0)) / math$log(2.0))) + 1);
 
 /// The space between the values `lows` and `highs` at each x coordinate, as for the
 /// uncertainty of a line.
@@ -324,7 +324,7 @@ Series.band(xs List[Float], lows List[Float], highs List[Float]) => Series._betw
 Series.errors(xs List[Float], ys List[Float], lows List[Float], highs List[Float]) {
 	series Series = Series._between(_Kind.errors, xs, lows, highs, ys);
 	series.marker = Marker.circle;
-	series.width = Px(Float(1.5));
+	series.width = Px(1.5);
 	return series;
 }
 
@@ -343,9 +343,9 @@ Series.errors(xs List[Float], ys List[Float], errors List[Float]) {
 
 Series._between(drawn _Kind, xs List[Float], lows List[Float], highs List[Float], ys List[Float]) {
 	count Int = math$min(math$min(xs:size(), ys:size()), math$min(lows:size(), highs:size()));
-	series Series = Series._made(drawn, xs:slice(Int(1), count), ys:slice(Int(1), count));
-	series._lows = lows:slice(Int(1), count);
-	series._highs = highs:slice(Int(1), count);
+	series Series = Series._made(drawn, xs:slice(1, count), ys:slice(1, count));
+	series._lows = lows:slice(1, count);
+	series._highs = highs:slice(1, count);
 	return series;
 }
 
@@ -353,18 +353,18 @@ Series._between(drawn _Kind, xs List[Float], lows List[Float], highs List[Float]
 /// `columns` values, from the lowest row upwards. The middle of a cell lies
 /// at the numbers of its column and its row, counted from 1.
 Series.heatmap(values List[Float], columns Int) {
-	across Int = math$max(columns, Int(1));
+	across Int = math$max(columns, 1);
 	rows Int = (values:size() + across - 1) / across;
-	return Series.heatmap(values, columns, Range(Float(0.5), Float(across) + 0.5), Range(Float(0.5), Float(math$max(rows, Int(1))) + 0.5));
+	return Series.heatmap(values, columns, Range(0.5, Float(across) + 0.5), Range(0.5, Float(math$max(rows, 1)) + 0.5));
 }
 
 /// The same grid over the rectangle of the ranges `x` and `y`.
 Series.heatmap(values List[Float], columns Int, x Range, y Range) {
 	series Series = Series._made(_Kind.cells, List(Float), values);
-	series._columns = math$max(columns, Int(1));
+	series._columns = math$max(columns, 1);
 	series._from = x.from;
 	series._wide = x:span() / Float(series._columns);
-	series._tall = y:span() / Float(math$max((values:size() + series._columns - 1) / series._columns, Int(1)));
+	series._tall = y:span() / Float(math$max((values:size() + series._columns - 1) / series._columns, 1));
 	// The lower edge of the first row.
 	series._step = y.from;
 	return series;
@@ -384,8 +384,8 @@ Series.boxes(groups List[List[Float]]) {
 		if(values:isEmpty()) {
 			values = List([missing]);
 		}
-		low Float = _quantile(values, Float(0.25));
-		high Float = _quantile(values, Float(0.75));
+		low Float = _quantile(values, 0.25);
+		high Float = _quantile(values, 0.75);
 		reach Float = (high - low) * 1.5;
 		least Float = low;
 		most Float = high;
@@ -400,7 +400,7 @@ Series.boxes(groups List[List[Float]]) {
 				most = math$max(most, v);
 			}
 		}
-		series._ys!push(_quantile(values, Float(0.5)));
+		series._ys!push(_quantile(values, 0.5));
 		series._lows!push(low);
 		series._highs!push(high);
 		series._least!push(least);
@@ -553,7 +553,7 @@ Unit _pushed(this Series, y Float) mut {
 	}
 	// The lists move only after as many dropped points as they keep, so a push takes
 	// the same time on average, however many points the series keeps.
-	if(math$max(this.keep, Int(256)) < this._dropped) {
+	if(math$max(this.keep, 256) < this._dropped) {
 		this._ys = this._ys:slice(this._dropped + 1, this.keep);
 		if(~this._even) {
 			this._xs = this._xs:slice(this._dropped + 1, this.keep);
@@ -629,10 +629,10 @@ Unit _learn(this Series) mut {
 		guard(~_finite(x) or ~_finite(y));
 		xs = xs:with(x);
 		ys = ys:with(y);
-		if(Float(0) < x) {
+		if(0.0 < x) {
 			positiveX = positiveX:with(x);
 		}
-		if(Float(0) < y) {
+		if(0.0 < y) {
 			positiveY = positiveY:with(y);
 		}
 	}
@@ -641,7 +641,7 @@ Unit _learn(this Series) mut {
 		in(others) {
 			(y);
 			ys = ys:with(y);
-			if(Float(0) < y) {
+			if(0.0 < y) {
 				positiveY = positiveY:with(y);
 			}
 		}
@@ -656,7 +656,7 @@ Unit _learn(this Series) mut {
 		}
 	}
 	if(this._kind == _Kind.bars) {
-		ys = ys:with(Float(0));
+		ys = ys:with(0.0);
 	}
 	if(this.filled and ~ys:isEmpty()) {
 		ys = ys:with(this.baseline);
@@ -677,11 +677,11 @@ Unit _learn(this Series) mut {
 // The part of `range` above 0, from the first edge there. The edges have the
 // distance `step`.
 Range _above(range Range, step Float) {
-	if(Float(0) < range.from) {
+	if(0.0 < range.from) {
 		return range;
 	}
 	first Float = range.from + step * (math$floor(~range.from / step) + 1.0);
-	if(~(Float(0) < first) or range.to < first) {
+	if(~(0.0 < first) or range.to < first) {
 		return Range.empty;
 	}
 	return Range(first, range.to);
@@ -695,10 +695,10 @@ Range _usual(this Series) {
 	if(values:isEmpty()) {
 		return Range.empty;
 	}
-	low Float = _quantile(values, Float(0.05));
-	high Float = _quantile(values, Float(0.95));
+	low Float = _quantile(values, 0.05);
+	high Float = _quantile(values, 0.95);
 	reach Float = (high - low) * 0.5;
-	if(reach == Float(0)) {
+	if(reach == 0.0) {
 		return Range(values[1], values[values:size()]);
 	}
 	return Range(math$max(values[1], low - reach), math$min(values[values:size()], high + reach));
@@ -726,8 +726,8 @@ Unit _sample(this Series, axis Axis, columns Int) mut {
 	}
 	xs List[Float] = List(Float);
 	ys List[Float] = List(Float);
-	count Int = math$max(columns, Int(1)) * 4;
-	lowest Float = Float(1) / Float(0);
+	count Int = math$max(columns, 1) * 4;
+	lowest Float = Float(1) / 0.0;
 	highest Float = ~lowest;
 	loop(count + 1) {
 		(i);
@@ -815,7 +815,7 @@ Bool _same(a List[Float], b List[Float]) {
 // The number of the last point of an ordered series whose x coordinate is at most
 // `x`, or 0.
 Int _before(this Series, x Float) {
-	low Int = Int(0);
+	low Int(0);
 	high Int = this:count();
 	// Each run halves the distance, and 62 halvings cover every list.
 	loop(62) {
@@ -838,18 +838,18 @@ List[Int] _span(this Series, axis Axis) {
 	if(~this:_isOrdered()) {
 		return List([Int(1), this:count()]);
 	}
-	first Int = math$max(this:_before(axis.range.from), Int(1));
+	first Int = math$max(this:_before(axis.range.from), 1);
 	return List([first, math$min(this:_before(axis.range.to) + 1, this:count())]);
 }
 
 // Where the point `(x, y)` lies in a plot area of `size`.
 Point _place(x Axis, y Axis, size Size, atX Float, atY Float) =>
-	Point(size.width * x:position(atX), size.height * (Float(1) - y:position(atY)));
+	Point(size.width * x:position(atX), size.height * (1.0 - y:position(atY)));
 
 // The y coordinate of `value` for the end of a bar or an area. A logarithmic axis
 // has no place for 0, so the end lies at the bottom.
 Float _floorOf(y Axis, size Size, value Float) {
-	at Float = size.height.value * (Float(1) - y:position(value));
+	at Float = size.height.value * (1.0 - y:position(value));
 	if(_finite(at)) {
 		return at;
 	}
@@ -876,7 +876,7 @@ Unit _layOut(this Series, x Axis, y Axis, size Size) mut {
 	if(this:_isCurve() or this:_isDense(x, size)) {
 		points List[Point] = this:_reduced(x, y, size);
 		if(this.line and this:_isCurve()) {
-			pen _Pen(size, this.width + Px(Float(2)));
+			pen _Pen(size, this.width + 2);
 			in(points) {
 				(p);
 				pen!to(p);
@@ -907,7 +907,7 @@ Unit _layOut(this Series, x Axis, y Axis, size Size) mut {
 	return Unit();
 }
 
-Float _heightOf(y Axis, size Size, value Float) => size.height.value * (Float(1) - y:position(value));
+Float _heightOf(y Axis, size Size, value Float) => size.height.value * (1.0 - y:position(value));
 
 Float _flag(v Bool) {
 	if(v) {
@@ -979,7 +979,7 @@ Unit _column(this _Kept, s Series, first Int, last Int) mut {
 	start Int = first;
 	low Int = first;
 	high Int = first;
-	lowest Float = Float(1) / Float(0);
+	lowest Float = Float(1) / 0.0;
 	highest Float = ~lowest;
 	loop(first, last) {
 		(i);
@@ -998,7 +998,7 @@ Unit _column(this _Kept, s Series, first Int, last Int) mut {
 			start = i + 1;
 			low = start;
 			high = start;
-			lowest = Float(1) / Float(0);
+			lowest = Float(1) / 0.0;
 			highest = ~lowest;
 		}
 	}
@@ -1037,7 +1037,7 @@ List[Point] _dots(this Series, x Axis, y Axis, size Size) {
 	loop(range[1], range[2]) {
 		(i);
 		p Point = _place(x, y, size, this:x(i), this:y(i));
-		guard(~_finite(p) or p.x.value < ~Float(8) or p.y.value < ~Float(8) or size.width.value + 8.0 <= p.x.value or size.height.value + 8.0 <= p.y.value);
+		guard(~_finite(p) or p.x.value < ~8.0 or p.y.value < ~8.0 or size.width.value + 8.0 <= p.x.value or size.height.value + 8.0 <= p.y.value);
 		if(thins) {
 			cell Int = Int.truncate(p.y.value + 8.0) * across + Int.truncate(p.x.value + 8.0) + 1;
 			guard(cell < 1 or taken:size() < cell);

@@ -47,7 +47,7 @@ Float _longestCheck() => Float(0.2);
 
 // The most time that the first step of an animation covers: one frame of a
 // display that shows 60 a second.
-Float _firstStep() => Float(1) / Float(60);
+Float _firstStep() => Float(1) / 60.0;
 
 Session() => init{ _pointer = Point(0, 0); _modifiers = Modifiers{}; _releases = _Releases(); _time = Float(0); _timed = Bool(false); _popups = List(_Popup); _asking = Bool(false); _window = Size(0, 0); _stirred = Bool(true); _quiet = Int(0); _changed = Float(0); }
 
@@ -70,7 +70,7 @@ Bool isAsking(this Session) => this._asking;
 /// picture rests (`paced`), the delta is at most 0.2 seconds. `Glide` keeps an
 /// animation that starts then from jumping.
 Input input(this Session, events List[Event], window Size, time Float) mut {
-	delta Float = Float(0);
+	delta Float(0);
 	if(this._timed) {
 		delta = this:_passed(time - this._time);
 	}
@@ -129,8 +129,8 @@ Bool _isAnswer(e Event) => match (e) {
 /// `paced`, which returns the seconds until the next frame.
 Requests shown(this Session, d Drawn) mut {
 	found _Survey(this._pointer);
-	found!_walk(d, _Place.window(Float(1)));
-	found!_popupsFrom(Int(1));
+	found!_walk(d, _Place.window(1.0));
+	found!_popupsFrom(1);
 	popups List[_Popup] = List(_Popup);
 	in(found.popups) {
 		(popup);
@@ -244,7 +244,7 @@ Unit _walk(this _Survey, d Drawn, at _Place) mut {
 			}
 			seconds wake {
 				if(seconds < this.asked.wake) {
-					this.asked.wake = math$max(seconds, Float(0));
+					this.asked.wake = math$max(seconds, 0.0);
 				}
 				return Unit();
 			}
@@ -298,7 +298,7 @@ Overlay() => init{ _last = Rect(0, 0, 0, 0); _place = Rect(0, 0, 0, 0); _open = 
 /// popup it holds no press, wheel or key event, since the user aimed those at
 /// what the window showed before.
 Input input(this Overlay, input Input, r Rect) mut {
-	number Int = Int(0);
+	number Int(0);
 	if(this._open) {
 		number = input:_numberOf(this._last, this._opened);
 	}
@@ -347,7 +347,7 @@ Bool _isPassive(e Event) => match (e) {
 // counts. A popup that its owner showed without its `Overlay` has to have the
 // same size.
 Int _numberOf(this Input, r Rect, opened Float) {
-	best Int = Int(0);
+	best Int(0);
 	distance Float = _infinity();
 	loop(this._popups:size()) {
 		(i);
@@ -355,7 +355,7 @@ Int _numberOf(this Input, r Rect, opened Float) {
 		p Rect = popup.rect;
 		size Float = _apart(p.width, r.width) + _apart(p.height, r.height);
 		by Float = _apart(p.x, r.x) + _apart(p.y, r.y) + size;
-		unnamed Bool = popup.opened == _infinity() and size < Float(0.01);
+		unnamed Bool = popup.opened == _infinity() and size < 0.01;
 		if((popup.opened == opened or unnamed) and by <= distance) {
 			best = i;
 			distance = by;
@@ -366,7 +366,7 @@ Int _numberOf(this Input, r Rect, opened Float) {
 
 Float _apart(a Px, b Px) {
 	by Float = a.value - b.value;
-	if(by < Float(0)) {
+	if(by < 0.0) {
 		return ~by;
 	}
 	return by;

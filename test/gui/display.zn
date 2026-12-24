@@ -11,10 +11,10 @@ gui$Drawn put(d gui$Drawn, x gui$Px, y gui$Px, size gui$Size, child gui$Drawn) {
 
 Unit displays(this Checks) mut {
 	room gui$Constraints = gui$Constraints.loose(gui$Size(120, 200));
-	long String = String("The quick brown fox jumps over the lazy dog");
+	long String("The quick brown fox jumps over the lazy dog");
 	run gui$TextRun = gui$TextRun(long, gui$standardFont, 13, 120);
-	this!check(run:gui$lineCount() == 3 and run.size.width <= gui$Px(Float(120)), "a text wraps at spaces");
-	this!check(run:gui$offsetAt(gui$Point(0, run.lineHeight * Float(1.5))) == 16 and 0 < Int.truncate(run:gui$cursor(20).y.value), "the cursor after a break stands on the next line");
+	this!check(run:gui$lineCount() == 3 and run.size.width <= 120, "a text wraps at spaces");
+	this!check(run:gui$offsetAt(gui$Point(0, run.lineHeight * 1.5)) == 16 and 0 < Int.truncate(run:gui$cursor(20).y.value), "the cursor after a break stands on the next line");
 	this!check(gui$TextRun("abcdefghijklmnopqrstuvwxyz", gui$standardFont, 13, 60):gui$lineCount() == 4, "a word wider than its line breaks inside");
 	this!check(gui$TextRun("a\n\nb", gui$standardFont, 13, 60):gui$lineCount() == 3, "an empty line counts");
 	this!check(gui$TextRun("ab", gui$standardFont, 13, 1):gui$lineCount() == 2, "a line holds at least one character");
@@ -35,22 +35,22 @@ Unit displays(this Checks) mut {
 	d = put(d, 8, 64, cut, text!gui$draw(cut, idle()));
 
 	big gui$DefaultStyle = gui$DefaultStyle(gui$Theme.dark);
-	big.theme.fontSize = gui$Px(Float(18));
+	big.theme.fontSize = gui$Px(18);
 	plain gui$DefaultStyle = gui$DefaultStyle();
-	rich gui$RichText[gui$DefaultStyle] = gui$RichText(List([gui$Span("Big ", big), gui$Span("and small, with a ", plain), gui$Span("long link", plain, Int(4)), gui$Span(".", plain)]));
+	rich gui$RichText[gui$DefaultStyle] = gui$RichText([gui$Span("Big ", big), gui$Span("and small, with a ", plain), gui$Span("long link", plain, 4), gui$Span(".", plain)]);
 	rs gui$Size = rich:gui$size(room);
 	d = put(d, 134, 64, rs, rich!gui$draw(rs, idle()));
 	target gui$Point = _linkAt(rich, rs);
-	rich!gui$draw(rs, clickFrame(target, Bool(true)));
-	rich!gui$draw(rs, clickFrame(target, Bool(false)));
+	rich!gui$draw(rs, clickFrame(target, true));
+	rich!gui$draw(rs, clickFrame(target, false));
 	this!check(rich.clicked == 4, "a rich text reports the link the user clicked");
 
 	line gui$Divider[gui$DefaultStyle] = gui$Divider();
 	d = put(d, 8, 124, gui$Size(244, 9), line!gui$draw(gui$Size(244, 9), idle()));
-	half gui$Progress[gui$DefaultStyle] = gui$Progress(Float(0.4));
+	half gui$Progress[gui$DefaultStyle] = gui$Progress(0.4);
 	d = put(d, 8, 140, gui$Size(110, 6), half!gui$draw(gui$Size(110, 6), idle()));
 	half.known = Bool(false);
-	later gui$Input = gui$Input(gui$Point(~10, ~10), List(gui$Event), Float(0.8), Float(0));
+	later gui$Input = gui$Input(gui$Point(~10, ~10), List(gui$Event), 0.8, 0.0);
 	d = put(d, 134, 140, gui$Size(110, 6), half!gui$draw(gui$Size(110, 6), later));
 	spinner gui$Spinner[gui$DefaultStyle] = gui$Spinner();
 	d = put(d, 8, 156, gui$Size(24, 24), spinner!gui$draw(gui$Size(24, 24), later));
@@ -79,7 +79,7 @@ Unit displays(this Checks) mut {
 		d!gui$border(gui$Rect(gui$Px(Float(8 + (i - 1) * 50)), 214, 40, 40), 1, ink());
 		d = put(d, gui$Px(Float(8 + (i - 1) * 50)), 214, gui$Size(40, 40), picture!gui$draw(gui$Size(40, 40), idle()));
 	}
-	this!golden("display", table:gui$render(d, size, Float(1)));
+	this!golden("display", table:gui$render(d, size, 1.0));
 	return Unit();
 }
 
@@ -92,7 +92,7 @@ gui$Point _linkAt(rich gui$RichText[gui$DefaultStyle], size gui$Size) {
 			(column);
 			p gui$Point = gui$Point(gui$Px(Float(column * 4)), gui$Px(Float(row * 4)));
 			session gui$Session();
-			session!gui$input(List([gui$Event.motion(p)]), size, Float(0));
+			session!gui$input([gui$Event.motion(p)], size, 0.0);
 			copy gui$RichText[gui$DefaultStyle] = rich;
 			if(session!gui$shown(copy!gui$draw(size, idle())).cursor == gui$Cursor.hand) {
 				found = p;

@@ -14,8 +14,8 @@ type Sidebar = struct {
 
 Sidebar() => init{
 	list = ListBox(entries():map(String(e Entry) => e.name), 1);
-	gap = Enabled(Slider(Float(0.3)), Bool(true));
-	align = Enabled(Radio(List([String("Start"), String("Center"), String("End"), String("Stretch")]), 1), Bool(true));
+	gap = Enabled(Slider(0.3), true);
+	align = Enabled(Radio(["Start", "Center", "End", "Stretch"], 1), true);
 }
 
 Entry chosen(this Sidebar) => entries()[this.list:chosen()];
@@ -55,7 +55,7 @@ Drawn draw(this Sidebar, size Size, input Input) mut {
 	gapTitle TextRun = style:text("Gap: " + decimal(this:gapLength().value, 0), unbounded);
 	alignTitle TextRun = style:text("Alignment", unbounded);
 	sizes List[Size] = List([Size(0, 0), gapTitle.size, this.gap:size(free), alignTitle.size, this.align:size(free)]);
-	column layout$Flex = layout$Flex.column(10, List([Float(1)]));
+	column layout$Flex = layout$Flex.column(10, [1.0]);
 	parts List[Rect] = column:layout$place(content:size(), sizes);
 	inner Input = input:within(content);
 

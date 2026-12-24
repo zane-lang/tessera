@@ -58,7 +58,7 @@ type Aspect = struct {
 Aspect(ratio Float) => init{ ratio = _ratio(ratio); }
 
 Float _ratio(ratio Float) {
-	if(Float(0) < ratio and ratio < gui$unbounded.value) {
+	if(0.0 < ratio and ratio < gui$unbounded.value) {
 		return ratio;
 	}
 	return Float(1);

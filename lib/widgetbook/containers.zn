@@ -18,10 +18,10 @@ type Containers = struct {
 
 Containers() => init{
 	scroll = Scroll(Text("The wheel scrolls this text, and so does a drag of the bar at the right. The text is higher than its window, so the container draws a part of it.\n\nA container clips its content, so no line of the text reaches past the edge. A child that is as high as its window shows no bar, and leaves the wheel to the container around it."));
-	split = Split(Text("Drag the divider."), Text("A double-click puts it back."), Float(0.5));
-	collapse = Collapse("Collapse", Text("A press on the heading hides this text."), Bool(true));
+	split = Split(Text("Drag the divider."), Text("A double-click puts it back."), 0.5);
+	collapse = Collapse("Collapse", Text("A press on the heading hides this text."), true);
 	accordion = Accordion(Answers{}, 1);
-	group = Group("Volume", Slider(Float(0.6)));
+	group = Group("Volume", Slider(0.6));
 	toolbar = Toolbar(Tools(), 6);
 	zoom = Zoom(Squared{});
 	pages = _cards();
@@ -42,17 +42,17 @@ Answers{} => init{}
 Int sectionCount(this Answers) => Int(3);
 
 String sectionTitle(this Answers, section Int) =>
-	List([String("How many sections are open?"), String("Who measures a section?"), String("Who draws a section?")])[section];
+	List(["How many sections are open?", "Who measures a section?", "Who draws a section?"], String)[section];
 
 String _answer(section Int) =>
-	List([String("At most one."), String("The value that holds the sections, for the width that they get."), String("The same value, by the section's number.")])[section];
+	List(["At most one.", "The value that holds the sections, for the width that they get.", "The same value, by the section's number."], String)[section];
 
-Px sectionHeight(this Answers, section Int, width Px) => DefaultStyle():text(_answer(section), width).size.height + Px(Float(12));
+Px sectionHeight(this Answers, section Int, width Px) => DefaultStyle():text(_answer(section), width).size.height + 12;
 
 Drawn drawSection(this Answers, section Int, size Size, input Input) mut {
 	style DefaultStyle();
 	d Drawn();
-	d!text(style:text(_answer(section), size.width), Point(0, 4), style:ink(State{}):fade(Float(0.75)));
+	d!text(style:text(_answer(section), size.width), Point(0, 4), style:ink(State{}):fade(0.75));
 	return d;
 }
 
@@ -61,7 +61,7 @@ type Tools = struct {
 	buttons List[Button[DefaultStyle]];
 }
 
-Tools() => init{ buttons = List([String("New"), String("Open"), String("Save"), String("Print"), String("Share"), String("Export")]):map(Button[DefaultStyle](name String) => Button(name)); }
+Tools() => init{ buttons = List(["New", "Open", "Save", "Print", "Share", "Export"], String):map(Button[DefaultStyle](name String) => Button(name)); }
 
 Int toolCount(this Tools) => this.buttons:size();
 Size toolSize(this Tools, tool Int) => this.buttons[tool]:size(Constraints.loose(Size(unbounded, unbounded)));
@@ -81,9 +81,9 @@ Drawn draw(this Squared, size Size, input Input) mut {
 		(row);
 		loop(12) {
 			(column);
-			if(math$rem(row + column, Int(2)) == 0) {
+			if(math$rem(row + column, 2) == 0) {
 				hue Float = Float(column) / 12.0;
-				d!rect(Rect(Px(Float(column - 1) * 20.0), Px(Float(row - 1) * 20.0), 20, 20), Hsv(hue, Float(0.5), Float(0.8)):color(Float(1)));
+				d!rect(Rect(Px(Float(column - 1) * 20.0), Px(Float(row - 1) * 20.0), 20, 20), Hsv(hue, 0.5, 0.8):color(1.0));
 			}
 		}
 	}
@@ -101,10 +101,10 @@ Drawn drawPage(this Cards, page Int, size Size, input Input) mut {
 	text TextRun = TextRun("Page " + String(page), standardFont, 18);
 	d Drawn();
 	d!box(Rect(0, 0, size), Box{
-		fill = Paint(Hsv(Float(page) * 0.3, Float(0.45), Float(0.45)):color(Float(1)));
+		fill = Paint(Hsv(Float(page) * 0.3, 0.45, 0.45):color(1.0));
 		radii = Radii(8);
 	});
-	d!text(text, Point((size.width - text.size.width) / Float(2), (size.height - text.size.height) / Float(2)), Color.rgb(255, 255, 255));
+	d!text(text, Point((size.width - text.size.width) / 2.0, (size.height - text.size.height) / 2.0), Color.rgb(255, 255, 255));
 	return d;
 }
 
@@ -122,13 +122,13 @@ Drawn draw(this Containers, size Size, input Input) mut {
 	free Constraints = room(size);
 	width Px = free.max.width;
 	names List[String] = List([
-		String("Scroll"), String("Split"), String("Pages"), String("Zoom, moved with a drag and the wheel"),
-		String("Toolbar"), String("Group"), String("Accordion"), String("Collapse")
-	]);
-	board Board = Board(size, names, List([
+		"Scroll", "Split", "Pages", "Zoom, moved with a drag and the wheel",
+		"Toolbar", "Group", "Accordion", "Collapse"
+	], String);
+	board Board = Board(size, names, [
 		Size(width, 110), Size(width, 80), Size(width, 110), Size(width, 120),
 		Size(width, this.toolbar:size(free).height), this.group:size(free), this.accordion:size(free), this.collapse:size(free)
-	]));
+	]);
 	at List[Rect] = board.spots;
 	d Drawn = board:captions();
 	d!add(at[1], this.scroll!draw(at[1]:size(), input:within(at[1])));

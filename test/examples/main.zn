@@ -26,29 +26,29 @@ Unit?@primitives$String main(console @capabilities$Console) {
 // The size of the windows. The pages have a margin of 20 or 16 and tabs above them.
 gui$Size window() => gui$Size(960, 640);
 
-gui$Input frame(events List[gui$Event]) => gui$Input(gui$Point(~10, ~10), events, Float(1), Float(0.1));
+gui$Input frame(events List[gui$Event]) => gui$Input(gui$Point(~10, ~10), events, 1.0, 0.1);
 gui$Input still() => frame(List(gui$Event));
-gui$Input tab() => frame(List([gui$Event.key(gui$KeyPress(gui$KeyPress.tab, Bool(true)))]));
+gui$Input tab() => frame([gui$Event.key(gui$KeyPress(gui$KeyPress.tab, true))]);
 
-gui$Input click(at gui$Point) => frame(List([
+gui$Input click(at gui$Point) => frame([
 	gui$Event.motion(at),
 	gui$Event.press(gui$Click(at, gui$MouseButton.left)),
 	gui$Event.release(gui$Click(at, gui$MouseButton.left))
-]));
+]);
 
-gui$Input drag(from gui$Point, to gui$Point) => frame(List([
+gui$Input drag(from gui$Point, to gui$Point) => frame([
 	gui$Event.motion(from),
 	gui$Event.press(gui$Click(from, gui$MouseButton.left)),
 	gui$Event.motion(to),
 	gui$Event.release(gui$Click(to, gui$MouseButton.left))
-]));
+]);
 
-Int shapes(d gui$Drawn) => d:gui$primitives(Float(1)):size();
+Int shapes(d gui$Drawn) => d:gui$primitives(1.0):size();
 
 // The number of the control with the focus, or 0 unless exactly one has it.
 Int focused(stops List[Bool]) {
-	found Int = Int(0);
-	count Int = Int(0);
+	found Int(0);
+	count Int(0);
 	loop(stops:size()) {
 		(i);
 		if(stops[i]) {
@@ -63,13 +63,13 @@ Int focused(stops List[Bool]) {
 }
 
 widgetbook$WidgetBook widgets(page Int) {
-	book widgetbook$WidgetBook = widgetbook$WidgetBook(gui$Image(Int(1), 320, 200));
+	book widgetbook$WidgetBook = widgetbook$WidgetBook(gui$Image(1, 320, 200));
 	book.tabs.chosen = page;
 	return book;
 }
 
 Unit widgetPages(this Checks) mut {
-	book widgetbook$WidgetBook = widgets(Int(1));
+	book widgetbook$WidgetBook = widgets(1);
 	book!widgetbook$draw(window(), click(gui$Point(130, 34)));
 	this!check(book.tabs.chosen == 2, "a click on a tab opens its page, not " + String(book.tabs.chosen));
 	loop(5) {
@@ -78,7 +78,7 @@ Unit widgetPages(this Checks) mut {
 		book!widgetbook$draw(window(), still());
 		this!check(20 < shapes(book!widgetbook$draw(window(), still())), "page " + String(page) + " draws its widgets");
 		count Int = book:widgetbook$stops():size();
-		visited Bool = Bool(true);
+		visited Bool(true);
 		loop(count) {
 			(stop);
 			book!widgetbook$draw(window(), tab());
@@ -86,7 +86,7 @@ Unit widgetPages(this Checks) mut {
 		}
 		this!check(visited, "tab visits each control of page " + String(page));
 	}
-	book = widgets(Int(1));
+	book = widgets(1);
 	book!widgetbook$draw(window(), tab());
 	book!widgetbook$draw(window(), tab());
 	left Bool = book.pages.content.controls.button.focused;
@@ -97,10 +97,10 @@ Unit widgetPages(this Checks) mut {
 
 Unit lists(this Checks) mut {
 	planets widgetbook$Planets = widgetbook$Planets();
-	planets!widgetbook$sort(Int(2), Bool(true));
+	planets!widgetbook$sort(2, true);
 	this!check(planets.rows[1].name == "Uranus" and planets.rows[6].name == "Mercury", "the table sorts by a column");
 	steps widgetbook$Steps = widgetbook$Steps();
-	steps!widgetbook$move(Int(1), Int(3));
+	steps!widgetbook$move(1, 3);
 	this!check(steps.names:join(" ") == "Lay out Draw Measure Compare", "a row moves, not " + steps.names:join(" "));
 	return Unit();
 }
@@ -113,7 +113,7 @@ Unit popups(this Checks) mut {
 	// The button for the dialog lies in the first column, below the menu bar.
 	press gui$Point = gui$Point(40, 100);
 	events List[List[gui$Event]] = List([click(press).events, List(gui$Event), List(gui$Event)]);
-	time Float = Float(1);
+	time Float(1);
 	in(events) {
 		(now);
 		session!gui$shown(page!widgetbook$draw(size, session!gui$input(now, size, time)));
@@ -122,7 +122,7 @@ Unit popups(this Checks) mut {
 	this!check(page.dialog.open, "a button opens the dialog");
 	in(List([gui$KeyPress.tab, gui$KeyPress.tab, gui$KeyPress.enter])) {
 		(code);
-		session!gui$shown(page!widgetbook$draw(size, session!gui$input(List([gui$Event.key(gui$KeyPress(code, Bool(true)))]), size, time)));
+		session!gui$shown(page!widgetbook$draw(size, session!gui$input([gui$Event.key(gui$KeyPress(code, true))], size, time)));
 		time = time + 0.1;
 	}
 	this!check(~page.dialog.open and page.toast:gui$count() == 1, "the button in the dialog closes it and shows a message");
@@ -131,19 +131,19 @@ Unit popups(this Checks) mut {
 
 // The keys reach the slider in the popover.
 Unit popover(this Checks) mut {
-	book widgetbook$WidgetBook = widgets(Int(5));
+	book widgetbook$WidgetBook = widgets(5);
 	session gui$Session();
-	time Float = Float(1);
+	time Float(1);
 	// The tabs, the button of the menu, the button of the popover, and the slider.
 	keys List[Int] = List([gui$KeyPress.tab, gui$KeyPress.tab, gui$KeyPress.tab, gui$KeyPress.enter, gui$KeyPress.home, gui$KeyPress.tab, gui$KeyPress.right]);
 	in(keys) {
 		(code);
-		session!gui$shown(book!widgetbook$draw(window(), session!gui$input(List([gui$Event.key(gui$KeyPress(code, Bool(true)))]), window(), time)));
+		session!gui$shown(book!widgetbook$draw(window(), session!gui$input([gui$Event.key(gui$KeyPress(code, true))], window(), time)));
 		time = time + 0.1;
 	}
 	page widgetbook$Popups = book.pages.content.popups;
-	this!check(page.popover.open and page.popover.content.focused and Float(0.5) < page.popover.content.value, "tab and an arrow key move the slider in the popover");
-	session!gui$shown(book!widgetbook$draw(window(), session!gui$input(List([gui$Event.key(gui$KeyPress(gui$KeyPress.escape, Bool(true)))]), window(), time)));
+	this!check(page.popover.open and page.popover.content.focused and 0.5 < page.popover.content.value, "tab and an arrow key move the slider in the popover");
+	session!gui$shown(book!widgetbook$draw(window(), session!gui$input([gui$Event.key(gui$KeyPress(gui$KeyPress.escape, true))], window(), time)));
 	page = book.pages.content.popups;
 	this!check(~page.popover.open and ~page.popover.content.focused and page.popoverButton.focused, "escape closes the popover and returns the focus to its button");
 	return Unit();
@@ -159,15 +159,15 @@ Unit layouts(this Checks) mut {
 		book!layoutbook$draw(window(), still());
 		canvas layoutbook$Canvas = book.split.second;
 		this!check(canvas.shown.name == names[i].name, "the canvas shows the chosen layout " + names[i].name);
-		inside Bool = Bool(true);
+		inside Bool(true);
 		in(canvas:layoutbook$rects(size)) {
 			(r);
-			fits Bool = ~(size.width + gui$Px(Float(0.01)) < r.x + r.width) and ~(size.height + gui$Px(Float(0.01)) < r.y + r.height);
-			inside = inside and fits and gui$Px(Float(0)) < r.width and gui$Px(Float(0)) < r.height;
+			fits Bool = ~(size.width + 0.01 < r.x + r.width) and ~(size.height + 0.01 < r.y + r.height);
+			inside = inside and fits and 0 < r.width and 0 < r.height;
 		}
 		this!check(inside, names[i].name + " places every child inside its space");
 		// `draw` turned off the settings that the layout does not take.
-		visited Bool = Bool(true);
+		visited Bool(true);
 		loop(book:layoutbook$stops():size()) {
 			(stop);
 			book!layoutbook$draw(window(), tab());
@@ -184,7 +184,7 @@ Unit chartPages(this Checks) mut {
 		book chartbook$ChartBook = chartbook$ChartBook();
 		book.tabs.chosen = page;
 		this!check(100 < shapes(book!chartbook$draw(window(), still())), "page " + String(page) + " draws its plots");
-		visited Bool = Bool(true);
+		visited Bool(true);
 		loop(book:chartbook$stops():size()) {
 			(stop);
 			book!chartbook$draw(window(), tab());
@@ -203,10 +203,10 @@ Unit chartPages(this Checks) mut {
 Unit parameters(this Checks) mut {
 	page chartbook$Functions = chartbook$Functions();
 	page!chartbook$draw(window(), still());
-	before Float = page.wave.series[2]:plot$at(Float(5));
+	before Float = page.wave.series[2]:plot$at(5.0);
 	page.damping.focused = Bool(true);
-	page!chartbook$draw(window(), frame(List([gui$Event.key(gui$KeyPress(gui$KeyPress.right, Bool(true)))])));
-	this!check(page.wave.series[2]:plot$at(Float(5)) < before, "more damping lowers the upper bound");
+	page!chartbook$draw(window(), frame([gui$Event.key(gui$KeyPress(gui$KeyPress.right, true))]));
+	this!check(page.wave.series[2]:plot$at(5.0) < before, "more damping lowers the upper bound");
 	return Unit();
 }
 
