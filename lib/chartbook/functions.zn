@@ -99,12 +99,12 @@ Drawn draw(this Functions, size Size, input Input) mut {
 	cells List[layout$Cell] = List([layout$Cell(1, 1, 2, 1), layout$Cell(1, 2, 2, 1), layout$Cell(1, 3), layout$Cell(2, 3)]);
 	sizes List[Size] = List([Size(0, 0), Size(0, 22), Size(0, 0), Size(0, 0)]);
 	parts List[Rect] = layout$Tracks(shares, rows, 12):layout$place(size, cells, sizes);
-	line layout$Flex = layout$Flex.row(10, [0.0, 1.0, 0.0, 1.0], layout$Align.center);
+	line layout$Flex = layout$Flex.row(10, layout$Align.center);
 	controls List[Rect] = line:layout$place(parts[2]:size(), [
-		Size(90, speedText.size.height),
-		this.speed:size(free),
-		Size(110, dampingText.size.height),
-		this.damping:size(free)
+		layout$fixed(Size(90, speedText.size.height)),
+		layout$grow(this.speed:size(free), 1.0),
+		layout$fixed(Size(110, dampingText.size.height)),
+		layout$grow(this.damping:size(free), 1.0)
 	]);
 	inner Input = input:within(parts[2]);
 

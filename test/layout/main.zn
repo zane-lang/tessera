@@ -43,29 +43,44 @@ Unit lines(this Checks) mut {
 	return Unit();
 }
 
+// The three children as items of a flex. A child of weight 0 is `fixed`.
+List[layout$FlexItem] weighted(first Float, second Float, third Float) {
+	sizes List[gui$Size] = three();
+	return List([item(sizes[1], first), item(sizes[2], second), item(sizes[3], third)]);
+}
+
+layout$FlexItem item(size gui$Size, weight Float) {
+	if(weight == 0.0) {
+		return layout$fixed(size);
+	}
+	return layout$grow(size, weight);
+}
+
 Unit flexes(this Checks) mut {
-	weights List[Float] = List([0.0, 1.0, 3.0], Float);
-	row layout$Flex = layout$Flex.row(10, weights);
-	this!check(show(row:layout$place(gui$Size(120, 50), three())) == "0,0,20,50 30,0,40,50 80,0,40,50 ", "growing children share the space by weight");
-	this!check(show(row:layout$place(gui$Size(40, 50), three())) == "0,0,20,50 30,0,30,50 70,0,10,50 ", "children keep their sizes without space to share");
-	this!check(show(row:layout$place(gui$Size(gui$unbounded, gui$unbounded), three())) == "0,0,20,40 30,0,30,40 70,0,10,40 ", "an unbounded container gives finite rectangles");
-	this!check(show(layout$Flex.row(60, weights):layout$place(gui$Size(40, 50), three())) == "0,0,20,50 80,0,30,50 170,0,10,50 ", "gaps wider than the container leave no space to share");
-	odd List[Float] = List([~Float(1), gui$unbounded.value, gui$unbounded.value - gui$unbounded.value, Float(1)]);
-	this!check(show(layout$Flex.row(10, odd):layout$place(gui$Size(120, 50), three())) == "0,0,20,50 30,0,30,50 70,0,10,50 ", "a weight that is no finite positive number counts as 0");
+	items List[layout$FlexItem] = weighted(0.0, 1.0, 3.0);
+	row layout$Flex = layout$Flex.row(10);
+	this!check(show(row:layout$place(gui$Size(120, 50), items)) == "0,0,20,50 30,0,40,50 80,0,40,50 ", "growing children share the space by weight");
+	this!check(show(row:layout$place(gui$Size(40, 50), items)) == "0,0,20,50 30,0,30,50 70,0,10,50 ", "children keep their sizes without space to share");
+	this!check(show(row:layout$place(gui$Size(gui$unbounded, gui$unbounded), items)) == "0,0,20,40 30,0,30,40 70,0,10,40 ", "an unbounded container gives finite rectangles");
+	this!check(show(layout$Flex.row(60):layout$place(gui$Size(40, 50), items)) == "0,0,20,50 80,0,30,50 170,0,10,50 ", "gaps wider than the container leave no space to share");
+	infinite Float = gui$unbounded.value;
+	odd List[layout$FlexItem] = weighted(~Float(1), infinite, infinite - infinite);
+	this!check(show(layout$Flex.row(10):layout$place(gui$Size(120, 50), odd)) == "0,0,20,50 30,0,30,50 70,0,10,50 ", "a weight that is no finite positive number counts as 0");
 	// 2 to the power 1023: twice this is infinite.
 	root Float(2);
 	loop(9) {
 		root = root * root;
 	}
 	huge Float = root * (root / 2.0);
-	this!check(show(layout$Flex.row(10, [Float(0), huge, huge]):layout$place(gui$Size(120, 50), three())) == "0,0,20,50 30,0,50,50 90,0,30,50 ", "weights whose sum is infinite share the space");
-	centered layout$Flex = layout$Flex.row(10, weights, layout$Align.center);
-	this!check(show(centered:layout$place(gui$Size(120, 50), three())) == "0,20,20,10 30,5,40,40 80,15,40,20 ", "a flex row aligns its children");
-	wide layout$Flex = layout$Flex.column(5, [1.0]);
-	this!check(show(wide:layout$place(gui$Size(60, 100), three())) == "0,0,60,30 0,35,60,40 0,80,60,20 ", "a flex column stretches its children");
-	column layout$Flex = layout$Flex.column(5, [1.0], layout$Align.start);
-	this!check(show(column:layout$place(gui$Size(60, 100), three())) == "0,0,20,30 0,35,30,40 0,80,10,20 ", "a child without a weight keeps its size");
-	this!check(sameSize(column:layout$measure(three()), gui$Size(30, 80)), "a flex measures its children without growth");
+	this!check(show(layout$Flex.row(10):layout$place(gui$Size(120, 50), weighted(0.0, huge, huge))) == "0,0,20,50 30,0,50,50 90,0,30,50 ", "weights whose sum is infinite share the space");
+	centered layout$Flex = layout$Flex.row(10, layout$Align.center);
+	this!check(show(centered:layout$place(gui$Size(120, 50), items)) == "0,20,20,10 30,5,40,40 80,15,40,20 ", "a flex row aligns its children");
+	first List[layout$FlexItem] = weighted(1.0, 0.0, 0.0);
+	wide layout$Flex = layout$Flex.column(5);
+	this!check(show(wide:layout$place(gui$Size(60, 100), first)) == "0,0,60,30 0,35,60,40 0,80,60,20 ", "a flex column stretches its children");
+	column layout$Flex = layout$Flex.column(5, layout$Align.start);
+	this!check(show(column:layout$place(gui$Size(60, 100), first)) == "0,0,20,30 0,35,30,40 0,80,10,20 ", "a fixed child keeps its size");
+	this!check(sameSize(column:layout$measure(first), gui$Size(30, 80)), "a flex measures its children without growth");
 	return Unit();
 }
 

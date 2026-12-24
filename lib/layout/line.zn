@@ -44,34 +44,65 @@ gui$Size measure(this Column, sizes List[gui$Size]) => _measure(true, this.gap, 
 List[gui$Rect] place(this Column, size gui$Size, sizes List[gui$Size]) =>
 	_place(true, this.gap, this.align, size, sizes, List(Float));
 
+/// A child of a `Flex`: its measured size, and the weight with which it shares
+/// the leftover space. A child of weight 0 keeps its measured size, and so does
+/// a child with a negative, infinite or NaN weight.
+type FlexItem = struct {
+	size gui$Size;
+	weight Float;
+}
+
+/// A child that takes a part of the leftover space in proportion to `weight`.
+FlexItem grow(size gui$Size, weight Float) => FlexItem(size, weight);
+
+/// A child that keeps its measured size.
+FlexItem fixed(size gui$Size) => FlexItem(size, Float(0));
+
+FlexItem(size gui$Size, weight Float) => init{ size; weight; }
+
 /// A row or a column whose children share the space their measured sizes
-/// leave. `grow` holds one weight per child: a child of weight 0 keeps its
-/// measured size, and the others take the space in proportion. A child
-/// without a weight, or with a negative, infinite or NaN weight, keeps its
-/// size.
+/// leave. Each child is a `FlexItem`, which `grow` or `fixed` makes from its
+/// measured size.
 type Flex = struct {
 	gap gui$Px;
 	align Align;
-	grow List[Float];
 	_vertical Bool;
 }
 
 /// A row that stretches its children to its height.
-Flex.row(gap gui$Px, grow List[Float]) => Flex.row(gap, grow, Align.stretch);
-Flex.row(gap gui$Px, grow List[Float], align Align) => init{ gap; align; grow; _vertical = Bool(false); }
+Flex.row(gap gui$Px) => Flex.row(gap, Align.stretch);
+Flex.row(gap gui$Px, align Align) => init{ gap; align; _vertical = Bool(false); }
 
 /// A column that stretches its children to its width.
-Flex.column(gap gui$Px, grow List[Float]) => Flex.column(gap, grow, Align.stretch);
-Flex.column(gap gui$Px, grow List[Float], align Align) => init{ gap; align; grow; _vertical = Bool(true); }
+Flex.column(gap gui$Px) => Flex.column(gap, Align.stretch);
+Flex.column(gap gui$Px, align Align) => init{ gap; align; _vertical = Bool(true); }
 
-/// The size that fits children of `sizes` with no space to share.
-gui$Size measure(this Flex, sizes List[gui$Size]) => _measure(this._vertical, this.gap, sizes);
+/// The size that fits the children `items` with no space to share.
+gui$Size measure(this Flex, items List[FlexItem]) => _measure(this._vertical, this.gap, _sizes(items));
 
 /// One rectangle per child, in a container of the size `size`. Without space
 /// to share, or on an unbounded axis, every child keeps its measured extent
 /// along the line; `align` still sets its extent across the line.
-List[gui$Rect] place(this Flex, size gui$Size, sizes List[gui$Size]) =>
-	_place(this._vertical, this.gap, this.align, size, sizes, this.grow);
+List[gui$Rect] place(this Flex, size gui$Size, items List[FlexItem]) =>
+	_place(this._vertical, this.gap, this.align, size, _sizes(items), _weights(items));
+
+List[gui$Size] _sizes(items List[FlexItem]) {
+	sizes List[gui$Size] = List(gui$Size);
+	in(items) {
+		(item);
+		sizes!push(item.size);
+	}
+	return sizes;
+}
+
+List[Float] _weights(items List[FlexItem]) {
+	weights List[Float] = List(Float);
+	in(items) {
+		(item);
+		weights!push(item.weight);
+	}
+	return weights;
+}
 
 gui$Px _zero() => gui$Px(0);
 
@@ -102,7 +133,7 @@ gui$Size _measure(vertical Bool, gap gui$Px, sizes List[gui$Size]) {
 	return gui$Size(along, across);
 }
 
-List[gui$Rect] _place(vertical Bool, gap gui$Px, align Align, size gui$Size, sizes List[gui$Size], grow List[Float]) {
+List[gui$Rect] _place(vertical Bool, gap gui$Px, align Align, size gui$Size, sizes List[gui$Size], weights List[Float]) {
 	content gui$Size = _measure(vertical, gap, sizes);
 	across gui$Px = _bounded(_across(vertical, size), _across(vertical, content));
 	left gui$Px = _larger(_zero(), _bounded(_along(vertical, size), _along(vertical, content)) - _along(vertical, content));
@@ -110,20 +141,20 @@ List[gui$Rect] _place(vertical Bool, gap gui$Px, align Align, size gui$Size, siz
 	largest Float(0);
 	loop(sizes:size()) {
 		(i);
-		largest = math$max(largest, _weight(grow, i));
+		largest = math$max(largest, _weight(weights, i));
 	}
 	total Float(0);
 	loop(sizes:size()) {
 		(i);
 		guard(largest == 0.0);
-		total = total + _weight(grow, i) / largest;
+		total = total + _weight(weights, i) / largest;
 	}
 	rects List[gui$Rect] = List(gui$Rect);
 	at gui$Px = _zero();
 	loop(sizes:size()) {
 		(i);
 		extent gui$Px = _along(vertical, sizes[i]);
-		weight Float = _weight(grow, i);
+		weight Float = _weight(weights, i);
 		if(0.0 < weight) {
 			extent = extent + left * (weight / largest / total);
 		}
@@ -140,12 +171,12 @@ List[gui$Rect] _place(vertical Bool, gap gui$Px, align Align, size gui$Size, siz
 }
 
 // The weight of child `i`; a negative, infinite or NaN weight counts as 0.
-Float _weight(grow List[Float], i Int) {
-	if(grow:size() < i) {
+Float _weight(weights List[Float], i Int) {
+	if(weights:size() < i) {
 		return Float(0);
 	}
-	if(0.0 < grow[i] and grow[i] < gui$unbounded.value) {
-		return grow[i];
+	if(0.0 < weights[i] and weights[i] < gui$unbounded.value) {
+		return weights[i];
 	}
 	return Float(0);
 }

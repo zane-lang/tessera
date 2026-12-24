@@ -82,8 +82,8 @@ Drawn _table(this Shares, size Size, input Input) mut {
 		(i);
 		row Rect = rows[i];
 		name TextRun = style:text(this.trends[i].name, unbounded);
-		line layout$Flex = layout$Flex.row(12, [0.0, 1.0], layout$Align.center);
-		cells List[Rect] = line:layout$place(row:size(), [Size(60, name.size.height), Size(0, 28)]);
+		line layout$Flex = layout$Flex.row(12, layout$Align.center);
+		cells List[Rect] = line:layout$place(row:size(), [layout$fixed(Size(60, name.size.height)), layout$grow(Size(0, 28), 1.0)]);
 		content Drawn();
 		content!text(name, cells[1]:origin(), style:ink(State{}));
 		content!add(cells[2], this.trends[i].line!draw(cells[2]:size(), input:within(inside):within(row):within(cells[2])));

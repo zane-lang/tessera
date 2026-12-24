@@ -54,9 +54,15 @@ Drawn draw(this Sidebar, size Size, input Input) mut {
 	free Constraints = Constraints.loose(content:size());
 	gapTitle TextRun = style:text("Gap: " + decimal(this:gapLength().value, 0), unbounded);
 	alignTitle TextRun = style:text("Alignment", unbounded);
-	sizes List[Size] = List([Size(0, 0), gapTitle.size, this.gap:size(free), alignTitle.size, this.align:size(free)]);
-	column layout$Flex = layout$Flex.column(10, [1.0]);
-	parts List[Rect] = column:layout$place(content:size(), sizes);
+	items List[layout$FlexItem] = List([
+		layout$grow(Size(0, 0), 1.0),
+		layout$fixed(gapTitle.size),
+		layout$fixed(this.gap:size(free)),
+		layout$fixed(alignTitle.size),
+		layout$fixed(this.align:size(free))
+	]);
+	column layout$Flex = layout$Flex.column(10);
+	parts List[Rect] = column:layout$place(content:size(), items);
 	inner Input = input:within(content);
 
 	page Drawn();

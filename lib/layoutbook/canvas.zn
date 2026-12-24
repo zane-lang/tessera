@@ -49,8 +49,8 @@ Drawn draw(this Canvas, size Size, input Input) mut {
 	content Rect = layout$Inset(20):layout$place(size, Size(0, 0));
 	heading TextRun = TextRun(this.shown.name, standardFont, 20);
 	about TextRun = style:text(this.shown.about, content.width);
-	column layout$Flex = layout$Flex.column(10, [0.0, 0.0, 1.0]);
-	parts List[Rect] = column:layout$place(content:size(), [heading.size, about.size, Size(0, 0)]);
+	column layout$Flex = layout$Flex.column(10);
+	parts List[Rect] = column:layout$place(content:size(), [layout$fixed(heading.size), layout$fixed(about.size), layout$grow(Size(0, 0), 1.0)]);
 	area Rect = parts[3];
 	inside Rect = Rect(0, 0, area:size()):inset(12);
 
@@ -84,8 +84,8 @@ List[Rect] rects(this Canvas, size Size) {
 		return layout$Column(this.gap, this.align):layout$place(size, few);
 	}
 	if(name == "Flex") {
-		weights List[Float] = List([0.0, 1.0, 2.0, 0.0], Float);
-		return layout$Flex.row(this.gap, weights, this.align):layout$place(size, few);
+		items List[layout$FlexItem] = List([layout$fixed(few[1]), layout$grow(few[2], 1.0), layout$grow(few[3], 2.0), layout$fixed(few[4])]);
+		return layout$Flex.row(this.gap, this.align):layout$place(size, items);
 	}
 	if(name == "Stack") {
 		return layout$Stack(this.align, this.align):layout$place(size, [Size(280, 200), Size(180, 130), Size(80, 60)]);
