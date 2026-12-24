@@ -716,7 +716,7 @@ Windows, the GPU and the clipboard are foreign capabilities ([`ffi.md`](https://
 
 ## 9. The `layout` package
 
-The `layout` package holds optional layout helpers. They are ordinary code that anyone can replace, and `gui` never imports `layout`. Each helper works on sizes (§4.4): it takes the container's size and the children's measured sizes, and returns one `gui$Rect` per child, as `layout$Row(8):place(size, sizes)` does. `Flex` takes each child's size together with its weight. Each helper also has `measure(sizes)`, which returns the size that fits the children, so a container's `size` method and its `draw` method use one helper and agree.
+The `layout` package holds optional layout helpers. They are ordinary code that anyone can replace, and `gui` never imports `layout`. Each helper works on sizes (§4.4): it takes the container's size and the children's measured sizes, and returns one `gui$Rect` per child, as `layout$Row(8):place(size, sizes)` does. Each helper also has `measure(sizes)`, which returns the size that fits the children, so a container's `size` method and its `draw` method use one helper and agree. `Flex` takes a `List[layout$FlexItem]` in place of `sizes`, in both `place` and `measure`.
 
 | Helper | Placement |
 | --- | --- |
