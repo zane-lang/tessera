@@ -27,10 +27,11 @@ jobs:
     with:
       bump: ${{ inputs.bump }}
       confirm: ${{ inputs.confirm }}
-      arm64-headers: X11
       apt-packages: >-
         libx11-dev libxcursor-dev libxrandr-dev libxext-dev mesa-vulkan-drivers xvfb dbus
+      # The headers of X11 are the same on every architecture.
+      arm64-headers: X11
       test-linux: xvfb-run --auto-servernum zane test
-      # These packages open no window and need no GPU.
-      test-macos: zane test gui && zane test layout && zane test plot && zane test examples
-      test-windows: zane test gui && zane test layout && zane test plot && zane test examples
+      # The same test packages as the job `other-systems` of test.yml.
+      test-macos: for name in gui layout plot examples desktop video; do zane test "$name"; done
+      test-windows: for name in gui layout plot examples desktop video; do zane test "$name"; done

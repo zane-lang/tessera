@@ -1,7 +1,7 @@
-zane-commit b69de883fee9184bab23ff44d635c17c8fea89d3
+zane-commit 71347bf07da87cf6b150392c1d45fc4243db5b42
 
 resolutions [
     key      url                                   commit
-    std      https://github.com/zane-lang/std      1d7b669c1653f365d349c8c1d029894a605ab476
+    std      https://github.com/zane-lang/std      3f1f34a1af52054da098d1695fc43b7006c37864
     tessera  https://github.com/zane-lang/tessera  c610551d9d7f11cee93bb5fe1ffbbfdee7c40a84
 ]

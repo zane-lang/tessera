@@ -1,4 +1,4 @@
-# Releases the minor after the newest one, such as v0.9 after v0.8. On a
+# Releases the minor after the newest one, such as v0.10 after v0.9. On a
 # branch named v1, it releases the next minor of major 1.
 name: Release minor
 
