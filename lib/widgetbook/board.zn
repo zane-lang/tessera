@@ -11,7 +11,7 @@ type Board = struct {
 	spots List[Rect];
 }
 
-// The number of columns, the gaps between them, and the height of a name.
+// The number of columns, the gaps between them, and the height of a widget's name.
 _columns layout$Masonry(3, 24);
 _caption Px(Float(24));
 

@@ -121,7 +121,7 @@ Drawn drawRow(this Steps, row Int, size Size, input Input) mut {
 	return d;
 }
 
-/// A million rows, of which a `gui$VirtualList` draws the visible ones.
+/// A million rows, of which a `gui$VirtualList` draws the visible rows alone.
 type Squares = struct {}
 
 Squares{} => init{}

@@ -5,7 +5,7 @@ import std.math;
 import gui$;
 import layout;
 
-/// The widgets that show something and hold no value.
+/// The widgets that show text, pictures or progress, and that the user does not edit.
 type Displays = struct {
 	text Text[DefaultStyle];
 	rich RichText[Ink];

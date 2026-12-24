@@ -143,7 +143,7 @@ List[Rect] _radial(size Size) {
 	child Size = Size(48, 36);
 	shorter Float = math$min(size.width.value, size.height.value);
 	radius Px = Px(math$max(Float(0), (shorter - child.width.value) / 2.0));
-	// The last child stands one step before the first one.
+	// The last child stands one step before child 1.
 	sweep Float = Float(6.2831853) * 7.0 / 8.0;
 	return layout$Radial(radius, Float(~1.5707963), sweep):layout$place(size, List(8, child));
 }

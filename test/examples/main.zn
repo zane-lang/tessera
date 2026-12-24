@@ -138,7 +138,7 @@ Unit layouts(this Checks) mut {
 			inside = inside and fits and gui$Px(Float(0)) < r.width and gui$Px(Float(0)) < r.height;
 		}
 		this!check(inside, names[i].name + " places every child inside its space");
-		// The first frame decided which settings are off.
+		// `draw` turned off the settings that the layout does not take.
 		visited Bool = Bool(true);
 		loop(book:layoutbook$stops():size()) {
 			(stop);

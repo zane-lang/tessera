@@ -14,7 +14,7 @@ type Shares = struct {
 	trends List[Trend];
 }
 
-/// A row of the table: a name, and its values over the last months.
+/// A row of the table: the name of a region, and its values over the last months.
 type Trend = struct {
 	name String;
 	line Sparkline[ChartStyle];
