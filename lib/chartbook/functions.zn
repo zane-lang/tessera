@@ -7,7 +7,7 @@ import layout;
 import plot$;
 
 /// The graph of a function whose parameters the user changes, above a measurement
-/// with a fitted curve and a plot with logarithmic axes.
+/// with the curve of a model and a plot with logarithmic axes.
 type Functions = struct {
 	wave Plot[ChartStyle];
 	speed Slider[DefaultStyle];
@@ -36,7 +36,7 @@ Plot[ChartStyle] _wave() {
 	return plot;
 }
 
-// Points with error bars, the curve that fits them, and a line that the user
+// Points with error bars, the curve of a model, and a line that the user
 // moves.
 Plot[ChartStyle] _fall() {
 	times List[Float] = table(9, Float(i Float) => i / 5.0);

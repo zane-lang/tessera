@@ -77,11 +77,16 @@ List[Bool] stops(this ChartBook) {
 }
 
 /// Gives the keyboard focus to control number `stop` of `stops`, and takes it
-/// from the others.
+/// from the others, also on the pages that are not open.
 Unit focus(this ChartBook, stop Int) mut {
 	this.tabs.focused = stop == 1;
-	this.functions!focus(stop - 1);
-	this.live.runs.focused = stop == 2;
-	this.shares.stacked.focused = stop == 2;
+	open Int = this.tabs.chosen;
+	inner Int = Int(0);
+	if(open == 1) {
+		inner = stop - 1;
+	}
+	this.functions!focus(inner);
+	this.live.runs.focused = open == 2 and stop == 2;
+	this.shares.stacked.focused = open == 3 and stop == 2;
 	return Unit();
 }

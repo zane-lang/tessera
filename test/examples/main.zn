@@ -164,6 +164,10 @@ Unit chartPages(this Checks) mut {
 		}
 		this!check(visited, "tab visits each control of page " + String(page));
 	}
+	book chartbook$ChartBook = chartbook$ChartBook();
+	book!chartbook$draw(window(), tab());
+	book!chartbook$draw(window(), tab());
+	this!check(book.functions.speed.focused and ~book.live.runs.focused and ~book.shares.stacked.focused, "a control on a closed page takes no focus");
 	return Unit();
 }
 
