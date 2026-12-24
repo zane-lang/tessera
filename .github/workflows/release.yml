@@ -1,18 +1,23 @@
-# Releases tessera with prebuilt objects. The shared workflow tests and packs
-# the library on Linux, macOS and Windows, commits zane-artifacts.coda, tags
-# that commit and publishes the archives:
-# https://github.com/zane-lang/zane/blob/main/docs/project-releases.md
+# Releases tessera with prebuilt objects. release-minor.yml and release-major.yml
+# start it. The shared workflow tests and packs the library on Linux, macOS and
+# Windows, commits zane-artifacts.coda, tags that commit and publishes the
+# archives: https://github.com/zane-lang/zane/blob/main/docs/project-releases.md
 name: Release
 
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      tag:
-        description: The tag to release, such as v0.9
+      bump:
+        description: Which part of the newest version to raise, `minor` or `major`
         required: true
         type: string
+      confirm:
+        description: The tag of the new major, typed by the person who releases it
+        type: string
+        default: ''
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   release:
@@ -20,7 +25,8 @@ jobs:
       contents: write
     uses: zane-lang/zane/.github/workflows/library-release.yml@main
     with:
-      tag: ${{ inputs.tag }}
+      bump: ${{ inputs.bump }}
+      confirm: ${{ inputs.confirm }}
       apt-packages: >-
         libx11-dev libxcursor-dev libxrandr-dev libxext-dev mesa-vulkan-drivers xvfb dbus
       # The headers of X11 are the same on every architecture.

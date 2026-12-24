@@ -62,7 +62,7 @@ cd hello
 zane run
 ```
 
-The project has a GitHub Actions workflow, `.github/workflows/release.yml`, which builds the app for Linux, macOS and Windows and publishes it as a GitHub release.
+The project has two GitHub Actions workflows, **Release minor** and **Release major**, which build the app for Linux, macOS and Windows and publish it as a GitHub release.
 
 Before `zane run`, install what the app needs. If its compiler is not installed, `zane new` prints the command that installs it. On Linux, the app also links the X11 development files, which [Building and testing](#building-and-testing) installs.
 
@@ -273,7 +273,7 @@ The test package `test/desktop` draws scenes on the GPU and compares them with t
 
 ## Releasing
 
-Open **Actions → Release → Run workflow**, choose `main` and enter a new tag such as `v0.9`. The workflow tests tessera on Linux, macOS and Windows and packs its objects for five targets. It then adds a commit with their checksums, in `zane-artifacts.coda`, to `main`, and publishes the release with that commit tagged. [`project-releases.md`](https://github.com/zane-lang/zane/blob/main/docs/project-releases.md) describes each step and the recovery from a failed run.
+Open **Actions → Release minor → Run workflow** and choose `main`. The workflow works out the next tag, such as `v0.10` after `v0.9`, tests tessera on Linux, macOS and Windows and packs its objects for five targets. It then adds a commit with their checksums, in `zane-artifacts.coda`, to `main`, and publishes the release with that commit tagged. **Release major** does the same for the next major, once you type its tag, such as `v1.0`, to confirm. Do not make a tag by hand: it has no prebuilt objects, and nothing checks its version. [`project-releases.md`](https://github.com/zane-lang/zane/blob/main/docs/project-releases.md) describes each step and the recovery from a failed run.
 
 `zane` links the objects of a release into a project that pins the same compiler as the release, and compiles tessera from source for any other project. So a release of tessera pins the compiler of the `std` release it depends on.
 
