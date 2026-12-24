@@ -1,5 +1,5 @@
 # Builds tessera and runs its test packages with the `zane` command, which
-# installs the compiler that zane.coda pins and fetches std from source.
+# installs the compiler that zane.coda pins and fetches std.
 name: Test
 
 on:
@@ -13,7 +13,7 @@ permissions:
 env:
   # The version of the `zane` command, which installs and runs the compiler.
   # The compiler's own version comes from the `zane-version` row of zane.coda.
-  ZANE_VERSION: v0.24
+  ZANE_VERSION: v0.28
 
 jobs:
   test:
@@ -84,5 +84,48 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: golden-actual
+          path: test/**/*.actual.png
+          if-no-files-found: ignore
+
+  # The systems besides Linux that a release is tested on, so a failure shows
+  # on the pull request and not in the middle of a release. `test/embedded` runs
+  # on Linux alone. The job release.yml calls runs the same packages.
+  other-systems:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Git on a Windows runner checks text out with `\r\n` line endings.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The script that zane's release workflow installs `zane` and the pinned
+      # compiler with, at the commit of zane v0.28.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: zane-lang/zane
+          ref: 162f08d430994459b9d7018025c3599eef3c32e6
+          path: .zane-cli
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - run: mv .zane-cli "$RUNNER_TEMP/zane-cli"
+      - name: Install zane and the pinned compiler
+        run: bash "$RUNNER_TEMP/zane-cli/.github/scripts/install-zane.sh"
+      - name: Test the packages without a window
+        run: for name in gui layout plot examples; do zane test "$name"; done
+      - name: Test the packages that draw on the GPU
+        run: for name in desktop video; do zane test "$name"; done
+      - name: Keep the images of failing golden checks
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: golden-actual-${{ matrix.os }}
           path: test/**/*.actual.png
           if-no-files-found: ignore

@@ -62,6 +62,8 @@ cd hello
 zane run
 ```
 
+The project has a GitHub Actions workflow, `.github/workflows/release.yml`, which builds the app for Linux, macOS and Windows and publishes it as a GitHub release.
+
 Before `zane run`, install what the app needs. If its compiler is not installed, `zane new` prints the command that installs it. On Linux, the app also links the X11 development files, which [Building and testing](#building-and-testing) installs.
 
 ## Running an app in a window
@@ -166,7 +168,7 @@ files!write("click.webm", video) ? error {
 return Unit();
 ```
 
-Rendering needs a GPU driver but no display. A program without a GPU makes one `gui$CpuRenderer`, loads its images and fonts into it, and renders the same drawings with `renderer:render(recording!next(), size, scale)`. The first build of a program with `video` takes longer, because it compiles the encoder. [`docs/design.md`](docs/design.md#63-images-and-videos) explains which step needs which capability.
+Rendering needs a GPU driver but no display. A program without a GPU makes one `gui$CpuRenderer`, loads its images and fonts into it, and renders the same drawings with `renderer:render(recording!next(), size, scale)`. [`docs/design.md`](docs/design.md#63-images-and-videos) explains which step needs which capability.
 
 ## Using an app as a widget
 
@@ -250,7 +252,7 @@ A program draws the plot as every other widget, with `d!add(place, fall!draw(pla
 
 ## Building and testing
 
-tessera builds with the [`zane`](https://github.com/zane-lang/zane) command; [`.github/workflows/test.yml`](.github/workflows/test.yml) shows how CI installs it. The `zane-version` row of `zane.coda` pins the compiler, and `zane` fetches the standard library from source:
+tessera builds with the [`zane`](https://github.com/zane-lang/zane) command; [`.github/workflows/test.yml`](.github/workflows/test.yml) shows how CI installs it. The `zane-version` row of `zane.coda` pins the compiler, and `zane` fetches the standard library:
 
 ```sh
 zane toolchain install "$(awk '$1 == "zane-version" { print $2 }' zane.coda)"
@@ -268,6 +270,14 @@ A build for another architecture needs that architecture's X11 files, and a C co
 [`templates/app`](templates/app) is a project of its own whose manifest names this checkout as `../..`, so `zane build` in that directory builds the template with tessera's current code. When a change here moves `std` or the compiler to another version, change the template's `zane.coda` and `zane-lock.coda` too, because tessera and the template must use the same version.
 
 The test package `test/desktop` draws scenes on the GPU and compares them with the CPU renderer's pixels. The test package `test/embedded` embeds views in the windows of an X11 host that it plays, so it runs on Linux alone. The test package `test/layout` checks the rectangles the layouts compute. The test package `test/gui` draws scenes with the CPU renderer and compares each image with a PNG file in `test/gui/golden/`. The test package `test/plot` does the same for plots, with the images in `test/plot/golden/`, and checks their ticks, statistics and interactions. A check fails when a channel of any pixel differs by more than 2. A failing check writes the image it drew as `NAME.actual.png` beside the golden image. When the golden image is missing, the check writes it from the run and fails, so a person looks at every new image before it becomes the reference. The test package `test/video` records widgets and encodes short videos. The test package `test/examples` draws each page of the apps `widgets`, `layouts` and `charts`, and uses some of their controls. It compares no images.
+
+## Releasing
+
+Open **Actions → Release → Run workflow**, choose `main` and enter a new tag such as `v0.9`. The workflow tests tessera on Linux, macOS and Windows and packs its objects for five targets. It then adds a commit with their checksums, in `zane-artifacts.coda`, to `main`, and publishes the release with that commit tagged. [`project-releases.md`](https://github.com/zane-lang/zane/blob/main/docs/project-releases.md) describes each step and the recovery from a failed run.
+
+`zane` links the objects of a release into a project that pins the same compiler as the release, and compiles tessera from source for any other project. So a release of tessera pins the compiler of the `std` release it depends on.
+
+## Writing a widget
 
 A widget with state is a value `struct` with a `size` method and a `draw` method, and a widget without state may be a plain function:
 
