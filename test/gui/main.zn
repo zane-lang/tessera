@@ -45,6 +45,7 @@ Unit?@primitives$String main(console @capabilities$Console, files @capabilities$
 	checks!nested();
 	checks!paths();
 	checks!turnedText();
+	checks!recordings();
 	return checks:finish() ? message {
 		abort message;
 	}

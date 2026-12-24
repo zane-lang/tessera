@@ -555,7 +555,7 @@ Unit?@primitives$String main(desktop desktop$Desktop) {
 
 `desktop$Desktop` wraps the window capability `desktop$Windows`, a foreign variable ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1), as `Console` in `std` wraps the console. Its only constructor takes a `&desktop$Windows`, so an entry point may declare it as a capability parameter ([`effects.md`](https://github.com/zane-lang/spec/blob/main/spec/effects.md) §6.1). The runner keeps a reference to `desktop$Windows` while the loop runs, and a method cannot keep its own subject, so `run` is a method of the wrapper. `run` returns when the user closes the window. It aborts with a reason when the window cannot open or the GPU fails. A third argument sets the window's size in logical pixels, which is 800 by 600 without it. One window runs at a time.
 
-`desktop$Windows` holds the GPU renderer's tables: `desktop!load(pixels)` adds an image and `desktop!loadFont(file)` adds a font (§3.3, §7.1). `desktop!render(d, size, scale)` draws a `gui$Drawn` on the GPU into pixels, without a window.
+`desktop$Windows` holds the GPU renderer's tables: `desktop!load(pixels)` adds an image and `desktop!loadFont(file)` adds a font (§3.3, §7.1). `desktop!render(d, size, scale)` draws a `gui$Drawn` on the GPU into pixels, without a window, and `desktop!render(widget, size, scale)` does the same with a widget's first frame (§6.3).
 
 The runner waits until a frame is due (§5.4). Consecutive frames that change the picture, as in an animation, follow the display's own rate, and at most 250 a second on a display that makes no frame wait. When the window does not show a frame, as while another window covers it on macOS, the runner draws another after a tenth of a second. A wheel's line scrolls 48 logical pixels. The window is black where the main widget draws nothing.
 
@@ -602,6 +602,23 @@ Three facts of the plugin design shape the `gui` package:
 - **The widgets live in the plugin.** The main widget lives in the instance object that the host's main-thread calls write, not in the GUI view. A host may close and reopen a plugin's window while the instance lives on, and the widgets keep their state.
 - **The audio side never reads the widgets.** The GUI copies the widgets' values into a flat parameter value, which the audio side reads as a snapshot ([`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.7). A snapshot of a flat value is one fixed-size copy; a snapshot of a value with lists allocates and copies the whole structure.
 - **No real-time rule applies.** Zane's allocation takes no lock and reaches the OS only for a new chunk or a block above 1 MiB ([`memory.md`](https://github.com/zane-lang/spec/blob/main/spec/memory.md) §3.2), so long allocation times are rare. A general real-time annotation in function signatures, for any code with a deadline, may be added to the language later.
+
+### 6.3 Recordings
+
+A `gui$Recording` runs a widget without a window, for a video or a series of images. `recording!next()` returns the `gui$Drawn` of the next frame, and `recording!next(events)` passes the widget events as if the user had caused them. Frame `n` has the time `(n - 1) / rate`, so a recording reads no clock, and its frames come at even times however long each takes to draw. It never shortens a frame's delta, as the runner does while the picture rests (§5.4).
+
+The program asks for each frame, instead of handing the recording a function that receives the frames. A method may write a capability only through its own subject, and every other parameter is read-only ([`effects.md`](https://github.com/zane-lang/spec/blob/main/spec/effects.md) §4.1). A method `record(widget, sink)` could therefore not write a file through a `sink` that holds the filesystem. With `next`, each step uses the capability that it needs and no other:
+
+| Step | Capability |
+| --- | --- |
+| `recording!next()` draws the widget | none |
+| `desktop!render(d, size, scale)` makes the pixels, or `gui$CpuRenderer` does | `desktop$Windows`, or none |
+| `pixels:png()` encodes them | none |
+| `files!write(path, png)` in the program | `Filesystem` |
+
+No package of tessera takes a `Filesystem`, so `main` shows whether a program writes files. The program holds one frame at a time, because ten seconds of video at 1920 by 1080 pixels and 60 frames a second take about 5 GB.
+
+A recording has no runner behind it, so it drops the widgets' requests for a cursor, the clipboard or a file dialog. After a request for a file dialog, the widgets receive no press, wheel or key event until the program passes a `picked` event (§5.8). Pixels that the widget leaves empty are transparent.
 
 ## 7. Drawing primitives
 

@@ -17,6 +17,7 @@ Unit?@primitives$String main(console @capabilities$Console, files @capabilities$
 	scenes!composition();
 	scenes!texts();
 	scenes!limits();
+	scenes!widgets();
 	scenes.checks:finish() ? report {
 		abort report;
 	}
@@ -279,5 +280,27 @@ Unit limits(this Scenes) mut {
 		return this.checks!fail(reason);
 	}
 	this.checks!check(difference(blank, gui$Pixels.blank(3, 2)) == 0, "an empty drawing is transparent");
+	return Unit();
+}
+
+// Checks that the GPU renderer draws a widget as it draws the widget's first frame.
+Unit widgets(this Scenes) mut {
+	size gui$Size(100, 24);
+	button gui$Button[gui$DefaultStyle] = gui$Button("OK");
+	drawn gui$Pixels = this.gpu!desktop$render(button, size, 2.0) ? reason {
+		return this.checks!fail(reason);
+	}
+	frame gui$Drawn = button!gui$draw(size, gui$Input(gui$Point(0, 0), List(gui$Event), 0.0, 0.0));
+	expected gui$Pixels = this.gpu!desktop$render(frame, size, 2.0) ? reason {
+		return this.checks!fail(reason);
+	}
+	this.checks!check(difference(expected, drawn) == 0, "a widget draws as its first frame");
+
+	reported String("");
+	refused gui$Pixels = this.gpu!desktop$render(button, gui$Size(0, 5), 1.0) ? reason {
+		reported = reason;
+		resolve gui$Pixels.blank(1, 1);
+	}
+	this.checks!check(0 < reported:byteCount(), "a widget without pixels does not draw");
 	return Unit();
 }

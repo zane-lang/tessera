@@ -1,0 +1,55 @@
+package test;
+
+import std.core$;
+import gui;
+
+// A widget that keeps the time of its input, and holds a button.
+type Watch = struct {
+	time Float;
+	delta Float;
+	clicks Int;
+	button gui$Button[gui$DefaultStyle];
+}
+
+Watch() => init{ time = Float(~1); delta = Float(~1); clicks = Int(0); button = gui$Button("OK"); }
+
+gui$Size size(this Watch, c gui$Constraints) => c:gui$fill();
+
+gui$Drawn draw(this Watch, size gui$Size, input gui$Input) mut {
+	this.time = input:gui$time();
+	this.delta = input:gui$delta();
+	d gui$Drawn = this.button!gui$draw(size, input);
+	if(this.button.clicked) {
+		this.clicks = this.clicks + 1;
+	}
+	return d;
+}
+
+Unit recordings(this Checks) mut {
+	size gui$Size(100, 24);
+	recording gui$Recording[Watch] = gui$Recording(Watch(), size, 4.0);
+	recording!gui$next();
+	this!check(recording.widget.time == 0.0 and recording.widget.delta == 0.0, "a recording starts at the time 0");
+	recording!gui$next();
+	this!check(recording.widget.time == 0.25 and recording.widget.delta == 0.25, "a frame follows after 1 / rate seconds");
+	// A runner shortens the delta of a picture that rests. A recording never does.
+	loop(20) {
+		(i);
+		recording!gui$next();
+	}
+	this!check(recording.widget.time == 5.25 and recording.widget.delta == 0.25, "a resting picture keeps the time of each frame");
+	this!check(recording:gui$time() == 5.5, "a recording gives the time of its next frame");
+
+	recording!gui$next([dragTo(5, 5), press(5, 5)]);
+	this!check(recording.widget.clicks == 0, "a press alone is no click in a recording");
+	recording!gui$next([letGo(5, 5)]);
+	this!check(recording.widget.clicks == 1, "a recording passes its events to the widget");
+
+	// The session of the recording keeps the popups from one frame to the next.
+	choosing gui$Recording[gui$Select[gui$DefaultStyle]] = gui$Recording(gui$Select(shapes(), 1), gui$Size(200, 200), 60.0);
+	closed gui$Pixels = render(choosing!gui$next(), choosing.size);
+	choosing!gui$next(clicks(gui$Point(10, 10)));
+	open gui$Pixels = render(choosing!gui$next(), choosing.size);
+	this!check(0 < _difference(closed, open), "a click opens a popup in a recording");
+	return Unit();
+}

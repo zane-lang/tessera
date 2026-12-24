@@ -105,6 +105,51 @@ The imports name tessera by the key that the program's `zane.coda` gives it.
 
 The runner works on Linux with X11 and on macOS, both on x86-64 and ARM64, and on Windows on x86-64.
 
+## Rendering images and videos
+
+`desktop!render(widget, size, scale)` draws the first frame of a widget into `gui$Pixels` without a window, and `pixels:png()` encodes them. tessera itself writes no files. The program does, with the `Filesystem` that its `main` receives:
+
+```zane
+Unit?@primitives$String main(desktop Desktop, files Filesystem) {
+	image Pixels = desktop!render(Hello(Toggle(true)), Size(320, 160), 2.0) ? reason {
+		abort @primitives$String(reason);
+	}
+	files!write("hello.png", image:png()) ? error {
+		abort @primitives$String(String(error));
+	}
+	return Unit();
+}
+```
+
+For a video, a `gui$Recording` draws one frame after another. This body of `main` writes the images of two seconds, at 60 frames a second, and the user clicks the toggle at the start of the second half:
+
+```zane
+recording Recording[Hello] = Recording(Hello(Toggle(true)), Size(320, 160), 60.0);
+click Click(Point(30, 30), MouseButton.left);
+loop(120) {
+	(i);
+	events List[Event] = List(Event);
+	if(i == 61) {
+		events = List([Event.motion(click.at), Event.press(click), Event.release(click)]);
+	}
+	frame Pixels = desktop!render(recording!next(events), recording.size, 2.0) ? reason {
+		abort @primitives$String(reason);
+	}
+	files!write("frame-" + String(i) + ".png", frame:png()) ? error {
+		abort @primitives$String(String(error));
+	}
+}
+return Unit();
+```
+
+A program such as `ffmpeg` joins the images into a video:
+
+```sh
+ffmpeg -framerate 60 -i frame-%d.png -pix_fmt yuv420p hello.mp4
+```
+
+Rendering needs a GPU driver but no display. A program without a GPU renders the same drawings with `CpuRenderer():render(recording!next(), size, scale)`. [`docs/design.md`](docs/design.md#63-recordings) explains how a recording keeps the time.
+
 ## Using an app as a widget
 
 A program holds an app in a field and draws it as every other widget. In this example, `Notebook` holds the app `TaskList` between a text field and a button. `name`, `tasks` and `save` are the rectangles that `Notebook` gives them:
