@@ -68,6 +68,7 @@ List[Bool] stops(this Controls) {
 		this.combo:focused(),
 		this.field.focused,
 		this.area.focused,
+		this.color:focused(),
 		this.link.focused
 	]);
 	if(this.off.enabled) {
@@ -88,8 +89,9 @@ Unit focus(this Controls, stop Int) mut {
 	this.combo!focus(stop == 9);
 	this.field.focused = stop == 10;
 	this.area.focused = stop == 11;
-	this.link.focused = stop == 12;
-	this.off.content.focused = this.off.enabled and stop == 13;
+	this.color!focus(stop == 12);
+	this.link.focused = stop == 13;
+	this.off.content.focused = this.off.enabled and stop == 14;
 	return Unit();
 }
 

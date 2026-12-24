@@ -14,6 +14,7 @@ Unit?@primitives$String main(console @capabilities$Console) {
 	checks!popups();
 	checks!layouts();
 	checks!chartPages();
+	checks!parameters();
 	checks!liveData();
 	checks!selection();
 	return checks:finish() ? message {
@@ -84,6 +85,13 @@ Unit widgetPages(this Checks) mut {
 		}
 		this!check(visited, "tab visits each control of page " + String(page));
 	}
+	book = widgets(Int(1));
+	book!widgetbook$draw(window(), tab());
+	book!widgetbook$draw(window(), tab());
+	left Bool = book.pages.content.controls.button.focused;
+	book!widgetbook$draw(window(), click(gui$Point(130, 34)));
+	book!widgetbook$draw(window(), still());
+	this!check(left and ~book.pages.content.controls.button.focused, "a control loses the focus when its page closes");
 	return Unit();
 }
 
@@ -168,6 +176,17 @@ Unit chartPages(this Checks) mut {
 	book!chartbook$draw(window(), tab());
 	book!chartbook$draw(window(), tab());
 	this!check(book.functions.speed.focused and ~book.live.runs.focused and ~book.shares.stacked.focused, "a control on a closed page takes no focus");
+	return Unit();
+}
+
+// A step of a slider reaches the wave's curves.
+Unit parameters(this Checks) mut {
+	page chartbook$Functions = chartbook$Functions();
+	page!chartbook$draw(window(), still());
+	before Float = page.wave.series[2]:plot$at(Float(5));
+	page.damping.focused = Bool(true);
+	page!chartbook$draw(window(), frame(List([gui$Event.key(gui$KeyPress(gui$KeyPress.right, Bool(true)))])));
+	this!check(page.wave.series[2]:plot$at(Float(5)) < before, "more damping lowers the upper bound");
 	return Unit();
 }
 

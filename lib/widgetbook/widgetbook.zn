@@ -43,10 +43,19 @@ Drawn draw(this WidgetBook, size Size, input Input) mut {
 List[Bool] stops(this WidgetBook) => List([this.tabs.focused]) + this.pages.content:stops(this.tabs.chosen);
 
 /// Gives the keyboard focus to control number `stop` of `stops`, and takes it
-/// from the others.
+/// from the others, also on the pages that are not open.
 Unit focus(this WidgetBook, stop Int) mut {
 	this.tabs.focused = stop == 1;
-	return this.pages.content!focus(this.tabs.chosen, stop - 1);
+	open Int = this.tabs.chosen;
+	loop(this.pages.content:pageCount()) {
+		(page);
+		inner Int = Int(0);
+		if(page == open) {
+			inner = stop - 1;
+		}
+		this.pages.content!focus(page, inner);
+	}
+	return Unit();
 }
 
 /// The pages. The methods `pageCount` and `drawPage` make the type a

@@ -21,6 +21,10 @@ Unit pickers(this Checks) mut {
 	picker!gui$draw(ps, clickFrame(gui$Point(20, ps.height - gui$Px(Float(8))), Bool(true)));
 	picker!gui$draw(ps, gui$Input(gui$Point(0, 0), List([gui$Event.key(gui$KeyPress(Int(97), Bool(true), gui$Modifiers{ shortcut = Bool(true); })), gui$Event.text("336699")]), Float(0), Float(0)));
 	this!check(picker:gui$color():gui$hex() == "#336699", "a colour takes the typed digits, not " + picker:gui$color():gui$hex());
+	this!check(picker:gui$focused(), "a press focuses the field of a colour picker");
+	picker!gui$focus(Bool(false));
+	picker!gui$draw(ps, gui$Input(gui$Point(0, 0), List([gui$Event.text("ff0000")]), Float(0), Float(0)));
+	this!check(~picker:gui$focused() and picker:gui$color():gui$hex() == "#336699", "a colour picker without the focus takes no text");
 
 	this!check(gui$Date(Int(2026), Int(12), Int(23)):gui$weekday() == 3 and gui$Date(Int(2000), Int(2), Int(29)):gui$weekday() == 2, "a date knows its weekday");
 	late gui$Date = gui$Date(Int(2024), Int(1), Int(31)):gui$plusMonths(Int(1));

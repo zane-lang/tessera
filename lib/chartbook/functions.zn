@@ -17,16 +17,18 @@ type Functions = struct {
 }
 
 Functions() => init{
-	wave = _wave();
+	wave = _wave(_parameters(Float(0.4), Float(0.3)));
 	speed = Slider(Float(0.4));
 	damping = Slider(Float(0.3));
 	fall = _fall();
 	filter = _filter();
 }
 
+// The speed and the damping of the wave, for the positions of the two sliders.
+List[Float] _parameters(speed Float, damping Float) => List([1.0 + speed * 9.0, damping]);
+
 // A damped wave between the two curves that bound it.
-Plot[ChartStyle] _wave() {
-	start List[Float] = List([Float(0), Float(0)]);
+Plot[ChartStyle] _wave(start List[Float]) {
 	wave Series = Series.function(Float(t Float, p List[Float]) => math$exp(~p[2] * t) * math$sin(p[1] * t), start):named("wave");
 	upper Series = Series.function(Float(t Float, p List[Float]) => math$exp(~p[2] * t), start):named("upper bound"):dashedLine();
 	lower Series = Series.function(Float(t Float, p List[Float]) => ~math$exp(~p[2] * t), start):named("lower bound"):dashedLine();
@@ -87,7 +89,7 @@ Size size(this Functions, c Constraints) => c:fill();
 Drawn draw(this Functions, size Size, input Input) mut {
 	style DefaultStyle();
 	free Constraints = Constraints.loose(size);
-	parameters List[Float] = List([1.0 + this.speed.value * 9.0, this.damping.value]);
+	parameters List[Float] = _parameters(this.speed.value, this.damping.value);
 	speedText TextRun = style:text("Speed " + decimal(parameters[1], 1), 90);
 	dampingText TextRun = style:text("Damping " + decimal(parameters[2], 2), 110);
 
@@ -111,9 +113,14 @@ Drawn draw(this Functions, size Size, input Input) mut {
 	bar!add(controls[2], this.speed!draw(controls[2]:size(), inner:within(controls[2])));
 	bar!text(dampingText, controls[3]:origin(), style:ink(State{}));
 	bar!add(controls[4], this.damping!draw(controls[4]:size(), inner:within(controls[4])));
-	loop(this.wave.series:size()) {
-		(i);
-		this.wave.series[i]!setParameters(parameters);
+	// Other parameters make the plot compute its curves again.
+	turned Bool = this.speed.changed or this.damping.changed;
+	if(turned) {
+		changed List[Float] = _parameters(this.speed.value, this.damping.value);
+		loop(this.wave.series:size()) {
+			(i);
+			this.wave.series[i]!setParameters(changed);
+		}
 	}
 	d Drawn();
 	d!add(parts[1], this.wave!draw(parts[1]:size(), input:within(parts[1])));
