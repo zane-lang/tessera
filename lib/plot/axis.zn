@@ -62,25 +62,26 @@ Axis._made(scale _Scale, title String, range Range, fits Bool) => init{
 }
 
 /// Numbers at even distances.
-Axis.linear(title String) => Axis._made(_Scale.linear, title, Range(Float(0), Float(1)), Bool(true));
-Axis.linear(title String, range Range) => Axis._made(_Scale.linear, title, range, Bool(false));
+Axis.linear(title String) => Axis._made(_Scale.linear, title, Range(0.0, 1.0), true);
+Axis.linear(title String, range Range) => Axis._made(_Scale.linear, title, range, false);
 
 /// Numbers above 0, at which each factor of ten takes the same space. The plot
 /// leaves out values of 0 and below.
-Axis.logarithmic(title String) => Axis._made(_Scale.logarithmic, title, Range(Float(1), Float(10)), Bool(true));
-Axis.logarithmic(title String, range Range) => Axis._made(_Scale.logarithmic, title, range, Bool(false));
+Axis.logarithmic(title String) => Axis._made(_Scale.logarithmic, title, Range(1.0, 10.0), true);
+Axis.logarithmic(title String, range Range) => Axis._made(_Scale.logarithmic, title, range, false);
 
 /// Moments, as the seconds since the start of 1970 in UTC.
-Axis.time(title String) => Axis._made(_Scale.time, title, Range(Float(0), Float(86400)), Bool(true));
-Axis.time(title String, range Range) => Axis._made(_Scale.time, title, range, Bool(false));
+Axis.time(title String) => Axis._made(_Scale.time, title, Range(0.0, 86400.0), true);
+Axis.time(title String, range Range) => Axis._made(_Scale.time, title, range, false);
 
 /// Names in a row. Each name stands at its number in the list, counted from 1.
 Axis.categories(title String, names List[String]) {
-	axis Axis = Axis._made(_Scale.categories, title, Range(Float(0.5), Float(names:size()) + 0.5), Bool(true));
+	axis Axis = Axis._made(_Scale.categories, title, Range(0.5, Float(names:size()) + 0.5), true);
 	axis.names = names;
 	axis.grid = Bool(false);
 	return axis;
 }
+Axis.categories(title String, names @concepts$Array[String, n @concepts$Int]) => Axis.categories(title, List(names));
 
 /// Sets the range, which then no longer follows the data.
 Unit show(this Axis, range Range) mut {
@@ -94,7 +95,7 @@ Unit show(this Axis, range Range) mut {
 /// show.
 Float position(this Axis, value Float) {
 	if(this._scale == _Scale.logarithmic) {
-		if(~(Float(0) < value)) {
+		if(~(0.0 < value)) {
 			return missing;
 		}
 		return math$log(value / this.range.from) / math$log(this.range.to / this.range.from);
@@ -113,17 +114,17 @@ Float value(this Axis, position Float) {
 Bool _positive(this Axis) => this._scale == _Scale.logarithmic;
 
 // Moves the range by `by`, a part of its length.
-Unit _pan(this Axis, by Float) mut => this!_take(this:value(~by), this:value(Float(1) - by));
+Unit _pan(this Axis, by Float) mut => this!_take(this:value(~by), this:value(1.0 - by));
 
 // Makes the range `factor` times as long and keeps the value at the position `at`.
-Unit _zoom(this Axis, at Float, factor Float) mut => this!_take(this:value(at - at * factor), this:value(at + (Float(1) - at) * factor));
+Unit _zoom(this Axis, at Float, factor Float) mut => this!_take(this:value(at - at * factor), this:value(at + (1.0 - at) * factor));
 
 // Takes a range that the user chose, unless the axis is locked or the two
 // ends are too close for a `Float` to separate the values between them.
 Unit _take(this Axis, from Float, to Float) mut {
 	largest Float = math$max(math$abs(from), math$abs(to));
-	apart Bool = largest * 0.000000000001 < to - from and to - from < _power(Int(300));
-	above Bool = ~this:_positive() or Float(0) < from;
+	apart Bool = largest * 0.000000000001 < to - from and to - from < _power(300);
+	above Bool = ~this:_positive() or 0.0 < from;
 	if(~this.locked and apart and above and _finite(from) and _finite(to)) {
 		this!show(Range(from, to));
 	}
@@ -137,14 +138,14 @@ Unit _fit(this Axis, data Range, room Float) mut {
 		return Unit();
 	}
 	if(this._scale == _Scale.categories) {
-		this.range = Range(Float(0.5), Float(math$max(this.names:size(), Int(1))) + 0.5);
+		this.range = Range(0.5, Float(math$max(this.names:size(), 1)) + 0.5);
 		return Unit();
 	}
 	if(data:isEmpty()) {
 		return Unit();
 	}
 	shown Range = data;
-	if(Float(0) < this.recent) {
+	if(0.0 < this.recent) {
 		start Float = data.to - this.recent;
 		if(this:_positive()) {
 			start = math$max(start, data.from);
@@ -164,7 +165,7 @@ Unit _fit(this Axis, data Range, room Float) mut {
 		return Unit();
 	}
 	if(shown.from == shown.to) {
-		half Float = math$max(math$abs(shown.from) * 0.05, Float(0.5));
+		half Float = math$max(math$abs(shown.from) * 0.05, 0.5);
 		shown = Range(shown.from - half, shown.to + half);
 	}
 	extra Float = shown:span() * room;
@@ -185,10 +186,10 @@ String text(this Axis, value Float) {
 		moment _Moment(value + this.zone);
 		span Float = this.range:span();
 		if(span < 60.0) {
-			return _Moment._shown(value + this.zone, Float(0.001)):_clock(Float(0.001));
+			return _Moment._shown(value + this.zone, 0.001):_clock(0.001);
 		}
 		if(span < 17280000.0) {
-			return moment:_date() + " " + moment:_clock(Float(1));
+			return moment:_date() + " " + moment:_clock(1.0);
 		}
 		return moment:_date();
 	}
@@ -200,9 +201,9 @@ String text(this Axis, value Float) {
 // axis.
 Float _resolution(this Axis, value Float) {
 	if(this:_positive()) {
-		return math$max(math$abs(value) / 500.0, _power(~Int(300)));
+		return math$max(math$abs(value) / 500.0, _power(~300));
 	}
-	return math$max(this.range:span() / 500.0, _power(~Int(300)));
+	return math$max(this.range:span() / 500.0, _power(~300));
 }
 
 /// At most about `count` ticks inside the range.
@@ -210,7 +211,7 @@ List[Tick] ticks(this Axis, count Int) {
 	if(~(this.range.from < this.range.to) or ~_finite(this.range:span())) {
 		return List(Tick);
 	}
-	most Int = math$max(count, Int(2));
+	most Int = math$max(count, 2);
 	return match (this._scale) {
 		linear => this:_even(most);
 		logarithmic => this:_decades(most);
@@ -225,7 +226,7 @@ Float _step(span Float, count Int) {
 	raw Float = span / Float(count);
 	power Float = _power(_magnitude(raw));
 	found Float = power * 10.0;
-	in(List([Float(5), Float(2), Float(1)])) {
+	in(List([5.0, 2.0, 1.0], Float)) {
 		(by);
 		if(~(power * by < raw * 0.999999)) {
 			found = power * by;
@@ -249,7 +250,7 @@ List[Tick] _even(this Axis, count Int) {
 List[Float] _multiples(range Range, step Float) {
 	out List[Float] = List(Float);
 	first Float = math$ceil(range.from / step - 0.000001);
-	loop(_within(Int.truncate(math$floor(range.to / step + 0.000001) - first) + 1, Int(0), Int(1000))) {
+	loop(_within(Int.truncate(math$floor(range.to / step + 0.000001) - first) + 1, 0, 1000)) {
 		(i);
 		out!push((first + Float(i - 1)) * step);
 	}
@@ -261,9 +262,9 @@ List[Tick] _decades(this Axis, count Int) {
 	high Int = _magnitude(this.range.to);
 	decades Float = _log10(this.range.to / this.range.from);
 	stride Int = Int.truncate(math$ceil(decades / Float(count)));
-	parts List[Float] = List([Float(1)]);
+	parts List[Float] = List([1.0], Float);
 	if(decades < 1.5 or decades * 3.0 < Float(count)) {
-		parts = List([Float(1), Float(2), Float(5)]);
+		parts = List([1.0, 2.0, 5.0], Float);
 	}
 	ticks List[Tick] = List(Tick);
 	loop(low, high) {
@@ -286,10 +287,10 @@ List[Tick] _decades(this Axis, count Int) {
 
 // A tick of a logarithmic axis, which is a digit times ten to the power of `k`.
 String _plain(at Float, k Int) {
-	if(k < ~Int(3) or 5 < k) {
-		return _decimal(at / _power(k), Int(0)) + "e" + String(k);
+	if(k < ~3 or 5 < k) {
+		return _decimal(at / _power(k), 0) + "e" + String(k);
 	}
-	return _decimal(at, math$max(Int(0), ~k));
+	return _decimal(at, math$max(0, ~k));
 }
 
 List[Tick] _named(this Axis) {
@@ -304,7 +305,7 @@ List[Tick] _named(this Axis) {
 }
 
 // The steps between the ticks of a time axis, from one second to two weeks.
-_clockSteps List([Float(1), Float(2), Float(5), Float(10), Float(15), Float(30), Float(60), Float(120), Float(300), Float(600), Float(900), Float(1800), Float(3600), Float(7200), Float(10800), Float(21600), Float(43200), Float(86400), Float(172800), Float(604800), Float(1209600)]);
+_clockSteps List([1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0, 7200.0, 10800.0, 21600.0, 43200.0, 86400.0, 172800.0, 604800.0, 1209600.0], Float);
 
 List[Tick] _moments(this Axis, count Int) {
 	raw Float = this.range:span() / Float(count);
@@ -340,15 +341,15 @@ List[Tick] _moments(this Axis, count Int) {
 
 // Ticks at the starts of months, at least `months` apart.
 List[Tick] _monthTicks(this Axis, months Float, local Range) {
-	step Int = Int(12);
-	in(List([Int(6), Int(3), Int(2), Int(1)])) {
+	step Int(12);
+	in(List([6, 3, 2, 1], Int)) {
 		(candidate);
 		if(~(Float(candidate) < months)) {
 			step = candidate;
 		}
 	}
 	if(12.0 < months) {
-		step = math$max(Int(1), Int.truncate(_step(months / 12.0, Int(1)) + 0.5)) * 12;
+		step = math$max(1, Int.truncate(_step(months / 12.0, 1) + 0.5)) * 12;
 	}
 	start _Moment(local.from);
 	first Int = _quotient(start.year * 12 + start.month - 1, step) * step;

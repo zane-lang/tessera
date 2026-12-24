@@ -60,7 +60,7 @@ Image load(this Desktop, pixels Pixels) mut {
 /// the font maps no character. The decoder does not check the offsets in a
 /// font file, so `file` must come from a source the program trusts.
 Font?Unit loadFont(this Desktop, file String) mut {
-	font Font = readFont(Int(0), file) ? e {
+	font Font = readFont(0, file) ? e {
 		abort Unit();
 	}
 	font.id = Int(I32(this._windows!_loadFont(file)));
@@ -78,7 +78,7 @@ Pixels?String render(this Desktop, d Drawn, size Size, scale Float) mut {
 		abort String(this._windows:_failure());
 	}
 	quads @primitives$List[_Quad] = _quads(d, scale);
-	this._windows!_prepare(quads, Bool(true));
+	this._windows!_prepare(quads, true);
 	rgba String = String(this._windows!_render(quads, _side(width), _side(height)));
 	if(rgba:byteCount() == 0) {
 		abort String(this._windows:_failure());
@@ -149,7 +149,7 @@ Unit _frame(this Running[W Widget], raw @primitives$List[_RawEvent], size Size, 
 	events List[Event] = List(Event);
 	loop(Int(raw:size())) {
 		(i);
-		received String = String("");
+		received String("");
 		if(_isKind(raw[i], 8)) {
 			received = String(this._windows!_pasted());
 		}
@@ -172,7 +172,7 @@ Unit _frame(this Running[W Widget], raw @primitives$List[_RawEvent], size Size, 
 		this._windows!_ask(_number(query.action.number), _line(query.title), _line(query.name), query.folder, _linesOf(query.filters));
 	}
 	if(~same) {
-		this._windows!_prepare(quads, Bool(false));
+		this._windows!_prepare(quads, false);
 		this._windows!_present(quads);
 	}
 	return Unit();
@@ -208,7 +208,7 @@ Embedded(windows &Windows, view ^View) => init{
 	_session = Session();
 	_size = Size(0, 0);
 	_time = Float(0);
-	_due = Float(1) / Float(0);
+	_due = Float(1) / 0.0;
 	_abandoned = Bool(false);
 }
 
@@ -314,12 +314,12 @@ Input input(this Embedded, time Float) mut {
 	events List[Event] = List(Event);
 	abandoned Bool = this._abandoned;
 	if(abandoned) {
-		events!push(Event.picked(Picked(List(String), String(""))));
+		events!push(Event.picked(Picked(List(String), "")));
 		this._abandoned = Bool(false);
 	}
 	loop(Int(I32(collected.events))) {
 		raw _RawEvent = this._view!_event();
-		received String = String("");
+		received String("");
 		if(_isKind(raw, 8)) {
 			received = String(this._view!_pasted());
 		}
@@ -355,7 +355,7 @@ Unit?String draw(this Embedded, d Drawn) mut {
 		this._view!_ask(_number(query.action.number), _line(query.title), _line(query.name), query.folder, _linesOf(query.filters));
 	}
 	if(~same) {
-		this._windows!_prepare(quads, Bool(false));
+		this._windows!_prepare(quads, false);
 		this._windows!_present(quads);
 	}
 	failure String = String(this._view!_end());
@@ -447,7 +447,7 @@ List[String] filesOf(uris String) {
 // stand for.
 String _unescaped(text String) {
 	bytes List[U8] = List(U8);
-	next Int = Int(1);
+	next Int(1);
 	loop(text:byteCount()) {
 		(i);
 		guard(i < next);
@@ -502,7 +502,7 @@ Event _event(e _RawEvent, received String) {
 		if(code == 1) {
 			return Event.picked(Picked(List(String), received));
 		}
-		return Event.picked(Picked(filesOf(received), String("")));
+		return Event.picked(Picked(filesOf(received), ""));
 	}
 	if(what == 9) {
 		return Event.modifiers(_modifiers(Int(I32(e.modifiers))));
@@ -648,10 +648,10 @@ Unit _prepare(this Windows, quads @primitives$List[_Quad], offscreen Bool) mut {
 // whether each found room.
 Bool _fill(this Windows, quads @primitives$List[_Quad], offscreen Bool) mut {
 	// The font file read last, since C returns a copy.
-	font Int = Int(1);
+	font Int(1);
 	file String = standardFontFile();
-	last Int = Int(0);
-	fits Bool = Bool(true);
+	last Int(0);
+	fits Bool(true);
 	loop(Int(quads:size())) {
 		(i);
 		next I32 = I32(this!_missing(quads, _number(last), @primitives$Bool(offscreen)));

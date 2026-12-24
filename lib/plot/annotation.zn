@@ -81,7 +81,7 @@ Bool _touches(this Annotation, p Point, x Axis, y Axis, size Size) {
 	return this._mark == _Mark.note and near and _near(p.y, at.y);
 }
 
-Bool _near(a Px, b Px) => a - b < Px(Float(6)) and b - a < Px(Float(6));
+Bool _near(a Px, b Px) => a - b < 6 and b - a < 6;
 
 // Moves the annotation by a drag to the values `x` and `y`.
 Unit _moveTo(this Annotation, x Float, y Float) mut {

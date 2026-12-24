@@ -189,11 +189,11 @@ Box field(this DefaultStyle, state State) {
 	if(state.focused) {
 		edge = this.theme.accent;
 	}
-	return Box{ padding = Insets(8, 6); fill = Paint(this.theme.surface); radii = Radii(this.theme.radius * Float(2) / Float(3)); borderWidth = 1; borderColor = edge; }
+	return Box{ padding = Insets(8, 6); fill = Paint(this.theme.surface); radii = Radii(this.theme.radius * 2.0 / 3.0); borderWidth = 1; borderColor = edge; }
 }
 
 Color caret(this DefaultStyle) => this.theme.accent;
-Color selection(this DefaultStyle) => this.theme.accent:fade(Float(0.35));
+Color selection(this DefaultStyle) => this.theme.accent:fade(0.35);
 
 Color line(this DefaultStyle) => this.theme.raised;
 
@@ -214,13 +214,13 @@ Color thumb(this DefaultStyle, state State) {
 	if(state.hovered or state.held) {
 		return this.theme.ink;
 	}
-	return this.theme.ink:fade(Float(0.85));
+	return this.theme.ink:fade(0.85);
 }
 
 Box check(this DefaultStyle, state State) {
 	box Box = this:button(State{ hovered = state.hovered; held = state.held; focused = state.focused; });
 	box.padding = Insets(3);
-	box.radii = Radii(this.theme.radius * Float(2) / Float(3));
+	box.radii = Radii(this.theme.radius * 2.0 / 3.0);
 	if(state.on) {
 		box.fill = Paint(this.theme.accent);
 		box.borderColor = this.theme.accent;
@@ -241,7 +241,7 @@ Box popup(this DefaultStyle) => Box{
 	borderColor = this.theme.raised;
 	shadowOffset = Point(0, 4);
 	shadowBlur = 12;
-	shadowColor = Color(Float(0), Float(0), Float(0), Float(0.35));
+	shadowColor = Color(0.0, 0.0, 0.0, 0.35);
 }
 
 Box row(this DefaultStyle, state State) {
@@ -252,7 +252,7 @@ Box row(this DefaultStyle, state State) {
 	if(state.on) {
 		fill = this.theme.accent;
 	}
-	return Box{ padding = Insets(8, 4); fill = Paint(fill); radii = Radii(this.theme.radius * Float(2) / Float(3)); }
+	return Box{ padding = Insets(8, 4); fill = Paint(fill); radii = Radii(this.theme.radius * 2.0 / 3.0); }
 }
 
 Box tab(this DefaultStyle, state State) {
@@ -261,7 +261,7 @@ Box tab(this DefaultStyle, state State) {
 	if(state.on) {
 		box.fill = Paint(this.theme.raised);
 	}
-	box.borderWidth = Px(Float(1));
+	box.borderWidth = Px(1);
 	if(state.focused) {
 		box.borderColor = this.theme.accent;
 	}
@@ -273,7 +273,7 @@ Box group(this DefaultStyle) => Box{ padding = Insets(12); radii = Radii(this.th
 Box note(this DefaultStyle) {
 	box Box = this:popup();
 	box.padding = Insets(8, 4);
-	box.shadowBlur = Px(Float(6));
+	box.shadowBlur = Px(6);
 	return box;
 }
 
@@ -281,8 +281,8 @@ Box panel(this DefaultStyle) {
 	box Box = this:popup();
 	box.padding = Insets(16);
 	box.shadowOffset = Point(0, 8);
-	box.shadowBlur = Px(Float(24));
+	box.shadowBlur = Px(24);
 	return box;
 }
 
-Color dim(this DefaultStyle) => Color(Float(0), Float(0), Float(0), Float(0.5));
+Color dim(this DefaultStyle) => Color(0.0, 0.0, 0.0, 0.5);

@@ -165,7 +165,14 @@ implicit Px(literal @concepts$Float) => init{value = Float(literal);}
 Px +(left Px, right Px) => Px(left.value + right.value);
 Px ~(p Px) => Px(~p.value);
 Bool <(left Px, right Px) => left.value < right.value;
+
+Px +(left Px, right @concepts$Int) => left + Px(right);
+Px +(left @concepts$Int, right Px) => Px(left) + right;
 ```
+
+An operator converts no operand ([`operators.md`](https://github.com/zane-lang/spec/blob/main/spec/operators.md) §2.7), so `gui` declares overloads of `+`, `==` and `<` that take a literal on either side, and of `*` and `/` that take a float literal for the `Float`. A widget therefore writes `size.width - 8` and `size.height / 2.0`.
+
+A public verb that takes a `List` whose elements a program often writes out also has an overload for an array literal: `Radio(["Sine", "Saw"], 1)`. The overload builds the list, and each element converts to the list's element type.
 
 | Verb | Result | Use |
 | --- | --- | --- |
@@ -200,7 +207,7 @@ type Constraints = struct { min Size; max Size; }
 | `c:inset(by Px)` | Both bounds shrunk by padding on every side |
 | `c:boundedWidth()`, `c:boundedHeight()` | Whether that axis has a finite maximum |
 
-An **unbounded axis** has a maximum of infinity, the package constant `gui$unbounded`, which is `Px(Float(1) / Float(0))` under IEEE 754 ([`operators.md`](https://github.com/zane-lang/spec/blob/main/spec/operators.md) §2.6). An unbounded axis lets a child take any size on that axis. A scroll view measures its content with an unbounded height to learn how far it can scroll, and a row measures a label with an unbounded width to learn the width of its text on one line. The child still answers with a finite size, its natural size: **a `size` method never returns an infinite size.**
+An **unbounded axis** has a maximum of infinity, the package constant `gui$unbounded`, which is `Px(Float(1) / 0.0)` under IEEE 754 ([`operators.md`](https://github.com/zane-lang/spec/blob/main/spec/operators.md) §2.6). An unbounded axis lets a child take any size on that axis. A scroll view measures its content with an unbounded height to learn how far it can scroll, and a row measures a label with an unbounded width to learn the width of its text on one line. The child still answers with a finite size, its natural size: **a `size` method never returns an infinite size.**
 
 - **Most widgets never look at the maximum.** A widget with a natural size returns `c:fit(natural)`, and clamping against infinity leaves the natural size unchanged.
 - **A widget that fills all the space returns `c:fill()`,** which falls back to the minimum on an unbounded axis, so a waveform inside a scroll view never reports an infinite height.
@@ -330,10 +337,10 @@ type Lamp = struct {
 	_light Glide;
 }
 
-Lamp() => init{ on = Bool(false); _light = Glide(Float(0), Float(0.15)); }   // 0.15 seconds from 0 to 1
+Lamp() => init{ on = Bool(false); _light = Glide(0.0, 0.15); }   // 0.15 seconds from 0 to 1
 
 Drawn draw(this Lamp, size Size, input Input) mut {
-	goal Float = Float(0);
+	goal Float(0);
 	if(this.on) {
 		goal = Float(1);
 	}
@@ -410,7 +417,7 @@ Drawn drawPage(this Setup, page Int, size Size, input Input) mut {
 **Keyboard focus.** A widget that takes keys has a field `focused`. The parent may set the field. A press inside a widget that edits text or lists rows sets it. A press on a button, a tab or a slider clears it, because a press already acts there, and the keys would act a second time. A form passes the fields of its controls to `input:tab(focused)` and writes the result back:
 
 ```zane
-next Int = input:tab(List([this.name.focused, this.save.focused]));
+next Int = input:tab([this.name.focused, this.save.focused]);
 this.name.focused = next == 1;
 this.save.focused = next == 2;
 ```
@@ -469,7 +476,7 @@ A program opens and saves files through the system's own dialog. A widget holds 
 
 ```zane
 if(this.load.clicked) {
-	this.dialog!open(FileQuery.open(List([FileFilter("Audio", List([String(".wav")]))])));
+	this.dialog!open(FileQuery.open([FileFilter("Audio", [".wav"])]));
 }
 d!add(r, this.dialog!draw(input));
 if(this.dialog.picked) {
@@ -515,7 +522,7 @@ gui$Size size(this Synth, c gui$Constraints) => c:fill();
 
 gui$Drawn draw(this Synth, size gui$Size, input gui$Input) mut {
     c gui$Constraints = gui$Constraints.loose(size);
-    rects List[gui$Rect] = layout$Row(8):place(size, List([this.volume:size(c), this.cutoff:size(c)]));
+    rects List[gui$Rect] = layout$Row(8):place(size, [this.volume:size(c), this.cutoff:size(c)]);
     d gui$Drawn();
     d!add(rects[1], this.volume!draw(rects[1]:size(), input:within(rects[1])));
     d!add(rects[2], this.cutoff!draw(rects[2]:size(), input:within(rects[2])));

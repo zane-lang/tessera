@@ -72,7 +72,7 @@ Unit press(this _Editor, at Int, count Int, extends Bool) mut {
 		this.cursor = _wordEnd(this.text, at);
 	}
 	if(2 < count) {
-		return this!select(Int(0), this.text:byteCount());
+		return this!select(0, this.text:byteCount());
 	}
 	return Unit();
 }
@@ -83,7 +83,7 @@ Unit put(this _Editor, text String) mut => this!replace(this:first(), this:last(
 // Replaces the bytes between two offsets and puts the cursor after them.
 Unit replace(this _Editor, from Int, to Int, with String) mut {
 	count Int = this.text:byteCount();
-	this.text = this.text:slice(Int(1), from) + with + this.text:slice(to + 1, count - to);
+	this.text = this.text:slice(1, from) + with + this.text:slice(to + 1, count - to);
 	this.cursor = from + with:byteCount();
 	this.anchor = this.cursor;
 	return Unit();
@@ -104,18 +104,18 @@ Unit moveTo(this _Editor, offset Int, k KeyPress) mut {
 Unit key(this _Editor, k KeyPress, start Int, end Int) mut {
 	at Int = this.cursor;
 	selected Bool = this:first() < this:last();
-	if(k:isShortcut(Int(97))) {
-		return this!select(Int(0), this.text:byteCount());
+	if(k:isShortcut(97)) {
+		return this!select(0, this.text:byteCount());
 	}
-	if(k:isShortcut(Int(118))) {
+	if(k:isShortcut(118)) {
 		this.asks!paste();
 		return Unit();
 	}
-	if(selected and (k:isShortcut(Int(99)) or k:isShortcut(Int(120)))) {
+	if(selected and (k:isShortcut(99) or k:isShortcut(120))) {
 		this.asks!copy(this:selected());
 	}
-	if(k:isShortcut(Int(120)) or selected and (k.code == KeyPress.backspace or k.code == KeyPress.delete)) {
-		return this!replace(this:first(), this:last(), String(""));
+	if(k:isShortcut(120) or selected and (k.code == KeyPress.backspace or k.code == KeyPress.delete)) {
+		return this!replace(this:first(), this:last(), "");
 	}
 	// Control moves by words, and on macOS Alt does.
 	words Bool = k.modifiers.control or k.modifiers.alt;
@@ -126,10 +126,10 @@ Unit key(this _Editor, k KeyPress, start Int, end Int) mut {
 		after = _wordEnd(this.text, at);
 	}
 	if(k.code == KeyPress.backspace) {
-		return this!replace(before, at, String(""));
+		return this!replace(before, at, "");
 	}
 	if(k.code == KeyPress.delete) {
-		return this!replace(at, after, String(""));
+		return this!replace(at, after, "");
 	}
 	// An arrow key without Shift goes to the end of the selection on its side.
 	leaves Bool = selected and ~k.modifiers.shift;
@@ -166,8 +166,8 @@ Bool _inWord(text String, offset Int) {
 
 // The start of the word at `offset` or before it.
 Int _wordStart(text String, offset Int) {
-	start Int = Int(0);
-	before Bool = Bool(false);
+	start Int(0);
+	before Bool(false);
 	loop(offset) {
 		(i);
 		inside Bool = _inWord(text, i - 1);
@@ -181,7 +181,7 @@ Int _wordStart(text String, offset Int) {
 
 // The end of the word at `offset` or after it.
 Int _wordEnd(text String, offset Int) {
-	inside Bool = Bool(false);
+	inside Bool(false);
 	loop(offset, text:byteCount()) {
 		(i);
 		if(inside and ~_inWord(text, i)) {
@@ -237,7 +237,7 @@ type TextField[S FieldStyle] = struct {
 	_scroll Px;
 }
 
-TextField[S](text String, style S FieldStyle) => init{ text; style; focused = Bool(false); _edit = _Editor(text, Bool(false)); _scroll = Px(Float(0)); }
+TextField[S](text String, style S FieldStyle) => init{ text; style; focused = Bool(false); _edit = _Editor(text, false); _scroll = Px(0); }
 
 /// A field in the default style.
 TextField[DefaultStyle](text String) => TextField(text, DefaultStyle());
@@ -262,7 +262,7 @@ Unit select(this TextField[S FieldStyle], from Int, to Int) mut {
 
 /// 160 logical pixels wide and one line high with the style's padding, where
 /// the constraints allow it.
-Size size(this TextField[S FieldStyle], c Constraints) => c:fit(Size(Px(Float(160)), this.style:field(State{}):size(this.style:text("", unbounded).size).height));
+Size size(this TextField[S FieldStyle], c Constraints) => c:fit(Size(160, this.style:field(State{}):size(this.style:text("", unbounded).size).height));
 
 Drawn draw(this TextField[S FieldStyle], size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
@@ -285,9 +285,9 @@ Drawn draw(this TextField[S FieldStyle], size Size, input Input) mut {
 	// end of the text.
 	content Rect = box:inner(size);
 	inner Rect = Rect(content.x, 0, content.width, size.height);
-	room Px = inner.width - Px(Float(1));
+	room Px = inner.width - 1;
 	kept Px = _smaller(this._scroll, _smaller(caret, run.size.width - room));
-	this._scroll = _larger(Px(Float(0)), _larger(caret - room, kept));
+	this._scroll = _larger(0, _larger(caret - room, kept));
 	line Drawn();
 	top Px = _centered(run.size, box, size).y;
 	if(this.focused and this._edit:first() < this._edit:last()) {
@@ -336,7 +336,7 @@ Unit _apply(this TextField[S FieldStyle], e Event, r Rect, padding Px, shift Boo
 	t paste => this!_type(_oneLine(t));
 	k key {
 		if(k.down and this.focused) {
-			this._edit!key(k, Int(0), this._edit.text:byteCount());
+			this._edit!key(k, 0, this._edit.text:byteCount());
 		}
 		return Unit();
 	}
@@ -369,7 +369,7 @@ type TextArea[S AreaStyle] = struct {
 	_column Px;
 }
 
-TextArea[S](text String, style S AreaStyle) => init{ text; style; focused = Bool(false); _edit = _Editor(text, Bool(true)); _bar = ScrollBar(style, Bool(true)); _column = Px(~Float(1)); }
+TextArea[S](text String, style S AreaStyle) => init{ text; style; focused = Bool(false); _edit = _Editor(text, true); _bar = ScrollBar(style, true); _column = Px(~1.0); }
 TextArea[DefaultStyle](text String) => TextArea(text, DefaultStyle());
 
 /// The cursor's position, a byte offset into the text.
@@ -394,7 +394,7 @@ Size size(this TextArea[S AreaStyle], c Constraints) => c:fit(Size(240, 96));
 Drawn draw(this TextArea[S AreaStyle], size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
 	inner Rect = this.style:field(State{ hovered = input:over(r); focused = this.focused; }):inner(size);
-	width Px = _larger(Px(Float(1)), inner.width - Px(Float(10)));
+	width Px = _larger(1, inner.width - 10);
 	bar Rect = Rect(inner.x + width, inner.y, 10, inner.height);
 	left Input = input;
 	if(this._bar:overflows() and input:pressedIn(bar)) {
@@ -419,7 +419,7 @@ Drawn draw(this TextArea[S AreaStyle], size Size, input Input) mut {
 	}
 	scrolls Drawn = this._bar!_drawBeside(inner:size(), input:within(inner));
 	text Drawn();
-	up Point = Point(Px(Float(0)), ~this._bar.offset);
+	up Point = Point(0, ~this._bar.offset);
 	if(this.focused) {
 		in(run:between(this._edit:first(), this._edit:last())) {
 			(part);
@@ -448,7 +448,7 @@ Unit _apply(this TextArea[S AreaStyle], e Event, r Rect, inner Rect, width Px, s
 			hit Bool = r:contains(c.at);
 			focused Bool = this.focused;
 			this.focused = hit;
-			this._column = Px(~Float(1));
+			this._column = Px(~1.0);
 			if(hit) {
 				at Int = this:_offsetAt(c.at, inner, width);
 				this._edit!press(at, c.count, shift and focused);
@@ -488,20 +488,20 @@ Unit _type(this TextArea[S AreaStyle], text String) mut {
 	if(~this.focused) {
 		return Unit();
 	}
-	this._column = Px(~Float(1));
+	this._column = Px(~1.0);
 	return this._edit!put(text);
 }
 
 Unit _press(this TextArea[S AreaStyle], k KeyPress, width Px) mut {
 	if(k.code == KeyPress.enter) {
-		return this!_type(String("\n"));
+		return this!_type("\n");
 	}
 	at Int = this._edit.cursor;
 	run TextRun = this.style:text(this._edit.text, width);
 	if(k.code == KeyPress.up or k.code == KeyPress.down) {
 		stands Point = run:cursor(at);
 		column Px = this._column;
-		if(column < Px(Float(0))) {
+		if(column < 0) {
 			column = stands.x;
 		}
 		this._column = column;
@@ -509,16 +509,16 @@ Unit _press(this TextArea[S AreaStyle], k KeyPress, width Px) mut {
 		if(k.code == KeyPress.up) {
 			by = ~by;
 		}
-		y Px = stands.y + by + run.lineHeight / Float(2);
-		if(y < Px(Float(0))) {
-			return this._edit!moveTo(Int(0), k);
+		y Px = stands.y + by + run.lineHeight / 2.0;
+		if(y < 0) {
+			return this._edit!moveTo(0, k);
 		}
 		if(run.size.height < y) {
 			return this._edit!moveTo(this._edit.text:byteCount(), k);
 		}
 		return this._edit!moveTo(run:offsetAt(Point(column, y)), k);
 	}
-	this._column = Px(~Float(1));
+	this._column = Px(~1.0);
 	return this._edit!key(k, run:lineStart(at), run:lineEnd(at));
 }
 
@@ -548,14 +548,14 @@ type NumberField[S FieldStyle] = struct {
 	_aside Px;
 }
 
-NumberField[S](value Float, low Float, high Float, step Float, digits Int, style S FieldStyle) => init{ value; low; high; step; digits; unit = String(""); style; changed = Bool(false); focused = Bool(false); _typing = Bool(false); _field = TextField(String(""), style); _drag = Draggable(); _exact = value; _dragged = Bool(false); _aside = Px(Float(0)); }
+NumberField[S](value Float, low Float, high Float, step Float, digits Int, style S FieldStyle) => init{ value; low; high; step; digits; unit = String(""); style; changed = Bool(false); focused = Bool(false); _typing = Bool(false); _field = TextField("", style); _drag = Draggable(); _exact = value; _dragged = Bool(false); _aside = Px(0); }
 NumberField[DefaultStyle](value Float, low Float, high Float, step Float, digits Int) => NumberField(value, low, high, step, digits, DefaultStyle());
 
 /// `value` with `digits` digits after the decimal point.
 String decimal(value Float, digits Int) {
-	factor Float = math$pow(Float(10), Float(digits));
+	factor Float = math$pow(10.0, Float(digits));
 	whole Float = math$floor(math$abs(value) * factor + 0.5);
-	if(~(whole < Float(1000000000000000))) {
+	if(~(whole < 1000000000000000.0)) {
 		return String(value);
 	}
 	all String = String(Int.truncate(whole));
@@ -563,29 +563,29 @@ String decimal(value Float, digits Int) {
 		all = String("0"):repeat(digits + 1 - all:byteCount()) + all;
 	}
 	sign String("");
-	if(value < Float(0) and Float(0) < whole) {
+	if(value < 0.0 and 0.0 < whole) {
 		sign = String("-");
 	}
 	if(digits < 1) {
 		return sign + all;
 	}
 	split Int = all:byteCount() - digits;
-	return sign + all:slice(Int(1), split) + "." + all:slice(split + 1, digits);
+	return sign + all:slice(1, split) + "." + all:slice(split + 1, digits);
 }
 
 /// As wide as the longer end of the range with its unit and the buttons.
 Size size(this NumberField[S FieldStyle], c Constraints) {
 	low TextRun = this.style:text(decimal(this.low, this.digits) + this.unit, unbounded);
 	high TextRun = this.style:text(decimal(this.high, this.digits) + this.unit, unbounded);
-	return c:fit(this.style:field(State{}):size(Size(_larger(low.size.width, high.size.width) + Px(Float(24)), low.lineHeight)));
+	return c:fit(this.style:field(State{}):size(Size(_larger(low.size.width, high.size.width) + 24, low.lineHeight)));
 }
 
 Drawn draw(this NumberField[S FieldStyle], size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
 	before Float = this.value;
-	side Px = Px(Float(16));
-	up Rect = Rect(size.width - side - Px(Float(2)), 2, side, size.height / Float(2) - Px(Float(2)));
-	down Rect = Rect(up.x, size.height / Float(2), side, up.height);
+	side Px(16);
+	up Rect = Rect(size.width - side - 2, 2, side, size.height / 2.0 - 2);
+	down Rect = Rect(up.x, size.height / 2.0, side, up.height);
 	d Drawn();
 	typing Bool = this._typing;
 	if(typing) {
@@ -613,7 +613,7 @@ Drawn draw(this NumberField[S FieldStyle], size Size, input Input) mut {
 		this!_set(before - this.step);
 	}
 	turned Float = _steps(input, r, focused);
-	if(~(turned == Float(0))) {
+	if(~(turned == 0.0)) {
 		this!_set(before + turned * this.step);
 	}
 	this._drag!update(Rect(0, 0, up.x, size.height), input);
@@ -625,7 +625,7 @@ Drawn draw(this NumberField[S FieldStyle], size Size, input Input) mut {
 		this._field = TextField(text, this.style);
 		this._field.focused = Bool(true);
 		this.focused = Bool(true);
-		this._field!select(Int(0), text:byteCount());
+		this._field!select(0, text:byteCount());
 	}
 	state State{ hovered = input:over(r); held = this._drag.dragging; focused; }
 	box Box = this.style:field(state);
@@ -636,8 +636,8 @@ Drawn draw(this NumberField[S FieldStyle], size Size, input Input) mut {
 	d!cursor(Rect(up.x, 0, side, size.height), Cursor.arrow);
 	d!box(r, box);
 	text Drawn();
-	text!text(run, Point(Px(Float(0)), _centered(run.size, box, size).y), ink);
-	d!add(Rect(box.padding.left, 0, _larger(Px(Float(0)), up.x - box.padding.left), size.height), text);
+	text!text(run, Point(0, _centered(run.size, box, size).y), ink);
+	d!add(Rect(box.padding.left, 0, _larger(0, up.x - box.padding.left), size.height), text);
 	d!symbol(Symbol.up, up, ink:fade(_lightness(input:over(up))));
 	d!symbol(Symbol.down, down, ink:fade(_lightness(input:over(down))));
 	this.changed = ~(this.value == before);
@@ -656,16 +656,16 @@ Unit _follow(this NumberField[S FieldStyle], input Input) mut {
 	drag Draggable = this._drag;
 	if(drag.started) {
 		this._exact = this.value;
-		this._aside = Px(Float(0));
+		this._aside = Px(0);
 		this._dragged = Bool(false);
 	}
 	// A click may slip sideways by a few pixels.
 	aside Px = this._aside + drag.moved.x;
 	this._aside = aside;
-	if(Px(Float(3)) < aside or aside < ~Px(Float(3))) {
+	if(3 < aside or aside < ~3) {
 		this._dragged = Bool(true);
 	}
-	if(drag.moved.y == Px(Float(0))) {
+	if(drag.moved.y == 0) {
 		return Unit();
 	}
 	by Float = ~(drag.moved.y.value / 4.0) * this.step;

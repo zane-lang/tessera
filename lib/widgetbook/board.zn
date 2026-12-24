@@ -13,15 +13,16 @@ type Board = struct {
 
 // The number of columns, the gaps between them, and the height of a widget's name.
 _columns layout$Masonry(3, 24);
-_caption Px(Float(24));
+_caption Px(24);
 
 /// The space that a page of the size `size` gives a widget: the width of a column,
 /// and any height.
 Constraints room(size Size) => Constraints.loose(Size(_columns:layout$columnWidth(size.width), unbounded));
 
-/// Places the widgets with the names `names` and the sizes `sizes` on a page of the
+/// Places the widgets with the names `names` and the sizes `measured` on a page of the
 /// size `size`.
-Board(size Size, names List[String], sizes List[Size]) {
+Board(size Size, names List[String], measured @concepts$Array[Size, n @concepts$Int]) {
+	sizes List[Size] = List(measured);
 	cells List[Size] = sizes:map(Size(s Size) => Size(s.width, s.height + _caption));
 	places List[Rect] = _columns:layout$place(size, cells);
 	spots List[Rect] = List(Rect);
@@ -38,7 +39,7 @@ Drawn captions(this Board) {
 	d Drawn();
 	loop(this.spots:size()) {
 		(i);
-		d!text(style:text(this.names[i], unbounded), this.spots[i]:origin() + Point(0, ~22), style:ink(State{}):fade(Float(0.55)));
+		d!text(style:text(this.names[i], unbounded), this.spots[i]:origin() + Point(0, ~22), style:ink(State{}):fade(0.55));
 	}
 	return d;
 }

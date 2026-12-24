@@ -19,18 +19,18 @@ type TaskList = struct {
 }
 
 TaskList() => init{
-	light = Toggle(Bool(false));
+	light = Toggle(false);
 	title = _focusedField();
 	add = Button("Add");
-	filter = Segments(List([String("All"), String("Open"), String("Done")]), 1);
-	list = VirtualList(TaskRows(List([
-		Task("Open a window with desktop$Desktop", Bool(true)),
-		Task("Lay out the widgets with the layout package", Bool(true)),
-		Task("Write a widget of your own", Bool(false)),
-		Task("Give the widgets a style of your own", Bool(false))
-	])), 36);
-	done = Progress(Float(0));
-	clear = Enabled(Button("Clear done"), Bool(false));
+	filter = Segments(["All", "Open", "Done"], 1);
+	list = VirtualList(TaskRows([
+		Task("Open a window with desktop$Desktop", true),
+		Task("Lay out the widgets with the layout package", true),
+		Task("Write a widget of your own", false),
+		Task("Give the widgets a style of your own", false)
+	]), 36);
+	done = Progress(0.0);
+	clear = Enabled(Button("Clear done"), false);
 }
 
 // The field for a new task, which has the keyboard focus from the start.
@@ -65,7 +65,7 @@ Drawn draw(this TaskList, size Size, input Input) mut {
 		Size(0, 0),
 		this.clear:size(free)
 	]);
-	column layout$Flex = layout$Flex.column(14, List([Float(0), Float(0), Float(0), Float(1), Float(0)]));
+	column layout$Flex = layout$Flex.column(14, [0.0, 0.0, 0.0, 1.0, 0.0]);
 	parts List[Rect] = column:layout$place(content:size(), lines);
 	inner Input = input:within(content);
 
@@ -100,7 +100,7 @@ Drawn _header(this TaskList, size Size, input Input) mut {
 	heading TextRun = TextRun("Tasks", standardFont, 20);
 	caption TextRun = this:_style():text("Light theme", unbounded);
 	sizes List[Size] = List([heading.size, caption.size, this.light:size(Constraints.loose(size))]);
-	cells List[Rect] = layout$Flex.row(10, List([Float(1), Float(0), Float(0)]), layout$Align.center):layout$place(size, sizes);
+	cells List[Rect] = layout$Flex.row(10, [1.0, 0.0, 0.0], layout$Align.center):layout$place(size, sizes);
 	before Bool = this.light.on;
 	toggle Drawn = this.light!draw(cells[3]:size(), input:within(cells[3]));
 	if(~(this.light.on == before)) {
@@ -109,7 +109,7 @@ Drawn _header(this TaskList, size Size, input Input) mut {
 	ink Color = this:_style():ink(State{});
 	d Drawn();
 	d!text(heading, cells[1]:origin(), ink);
-	d!text(caption, cells[2]:origin(), ink:fade(Float(0.7)));
+	d!text(caption, cells[2]:origin(), ink:fade(0.7));
 	d!add(cells[3], toggle);
 	return d;
 }
@@ -118,7 +118,7 @@ Drawn _header(this TaskList, size Size, input Input) mut {
 Drawn _entry(this TaskList, size Size, input Input) mut {
 	free Constraints = Constraints.loose(size);
 	sizes List[Size] = List([this.title:size(free), this.add:size(free)]);
-	cells List[Rect] = layout$Flex.row(8, List([Float(1), Float(0)])):layout$place(size, sizes);
+	cells List[Rect] = layout$Flex.row(8, [1.0, 0.0]):layout$place(size, sizes);
 	field Drawn = this.title!draw(cells[1]:size(), input:within(cells[1]));
 	button Drawn = this.add!draw(cells[2]:size(), input:within(cells[2]));
 	entered Bool = this.title.focused and input:wentDown(KeyPress.enter);
@@ -128,7 +128,7 @@ Drawn _entry(this TaskList, size Size, input Input) mut {
 	d Drawn();
 	d!add(cells[1], field);
 	if(this.title.text:isEmpty()) {
-		d!text(this:_style():text("What needs doing?", unbounded), cells[1]:origin() + Point(12, 6), this:_style():ink(State{}):fade(Float(0.45)));
+		d!text(this:_style():text("What needs doing?", unbounded), cells[1]:origin() + Point(12, 6), this:_style():ink(State{}):fade(0.45));
 	}
 	d!add(cells[2], button);
 	return d;
@@ -138,7 +138,7 @@ Drawn _entry(this TaskList, size Size, input Input) mut {
 Unit _addTask(this TaskList) mut {
 	title String = this.title.text:trim();
 	if(~title:isEmpty()) {
-		task Task(title, Bool(false));
+		task Task(title, false);
 		task!restyle(this:_style());
 		this.list.rows!add(task);
 	}
@@ -158,7 +158,7 @@ Drawn _tasks(this TaskList, size Size, input Input) mut {
 	}
 	note TextRun = this:_style():text("Nothing here", unbounded);
 	d Drawn();
-	d!text(note, layout$Place():layout$place(size, note.size):origin(), this:_style():ink(State{}):fade(Float(0.45)));
+	d!text(note, layout$Place():layout$place(size, note.size):origin(), this:_style():ink(State{}):fade(0.45));
 	return d;
 }
 
@@ -174,7 +174,7 @@ Drawn _footer(this TaskList, size Size, input Input) mut {
 	free Constraints = Constraints.loose(size);
 	count TextRun = this:_style():text(String(done) + " of " + String(all) + " done", unbounded);
 	sizes List[Size] = List([count.size, this.done:size(free), this.clear:size(free)]);
-	cells List[Rect] = layout$Flex.row(12, List([Float(0), Float(1), Float(0)]), layout$Align.center):layout$place(size, sizes);
+	cells List[Rect] = layout$Flex.row(12, [0.0, 1.0, 0.0], layout$Align.center):layout$place(size, sizes);
 	d Drawn();
 	d!text(count, cells[1]:origin(), this:_style():ink(State{}));
 	d!add(cells[2], this.done!draw(cells[2]:size(), input:within(cells[2])));

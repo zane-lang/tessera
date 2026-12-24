@@ -6,7 +6,7 @@ import gui;
 // Checks of several events in one frame, and of widgets that lose their input
 // during a press.
 
-gui$Input frameOf(events List[gui$Event]) => gui$Input(gui$Point(0, 0), events, Float(0), Float(0));
+gui$Input frameOf(events @concepts$Array[gui$Event, n @concepts$Int]) => gui$Input(gui$Point(0, 0), events, 0.0, 0.0);
 gui$Event press(x Int, y Int) => gui$Event.press(gui$Click(gui$Point(gui$Px(Float(x)), gui$Px(Float(y))), gui$MouseButton.left));
 gui$Event letGo(x Int, y Int) => gui$Event.release(gui$Click(gui$Point(gui$Px(Float(x)), gui$Px(Float(y))), gui$MouseButton.left));
 gui$Event dragTo(x Int, y Int) => gui$Event.motion(gui$Point(gui$Px(Float(x)), gui$Px(Float(y))));
@@ -14,34 +14,34 @@ gui$Event dragTo(x Int, y Int) => gui$Event.motion(gui$Point(gui$Px(Float(x)), g
 Unit frames(this Checks) mut {
 	size gui$Size(100, 24);
 	button gui$Button[gui$DefaultStyle] = gui$Button("OK");
-	button!gui$draw(size, frameOf(List([letGo(5, 5), press(5, 5)])));
+	button!gui$draw(size, frameOf([letGo(5, 5), press(5, 5)]));
 	this!check(~button.clicked, "a press after a release is no click");
-	button!gui$draw(size, frameOf(List([letGo(5, 5)])));
+	button!gui$draw(size, frameOf([letGo(5, 5)]));
 	this!check(button.clicked, "the press of the frame before is still held");
 
-	off gui$Enabled[gui$Button[gui$DefaultStyle]] = gui$Enabled(gui$Button("OK"), Bool(true));
-	off!gui$draw(size, frameOf(List([press(5, 5)])));
+	off gui$Enabled[gui$Button[gui$DefaultStyle]] = gui$Enabled(gui$Button("OK"), true);
+	off!gui$draw(size, frameOf([press(5, 5)]));
 	off.enabled = Bool(false);
 	off!gui$draw(size, idle());
 	this!check(~off.content.clicked, "a child that is disabled during a press is not clicked");
 	off.enabled = Bool(true);
-	off!gui$draw(size, frameOf(List([letGo(5, 5)])));
+	off!gui$draw(size, frameOf([letGo(5, 5)]));
 	this!check(~off.content.clicked, "a press ends when its widget is disabled");
 
-	table gui$Table[Songs, gui$DefaultStyle] = gui$Table(Songs(), List([gui$TableColumn("Name", 80), gui$TableColumn("Bars", 60)]));
+	table gui$Table[Songs, gui$DefaultStyle] = gui$Table(Songs(), [gui$TableColumn("Name", 80), gui$TableColumn("Bars", 60)]);
 	ts gui$Size(142, 86);
-	table!gui$draw(ts, frameOf(List([dragTo(82, 10), press(82, 10), dragTo(92, 10), letGo(92, 10)])));
-	this!check(table.columns[1].width == gui$Px(Float(90)) and table.sortedBy == 0, "a drag within one frame resizes a column and sorts none");
-	table!gui$draw(ts, frameOf(List([dragTo(10, 10)])));
-	this!check(table.columns[1].width == gui$Px(Float(90)), "the drag has ended");
+	table!gui$draw(ts, frameOf([dragTo(82, 10), press(82, 10), dragTo(92, 10), letGo(92, 10)]));
+	this!check(table.columns[1].width == 90 and table.sortedBy == 0, "a drag within one frame resizes a column and sorts none");
+	table!gui$draw(ts, frameOf([dragTo(10, 10)]));
+	this!check(table.columns[1].width == 90, "the drag has ended");
 
-	number gui$NumberField[gui$DefaultStyle] = gui$NumberField(Float(5), Float(0), Float(10), Float(1), Int(0));
-	number!gui$draw(size, frameOf(List([press(20, 12), dragTo(40, 12), letGo(40, 12)])));
-	number!gui$draw(size, frameOf(List([gui$Event.text("7"), gui$Event.key(gui$KeyPress(gui$KeyPress.enter, Bool(true)))])));
-	this!check(number.value == Float(5), "a drag to the side is no click");
-	number!gui$draw(size, frameOf(List([press(20, 12), dragTo(21, 12), letGo(21, 12)])));
-	number!gui$draw(size, frameOf(List([gui$Event.text("7"), gui$Event.key(gui$KeyPress(gui$KeyPress.enter, Bool(true)))])));
-	this!check(number.value == Float(7), "a click that slips by a pixel starts the typing");
+	number gui$NumberField[gui$DefaultStyle] = gui$NumberField(5.0, 0.0, 10.0, 1.0, 0);
+	number!gui$draw(size, frameOf([press(20, 12), dragTo(40, 12), letGo(40, 12)]));
+	number!gui$draw(size, frameOf([gui$Event.text("7"), gui$Event.key(gui$KeyPress(gui$KeyPress.enter, true))]));
+	this!check(number.value == 5.0, "a drag to the side is no click");
+	number!gui$draw(size, frameOf([press(20, 12), dragTo(21, 12), letGo(21, 12)]));
+	number!gui$draw(size, frameOf([gui$Event.text("7"), gui$Event.key(gui$KeyPress(gui$KeyPress.enter, true))]));
+	this!check(number.value == 7.0, "a click that slips by a pixel starts the typing");
 	return Unit();
 }
 
@@ -53,7 +53,7 @@ Unit layers(this Checks) mut {
 	first gui$Dialog[gui$Button[gui$DefaultStyle], gui$DefaultStyle] = gui$Dialog("", gui$Button("First"));
 	second gui$Dialog[gui$Button[gui$DefaultStyle], gui$DefaultStyle] = gui$Dialog("", gui$Button("Second"));
 	second.open = Bool(true);
-	pressed String = String("");
+	pressed String("");
 	loop(5) {
 		(i);
 		events List[gui$Event] = List(gui$Event);
@@ -97,19 +97,19 @@ Unit layers(this Checks) mut {
 Unit texture(this Checks) mut {
 	style gui$DefaultStyle();
 	unbound gui$Constraints = gui$Constraints.loose(gui$Size(200, gui$unbounded));
-	one gui$Px = gui$RichText(List([gui$Span("a", style)])):gui$size(unbound).height;
-	three gui$Px = gui$RichText(List([gui$Span("a\n\nb", style)])):gui$size(unbound).height;
-	this!check(near(three, one * Float(3)), "an empty line keeps its height");
+	one gui$Px = gui$RichText([gui$Span("a", style)]):gui$size(unbound).height;
+	three gui$Px = gui$RichText([gui$Span("a\n\nb", style)]):gui$size(unbound).height;
+	this!check(near(three, one * 3.0), "an empty line keeps its height");
 	badge gui$Size = gui$Badge("1"):gui$size(gui$Constraints(gui$Size(0, 40), gui$Size(100, 100)));
-	this!check(badge.width == gui$Px(Float(40)), "a badge is at least as wide as it is high");
+	this!check(badge.width == 40, "a badge is at least as wide as it is high");
 	menu gui$Color = gui$Color.fromHex("12#3456", ink());
 	this!check(menu:gui$hex() == ink():gui$hex() and gui$Color.fromHex(" #123456", ink()):gui$hex() == "#123456", "a colour takes # at its start alone");
-	edge gui$Color = style:gui$tab(gui$State{ focused = Bool(true); }).borderColor;
+	edge gui$Color = style:gui$tab(gui$State{ focused = true; }).borderColor;
 	this!check(~(edge:gui$hex() == style:gui$tab(gui$State{}).borderColor:gui$hex()), "a tab shows its focus");
 	picker gui$ColorPicker[gui$DefaultStyle] = gui$ColorPicker(ink());
 	ps gui$Size(120, 160);
-	picker!gui$draw(ps, frameOf(List([press(10, 150), letGo(10, 150)])));
-	picker!gui$draw(ps, frameOf(List([gui$Event.text("x")])));
+	picker!gui$draw(ps, frameOf([press(10, 150), letGo(10, 150)]));
+	picker!gui$draw(ps, frameOf([gui$Event.text("x")]));
 	this!check(~picker.changed, "a text that is no colour changes nothing");
 	return Unit();
 }

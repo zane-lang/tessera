@@ -30,6 +30,7 @@ gui$Size measure(this Wrap, width gui$Px, sizes List[gui$Size]) {
 	}
 	return total;
 }
+gui$Size measure(this Wrap, width gui$Px, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:measure(width, List(sizes));
 
 /// One rectangle per child, in a container of the size `size`.
 List[gui$Rect] place(this Wrap, size gui$Size, sizes List[gui$Size]) {
@@ -46,6 +47,7 @@ List[gui$Rect] place(this Wrap, size gui$Size, sizes List[gui$Size]) {
 	}
 	return rects;
 }
+List[gui$Rect] place(this Wrap, size gui$Size, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:place(size, List(sizes));
 
 // The children `first` to `last` on one line, its top and its height.
 type _Line = struct {
@@ -110,6 +112,7 @@ gui$Size measure(this Masonry, sizes List[gui$Size]) {
 	}
 	return gui$Size(width, height);
 }
+gui$Size measure(this Masonry, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:measure(List(sizes));
 
 /// The width of a column in a container of the width `width`, with which a
 /// parent measures children whose height depends on their width.
@@ -131,7 +134,7 @@ List[gui$Rect] place(this Masonry, size gui$Size, sizes List[gui$Size]) {
 	rects List[gui$Rect] = List(gui$Rect);
 	in(sizes) {
 		(s);
-		shortest Int = Int(1);
+		shortest Int(1);
 		loop(2, this._columns) {
 			(i);
 			if(ends[i] < ends[shortest]) {
@@ -143,6 +146,7 @@ List[gui$Rect] place(this Masonry, size gui$Size, sizes List[gui$Size]) {
 	}
 	return rects;
 }
+List[gui$Rect] place(this Masonry, size gui$Size, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:place(size, List(sizes));
 
 /// Children on a circle, as for the labels around a knob. The first child lies
 /// at the angle `start` and the last one at `start + sweep`, both in radians;
@@ -164,16 +168,17 @@ gui$Size measure(this Radial, sizes List[gui$Size]) {
 		width = _larger(width, s.width);
 		height = _larger(height, s.height);
 	}
-	return gui$Size(this.radius * Float(2) + width, this.radius * Float(2) + height);
+	return gui$Size(this.radius * 2.0 + width, this.radius * 2.0 + height);
 }
+gui$Size measure(this Radial, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:measure(List(sizes));
 
 /// One rectangle per child, whose middle lies on the circle around the middle
 /// of a container of the size `size`.
 List[gui$Rect] place(this Radial, size gui$Size, sizes List[gui$Size]) {
 	content gui$Size = this:measure(sizes);
-	x gui$Px = _bounded(size.width, content.width) / Float(2);
-	y gui$Px = _bounded(size.height, content.height) / Float(2);
-	step Float = Float(0);
+	x gui$Px = _bounded(size.width, content.width) / 2.0;
+	y gui$Px = _bounded(size.height, content.height) / 2.0;
+	step Float(0);
 	if(1 < sizes:size()) {
 		step = this.sweep / Float(sizes:size() - 1);
 	}
@@ -182,7 +187,8 @@ List[gui$Rect] place(this Radial, size gui$Size, sizes List[gui$Size]) {
 		(i);
 		angle Float = this.start + step * Float(i - 1);
 		s gui$Size = sizes[i];
-		rects!push(gui$Rect(x + this.radius * math$cos(angle) - s.width / Float(2), y + this.radius * math$sin(angle) - s.height / Float(2), s));
+		rects!push(gui$Rect(x + this.radius * math$cos(angle) - s.width / 2.0, y + this.radius * math$sin(angle) - s.height / 2.0, s));
 	}
 	return rects;
 }
+List[gui$Rect] place(this Radial, size gui$Size, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:place(size, List(sizes));

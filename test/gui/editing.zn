@@ -8,7 +8,7 @@ type Songs = struct {
 	names List[String];
 }
 
-Songs() => init{ names = List([String("Glass"), String("A song with a long name"), String("Choir"), String("Bells")]); }
+Songs() => init{ names = List(["Glass", "A song with a long name", "Choir", "Bells"], String); }
 
 Int cellRows(this Songs) => this.names:size();
 
@@ -22,8 +22,8 @@ String cellText(this Songs, row Int, column Int) {
 Unit editing(this Checks) mut {
 	area gui$TextArea[gui$DefaultStyle] = gui$TextArea("One line that wraps\nand a second");
 	size gui$Size(110, 60);
-	area!gui$draw(size, clickFrame(gui$Point(12, 12), Bool(true)));
-	area!gui$draw(size, clickFrame(gui$Point(12, 12), Bool(false)));
+	area!gui$draw(size, clickFrame(gui$Point(12, 12), true));
+	area!gui$draw(size, clickFrame(gui$Point(12, 12), false));
 	area!gui$draw(size, keyFrame(gui$KeyPress.end));
 	this!check(area:gui$cursor() == 13, "end goes to the end of a wrapped line, not " + String(area:gui$cursor()));
 	area!gui$draw(size, keyFrame(gui$KeyPress.down));
@@ -40,7 +40,7 @@ Unit editing(this Checks) mut {
 	tall gui$Size(110, 90);
 	d = put(d, 8, 76, tall, area!gui$draw(tall, idle()));
 
-	number gui$NumberField[gui$DefaultStyle] = gui$NumberField(Float(440), Float(20), Float(2000), Float(0.5), Int(1));
+	number gui$NumberField[gui$DefaultStyle] = gui$NumberField(440.0, 20.0, 2000.0, 0.5, 1);
 	number.unit = String(" Hz");
 	ns gui$Size = number:gui$size(gui$Constraints.loose(window));
 	d = put(d, 126, 8, ns, number!gui$draw(ns, idle()));
@@ -48,7 +48,7 @@ Unit editing(this Checks) mut {
 	this!check(number.value == 445.0 and number.changed, "a drag changes a number, not " + String(number.value));
 	number!gui$draw(ns, wheelFrame(gui$Point(20, 10), ~48));
 	this!check(number.value == 445.5, "the wheel changes a number by a step");
-	number!gui$draw(ns, clickFrame(gui$Point(ns.width - gui$Px(Float(8)), 4), Bool(true)));
+	number!gui$draw(ns, clickFrame(gui$Point(ns.width - 8, 4), true));
 	this!check(number.value == 446.0, "a button changes a number by a step");
 	number!gui$draw(ns, dragFrame(gui$Point(20, 10), gui$Point(20, 10)));
 	d = put(d, 126, 40, ns, number!gui$draw(ns, idle()));
@@ -59,12 +59,12 @@ Unit editing(this Checks) mut {
 	number!gui$draw(ns, textFrame("abc"));
 	number!gui$draw(ns, keyFrame(gui$KeyPress.enter));
 	this!check(number.value == 99.25, "a text that is no number changes nothing");
-	this!check(gui$decimal(~Float(0.05), Int(2)) == "-0.05" and gui$decimal(Float(1.996), Int(2)) == "2.00" and gui$decimal(Float(7), Int(0)) == "7", "a number prints its digits");
+	this!check(gui$decimal(~0.05, 2) == "-0.05" and gui$decimal(1.996, 2) == "2.00" and gui$decimal(7.0, 0) == "7", "a number prints its digits");
 
-	tree gui$Tree[gui$DefaultStyle] = gui$Tree(List([gui$TreeRow("Factory", Int(0), Bool(true)), gui$TreeRow("Leads", Int(1)), gui$TreeRow("Glass", Int(2)), gui$TreeRow("Pads", Int(1)), gui$TreeRow("User", Int(0))]), Int(2));
+	tree gui$Tree[gui$DefaultStyle] = gui$Tree([gui$TreeRow("Factory", 0, true), gui$TreeRow("Leads", 1), gui$TreeRow("Glass", 2), gui$TreeRow("Pads", 1), gui$TreeRow("User", 0)], 2);
 	ts gui$Size(120, 90);
 	d = put(d, 126, 76, ts, tree!gui$draw(ts, idle()));
-	tree!gui$draw(ts, clickFrame(gui$Point(60, 60), Bool(true)));
+	tree!gui$draw(ts, clickFrame(gui$Point(60, 60), true));
 	this!check(tree.chosen == 4, "a closed row hides the rows in it, not " + String(tree.chosen));
 	tree!gui$draw(ts, keyFrame(gui$KeyPress.up));
 	tree!gui$draw(ts, keyFrame(gui$KeyPress.right));
@@ -72,30 +72,30 @@ Unit editing(this Checks) mut {
 	this!check(tree.chosen == 3, "the right key opens a row, not " + String(tree.chosen));
 	tree!gui$draw(ts, keyFrame(gui$KeyPress.left));
 	this!check(tree.chosen == 2, "the left key selects the outer row, not " + String(tree.chosen));
-	tree!gui$draw(ts, clickFrame(gui$Point(12, 10), Bool(true)));
+	tree!gui$draw(ts, clickFrame(gui$Point(12, 10), true));
 	this!check(~tree.rows[1].open and tree.chosen == 2, "a press on an arrow closes a row");
 
-	table gui$Table[Songs, gui$DefaultStyle] = gui$Table(Songs(), List([gui$TableColumn("Name", 80), gui$TableColumn("Bars", 60, Bool(true), gui$TextAlign.right)]));
+	table gui$Table[Songs, gui$DefaultStyle] = gui$Table(Songs(), [gui$TableColumn("Name", 80), gui$TableColumn("Bars", 60, true, gui$TextAlign.right)]);
 	bs gui$Size(142, 86);
-	table!gui$draw(bs, clickFrame(gui$Point(100, 10), Bool(true)));
+	table!gui$draw(bs, clickFrame(gui$Point(100, 10), true));
 	this!check(table.sortedBy == 2 and table.reordered and ~table.falling, "a press on a heading sorts");
-	table!gui$draw(bs, clickFrame(gui$Point(20, 60), Bool(true)));
+	table!gui$draw(bs, clickFrame(gui$Point(20, 60), true));
 	this!check(table.chosen == 2, "a press selects a row, not " + String(table.chosen));
 	d = put(d, 254, 8, bs, table!gui$draw(bs, idle()));
-	table!gui$draw(bs, clickFrame(gui$Point(80, 10), Bool(true)));
-	table!gui$draw(bs, gui$Input(gui$Point(80, 10), List([gui$Event.motion(gui$Point(95, 10))]), Float(0), Float(0)));
-	this!check(table.columns[1].width == gui$Px(Float(95)) and table.sortedBy == 2, "a drag resizes a column");
+	table!gui$draw(bs, clickFrame(gui$Point(80, 10), true));
+	table!gui$draw(bs, gui$Input(gui$Point(80, 10), [gui$Event.motion(gui$Point(95, 10))], 0.0, 0.0));
+	this!check(table.columns[1].width == 95 and table.sortedBy == 2, "a drag resizes a column");
 
 	order gui$Reorder[Rows, gui$DefaultStyle] = gui$Reorder(Rows(), 20);
 	os gui$Size(100, 100);
-	order!gui$draw(os, clickFrame(gui$Point(10, 30), Bool(true)));
-	d = put(d, 254, 110, os, order!gui$draw(os, gui$Input(gui$Point(10, 30), List([gui$Event.motion(gui$Point(10, 74))]), Float(0), Float(0))));
-	order!gui$draw(os, clickFrame(gui$Point(10, 74), Bool(false)));
+	order!gui$draw(os, clickFrame(gui$Point(10, 30), true));
+	d = put(d, 254, 110, os, order!gui$draw(os, gui$Input(gui$Point(10, 30), [gui$Event.motion(gui$Point(10, 74))], 0.0, 0.0)));
+	order!gui$draw(os, clickFrame(gui$Point(10, 74), false));
 	this!check(order.moved and order.from == 2 and order.to == 4, "a drag moves a row, not to " + String(order.to));
-	names List[Int] = List([Int(1), Int(2), Int(3), Int(4)]);
-	names!gui$moveItem(Int(2), Int(4));
+	names List[Int] = List([1, 2, 3, 4], Int);
+	names!gui$moveItem(2, 4);
 	this!check(names[2] == 3 and names[4] == 2, "a list moves an element");
 	this!golden("editing", render(d, window));
 	return Unit();
 }
-gui$Input textFrame(text String) => gui$Input(gui$Point(~10, ~10), List([gui$Event.text(text)]), Float(0), Float(0));
+gui$Input textFrame(text String) => gui$Input(gui$Point(~10, ~10), [gui$Event.text(text)], 0.0, 0.0);

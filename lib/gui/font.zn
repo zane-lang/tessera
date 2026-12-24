@@ -30,7 +30,7 @@ _FontGlyph(code Int, glyph Int, advance Float) => init{ code; glyph; advance; }
 
 /// The font the package ships, Inter Regular, for Latin, Greek and Cyrillic
 /// text. Every renderer holds it as font 1.
-standardFont Font._read(Int(1), standardFontFile());
+standardFont Font._read(1, standardFontFile());
 
 /// The file of `standardFont`, for a renderer's table of fonts.
 String standardFontFile() => String(_fontStandard());
@@ -67,7 +67,7 @@ Font._read(id Int, file String) {
 	if(bytes:byteCount() < 20) {
 		return init{ id; ascent = Float(0); descent = Float(0); lineGap = Float(0); _missing = Float(0); _glyphs = glyphs; }
 	}
-	em Float = Float(_int32(bytes, Int(0)));
+	em Float = Float(_int32(bytes, 0));
 	loop((bytes:byteCount() - 20) / 12) {
 		(i);
 		at Int = 8 + i * 12;
@@ -75,10 +75,10 @@ Font._read(id Int, file String) {
 	}
 	return init{
 		id;
-		ascent = Float(_int32(bytes, Int(4))) / em;
-		descent = Float(_int32(bytes, Int(8))) / em;
-		lineGap = Float(_int32(bytes, Int(12))) / em;
-		_missing = Float(_int32(bytes, Int(16))) / em;
+		ascent = Float(_int32(bytes, 4)) / em;
+		descent = Float(_int32(bytes, 8)) / em;
+		lineGap = Float(_int32(bytes, 12)) / em;
+		_missing = Float(_int32(bytes, 16)) / em;
 		_glyphs = glyphs;
 	}
 }
@@ -107,7 +107,7 @@ _FontGlyph _glyph(this Font, code Int) {
 			return near;
 		}
 	}
-	low Int = Int(1);
+	low Int(1);
 	high Int = this._glyphs:size();
 	// Each run halves the range, and 21 halvings cover every code point.
 	loop(21) {
@@ -127,5 +127,5 @@ _FontGlyph _glyph(this Font, code Int) {
 			return found;
 		}
 	}
-	return _FontGlyph(code, Int(0), this._missing);
+	return _FontGlyph(code, 0, this._missing);
 }

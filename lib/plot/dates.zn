@@ -18,7 +18,7 @@ _Moment(seconds Float) {
 	// The count of days starts on 1 March of the year 0, so a leap day ends a year,
 	// and an era is the 400 years after which the calendar repeats.
 	shifted Int = day + 719468;
-	era Int = _quotient(shifted, Int(146097));
+	era Int = _quotient(shifted, 146097);
 	inEra Int = shifted - era * 146097;
 	years Int = (inEra - inEra / 1460 + inEra / 36524 - inEra / 146096) / 365;
 	inYear Int = inEra - (365 * years + years / 4 - years / 100);
@@ -35,14 +35,14 @@ _Moment(seconds Float) {
 // The seconds from the start of 1970 to the start of the month with the number
 // `count`, where 0 is January of the year 0.
 Float _monthStart(count Int) {
-	year Int = _quotient(count, Int(12));
+	year Int = _quotient(count, 12);
 	month Int = count - year * 12 + 1;
 	from Int = month - 3;
 	if(month <= 2) {
 		year = year - 1;
 		from = month + 9;
 	}
-	era Int = _quotient(year, Int(400));
+	era Int = _quotient(year, 400);
 	years Int = year - era * 400;
 	inEra Int = years * 365 + years / 4 - years / 100 + (153 * from + 2) / 5;
 	return Float(era * 146097 + inEra - 719468) * 86400.0;
@@ -59,7 +59,7 @@ _Moment._shown(seconds Float, step Float) {
 }
 
 // The digits after the point in a time of day with steps of `step` seconds.
-Int _digits(step Float) => math$max(Int(1), ~_magnitude(step));
+Int _digits(step Float) => math$max(1, ~_magnitude(step));
 
 // `a / b` rounded down.
 Int _quotient(a Int, b Int) {
@@ -70,7 +70,7 @@ Int _quotient(a Int, b Int) {
 	return q;
 }
 
-_months List([String("Jan"), String("Feb"), String("Mar"), String("Apr"), String("May"), String("Jun"), String("Jul"), String("Aug"), String("Sep"), String("Oct"), String("Nov"), String("Dec")]);
+_months List(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], String);
 
 String _two(v Int) {
 	if(v < 10) {

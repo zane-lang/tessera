@@ -20,36 +20,36 @@ type Trend = struct {
 	line Sparkline[ChartStyle];
 }
 
-Trend(name String, values List[Float], bars Bool) {
-	line Sparkline[ChartStyle] = Sparkline(values);
+Trend(name String, values @concepts$Array[Float, n @concepts$Int], bars Bool) {
+	line Sparkline[ChartStyle] = Sparkline(List(values));
 	line.bars = bars;
 	return init{ name; line; }
 }
 
 Shares() => init{
-	stacked = Checkbox("Stack the bars", Bool(true));
+	stacked = Checkbox("Stack the bars", true);
 	bars = _bars();
 	ring = _ring();
 	trends = List([
-		Trend("North", List([Float(3), Float(4), Float(4), Float(6), Float(5), Float(7), Float(9)]), Bool(false)),
-		Trend("South", List([Float(8), Float(7), Float(7), Float(5), Float(6), Float(4), Float(4)]), Bool(false)),
-		Trend("East", List([Float(2), ~Float(1), Float(3), ~Float(2), Float(1), Float(4), Float(2)]), Bool(true))
+		Trend("North", [3.0, 4.0, 4.0, 6.0, 5.0, 7.0, 9.0], false),
+		Trend("South", [8.0, 7.0, 7.0, 5.0, 6.0, 4.0, 4.0], false),
+		Trend("East", [2.0, ~1.0, 3.0, ~2.0, 1.0, 4.0, 2.0], true)
 	]);
 }
 
 Plot[ChartStyle] _bars() {
-	plot Plot[ChartStyle] = Plot(List([
-		Series.bars(List([Float(31), Float(42), Float(38), Float(55)])):named("North"),
-		Series.bars(List([Float(24), Float(20), Float(33), Float(28)])):named("South"),
-		Series.bars(List([Float(12), Float(18), Float(9), Float(21)])):named("East")
-	]));
+	plot Plot[ChartStyle] = Plot([
+		Series.bars([31.0, 42.0, 38.0, 55.0]):named("North"),
+		Series.bars([24.0, 20.0, 33.0, 28.0]):named("South"),
+		Series.bars([12.0, 18.0, 9.0, 21.0]):named("East")
+	]);
 	plot.title = String("Sales by quarter");
-	plot.x = Axis.categories("", List([String("Q1"), String("Q2"), String("Q3"), String("Q4")]));
+	plot.x = Axis.categories("", ["Q1", "Q2", "Q3", "Q4"]);
 	return plot;
 }
 
 Pie[ChartStyle] _ring() {
-	ring Pie[ChartStyle] = Pie(List([Slice("Rent", Float(900)), Slice("Food", Float(420)), Slice("Travel", Float(130)), Slice("Other", Float(75))]));
+	ring Pie[ChartStyle] = Pie([Slice("Rent", 900.0), Slice("Food", 420.0), Slice("Travel", 130.0), Slice("Other", 75.0)]);
 	ring.hole = Float(0.6);
 	return ring;
 }
@@ -58,8 +58,8 @@ Size size(this Shares, c Constraints) => c:fill();
 
 Drawn draw(this Shares, size Size, input Input) mut {
 	free Constraints = Constraints.loose(size);
-	columns List[layout$Track] = List([layout$Track.share(Float(3)), layout$Track.share(Float(2))]);
-	rows List[layout$Track] = List([layout$Track.content(Unit()), layout$Track.share(Float(1)), layout$Track.share(Float(1))]);
+	columns List[layout$Track] = List([layout$Track.share(3.0), layout$Track.share(2.0)]);
+	rows List[layout$Track] = List([layout$Track.content(Unit()), layout$Track.share(1.0), layout$Track.share(1.0)]);
 	cells List[layout$Cell] = List([layout$Cell(1, 1), layout$Cell(1, 2, 1, 2), layout$Cell(2, 2), layout$Cell(2, 3)]);
 	sizes List[Size] = List([Size(0, this.stacked:size(free).height), Size(0, 0), Size(0, 0), Size(0, 0)]);
 	parts List[Rect] = layout$Tracks(columns, rows, 12):layout$place(size, cells, sizes);
@@ -82,8 +82,8 @@ Drawn _table(this Shares, size Size, input Input) mut {
 		(i);
 		row Rect = rows[i];
 		name TextRun = style:text(this.trends[i].name, unbounded);
-		line layout$Flex = layout$Flex.row(12, List([Float(0), Float(1)]), layout$Align.center);
-		cells List[Rect] = line:layout$place(row:size(), List([Size(60, name.size.height), Size(0, 28)]));
+		line layout$Flex = layout$Flex.row(12, [0.0, 1.0], layout$Align.center);
+		cells List[Rect] = line:layout$place(row:size(), [Size(60, name.size.height), Size(0, 28)]);
 		content Drawn();
 		content!text(name, cells[1]:origin(), style:ink(State{}));
 		content!add(cells[2], this.trends[i].line!draw(cells[2]:size(), input:within(inside):within(row):within(cells[2])));

@@ -107,6 +107,7 @@ type Dropped = struct {
 }
 
 Dropped(at Point, files List[String]) => init{ at; files; }
+Dropped(at Point, files @concepts$Array[String, n @concepts$Int]) => Dropped(at, List(files));
 
 /// The events of one frame, the pointer's position and the frame's time
 /// (design §5). Every position is in the coordinates of the widget that
@@ -160,6 +161,7 @@ _Popup(rect Rect, modal Bool, opened Float) => init{ rect; modal; opened; }
 /// inputs with a `Session`.
 Input(pointer Point, events List[Event], time Float, delta Float) =>
 	Input._shown(pointer, events, time, delta, Modifiers{}, Size(unbounded, unbounded), List(_Popup));
+Input(pointer Point, events @concepts$Array[Event, n @concepts$Int], time Float, delta Float) => Input(pointer, List(events), time, delta);
 
 // The input of the widgets beneath every popup of `popups`.
 Input._shown(pointer Point, events List[Event], time Float, delta Float, modifiers Modifiers, window Size, popups List[_Popup]) {
@@ -170,9 +172,9 @@ Input._shown(pointer Point, events List[Event], time Float, delta Float, modifie
 		to = _after(e, to);
 		held = _heldAfter(e, held);
 	}
-	all Input = Input._made(events, pointer, to, Bool(false), time, delta, held, Point(0, 0), window, events, popups);
+	all Input = Input._made(events, pointer, to, false, time, delta, held, Point(0, 0), window, events, popups);
 	all._before = modifiers;
-	return all:_beneath(Int(0));
+	return all:_beneath(0);
 }
 
 Input._made(events List[Event], from Point, to Point, covered Bool, time Float, delta Float, modifiers Modifiers, origin Point, window Size, all List[Event], popups List[_Popup]) =>
@@ -360,7 +362,7 @@ Click _cutPress(c Click, r Rect) {
 	if(r:contains(c.at)) {
 		return c;
 	}
-	return Click._made(Point(~unbounded, ~unbounded), c.button, c.count, Bool(true));
+	return Click._made(Point(~unbounded, ~unbounded), c.button, c.count, true);
 }
 
 Dropped _cutDrop(f Dropped, r Rect) {
@@ -408,7 +410,7 @@ Bool over(this Input, r Rect) => ~this._covered and r:contains(this._to);
 
 /// Whether the left button went down, wherever the pointer was.
 Bool pressed(this Input) {
-	found Bool = Bool(false);
+	found Bool(false);
 	in(this.events) {
 		(e);
 		found = found or match (e) {
@@ -424,7 +426,7 @@ Bool pressedIn(this Input, r Rect) => this:pressedIn(r, MouseButton.left);
 
 /// Whether `button` went down inside `r`.
 Bool pressedIn(this Input, r Rect, button MouseButton) {
-	found Bool = Bool(false);
+	found Bool(false);
 	in(this.events) {
 		(e);
 		found = found or match (e) {
@@ -440,7 +442,7 @@ Bool released(this Input) => this:released(MouseButton.left);
 
 /// Whether `button` went up, wherever the pointer was.
 Bool released(this Input, button MouseButton) {
-	found Bool = Bool(false);
+	found Bool(false);
 	in(this.events) {
 		(e);
 		found = found or match (e) {
@@ -453,7 +455,7 @@ Bool released(this Input, button MouseButton) {
 
 /// Whether the left button went up inside `r`, where no popup covers it.
 Bool releasedIn(this Input, r Rect) {
-	found Bool = Bool(false);
+	found Bool(false);
 	in(this.events) {
 		(e);
 		found = found or match (e) {
@@ -466,7 +468,7 @@ Bool releasedIn(this Input, r Rect) {
 
 /// Whether the key `code` went down.
 Bool wentDown(this Input, code Int) {
-	found Bool = Bool(false);
+	found Bool(false);
 	in(this.events) {
 		(e);
 		found = found or match (e) {
@@ -504,7 +506,7 @@ Bool _isTab(e Event) => match (e) {
 /// Tab visits them, and Shift and Tab go back. Without a press of Tab the
 /// focus stays.
 Int tab(this Input, focused List[Bool]) {
-	now Int = Int(0);
+	now Int(0);
 	loop(focused:size()) {
 		(i);
 		if(focused[i]) {
@@ -520,6 +522,7 @@ Int tab(this Input, focused List[Bool]) {
 	}
 	return now;
 }
+Int tab(this Input, focused @concepts$Array[Bool, n @concepts$Int]) => this:tab(List(focused));
 
 Int _tabbed(k KeyPress, now Int, count Int) {
 	if(~k.down or ~(k.code == KeyPress.tab) or count == 0) {

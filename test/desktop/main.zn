@@ -46,7 +46,7 @@ gui$Color warm() => gui$Color.rgb(230, 120, 40);
 // bits of its colour on the GPU to compare.
 gui$Drawn backdrop(size gui$Size) {
 	d gui$Drawn();
-	d!gui$rect(gui$Rect(gui$Px(Float(0)), gui$Px(Float(0)), size.width, size.height), gui$Color.rgb(245, 242, 235));
+	d!gui$rect(gui$Rect(0, 0, size.width, size.height), gui$Color.rgb(245, 242, 235));
 	return d;
 }
 
@@ -54,7 +54,7 @@ gui$Drawn backdrop(size gui$Size) {
 // GPU rounds each blend to a byte and computes with 32-bit floats, so a
 // channel may differ by 3.
 Unit same(this Scenes, name String, d gui$Drawn, size gui$Size) mut {
-	in(List([Float(1), Float(1.5), Float(2)])) {
+	in(List([1.0, 1.5, 2.0], Float)) {
 		(scale);
 		this!sameAt(name, d, size, scale);
 	}
@@ -77,7 +77,7 @@ Int difference(a gui$Pixels, b gui$Pixels) {
 	if(~(a.width == b.width) or ~(a.height == b.height)) {
 		return Int(256);
 	}
-	worst Int = Int(0);
+	worst Int(0);
 	loop(a.rgba:size()) {
 		(i);
 		worst = math$max(worst, math$abs(Int(a.rgba[i]) - Int(b.rgba[i])));
@@ -89,12 +89,12 @@ Unit shapes(this Scenes) mut {
 	size gui$Size(64, 64);
 	d gui$Drawn = backdrop(size);
 	d!gui$rect(gui$Rect(8.3, 8, 47.5, 30), accent());
-	d!gui$rect(gui$Rect(6, 6, 52, 52), gui$Radii(0, 8, 16, 24), accent():gui$fade(Float(0.5)));
+	d!gui$rect(gui$Rect(6, 6, 52, 52), gui$Radii(0, 8, 16, 24), accent():gui$fade(0.5));
 	d!gui$border(gui$Rect(6, 6, 52, 52), gui$Radii(0, 8, 16, 24), 3, ink());
 	this!same("rectangles", d, size);
 
 	d = backdrop(size);
-	d!gui$shadow(gui$Rect(14, 18, 36, 36), gui$Radii(6), 8, ink():gui$fade(Float(0.5)));
+	d!gui$shadow(gui$Rect(14, 18, 36, 36), gui$Radii(6), 8, ink():gui$fade(0.5));
 	d!gui$rect(gui$Rect(12, 12, 36, 36), gui$Radii(6), gui$Color.rgb(255, 255, 255));
 	this!same("a shadow", d, size);
 
@@ -104,39 +104,39 @@ Unit shapes(this Scenes) mut {
 	this!same("ellipses", d, size);
 
 	d = backdrop(size);
-	d!gui$arc(gui$Point(32, 32), 26, Float(0), Float(1.5), 6, accent());
-	d!gui$arc(gui$Point(32, 32), 18, Float(2.3), Float(~4.7), 4, warm());
-	d!gui$arc(gui$Point(32, 32), 10, Float(1), Float(7), 3, ink());
-	d!gui$arc(gui$Point(32, 32), 4, Float(1), Float(0), 3, ink());
+	d!gui$arc(gui$Point(32, 32), 26, 0.0, 1.5, 6, accent());
+	d!gui$arc(gui$Point(32, 32), 18, 2.3, ~4.7, 4, warm());
+	d!gui$arc(gui$Point(32, 32), 10, 1.0, 7.0, 3, ink());
+	d!gui$arc(gui$Point(32, 32), 4, 1.0, 0.0, 3, ink());
 	this!same("arcs", d, size);
 
 	d = backdrop(size);
-	d!gui$polyline(List([gui$Point(4, 52), gui$Point(20, 12), gui$Point(36, 40), gui$Point(60, 8)]), 3, ink());
+	d!gui$polyline([gui$Point(4, 52), gui$Point(20, 12), gui$Point(36, 40), gui$Point(60, 8)], 3, ink());
 	d!gui$line(gui$Point(10, 58), gui$Point(10, 58), 6, warm());
 	this!same("lines", d, size);
 
 	d = backdrop(size);
-	d!gui$area(List([gui$Point(4, 26), gui$Point(15.5, 4), gui$Point(24, 14), gui$Point(44.3, 10), gui$Point(60, 26)]), gui$Px(Float(28)), gui$Paint.linear(gui$Point(0, 4), gui$Point(0, 28), accent(), warm()));
+	d!gui$area([gui$Point(4, 26), gui$Point(15.5, 4), gui$Point(24, 14), gui$Point(44.3, 10), gui$Point(60, 26)], 28, gui$Paint.linear(gui$Point(0, 4), gui$Point(0, 28), accent(), warm()));
 	wave List[gui$Point] = List([gui$Point(4, 46), gui$Point(20, 34), gui$Point(36, 46), gui$Point(48, 58), gui$Point(60, 46)]);
-	d!gui$area(wave, List([gui$Px(Float(46)), gui$Px(Float(60)), gui$Px(Float(46)), gui$Px(Float(40)), gui$Px(Float(46))]), accent():gui$fade(Float(0.6)));
+	d!gui$area(wave, List([46, 60, 46, 40, 46], gui$Px), accent():gui$fade(0.6));
 	this!same("areas", d, size);
 
 	d = backdrop(size);
 	ring gui$Path();
-	ring!gui$arcTo(gui$Point(30, 30), 24, Float(0), Float(5));
-	ring!gui$arcTo(gui$Point(30, 30), 9, Float(5), Float(~5));
+	ring!gui$arcTo(gui$Point(30, 30), 24, 0.0, 5.0);
+	ring!gui$arcTo(gui$Point(30, 30), 9, 5.0, ~5.0);
 	d!gui$fill(ring, accent());
-	d!gui$dashed(List([gui$Point(4, 60), gui$Point(58, 58), gui$Point(60, 4)]), 2, 5, 4, warm());
+	d!gui$dashed([gui$Point(4, 60), gui$Point(58, 58), gui$Point(60, 4)], 2, 5, 4, warm());
 	this!same("paths and dashes", d, size);
 
 	wide gui$Size = gui$Size(240, 160);
-	chart plot$Plot[plot$ChartStyle] = plot$Plot(List([
-		plot$Series.samples(List([Float(1), Float(4), Float(2), Float(6)])):plot$filledTo(Float(0)),
-		plot$Series.bars(List([Float(2), Float(1), Float(3), Float(5)])),
+	chart plot$Plot[plot$ChartStyle] = plot$Plot([
+		plot$Series.samples([1.0, 4.0, 2.0, 6.0]):plot$filledTo(0.0),
+		plot$Series.bars([2.0, 1.0, 3.0, 5.0]),
 		plot$Series.function(Float(x Float) => x * x / 3.0):plot$dashedLine()
-	]));
+	]);
 	chart.y.title = String("height");
-	d = chart!plot$draw(wide, gui$Input(gui$Point(120, 80), List(gui$Event), Float(0), Float(0)));
+	d = chart!plot$draw(wide, gui$Input(gui$Point(120, 80), List(gui$Event), 0.0, 0.0));
 	this!same("a plot", d, wide);
 	return Unit();
 }
@@ -144,7 +144,7 @@ Unit shapes(this Scenes) mut {
 Unit paints(this Scenes) mut {
 	size gui$Size(64, 64);
 	d gui$Drawn = backdrop(size);
-	d!gui$rect(gui$Rect(4, 4, 56, 24), gui$Paint.linear(gui$Point(4, 0), gui$Point(60, 9), accent(), warm():gui$fade(Float(0.3))));
+	d!gui$rect(gui$Rect(4, 4, 56, 24), gui$Paint.linear(gui$Point(4, 0), gui$Point(60, 9), accent(), warm():gui$fade(0.3)));
 	d!gui$circle(gui$Point(32, 46), 14, gui$Paint.radial(gui$Point(32, 46), 14, gui$Color.rgb(255, 255, 255), accent()));
 	d!gui$rect(gui$Rect(4, 34, 12, 12), gui$Paint.linear(gui$Point(4, 0), gui$Point(4, 0), accent(), warm()));
 	this!same("gradients", d, size);
@@ -168,22 +168,22 @@ gui$Pixels swatch(blue Int) {
 		bytes!push(U8.wrap(blue));
 		bytes!push(U8.wrap(128 + i * 7));
 	}
-	return gui$Pixels(Int(4), Int(4), bytes);
+	return gui$Pixels(4, 4, bytes);
 }
 
 Unit images(this Scenes) mut {
 	size gui$Size(64, 64);
-	one gui$Image = this!loaded(swatch(Int(0)));
-	two gui$Image = this!loaded(swatch(Int(255)));
+	one gui$Image = this!loaded(swatch(0));
+	two gui$Image = this!loaded(swatch(255));
 	d gui$Drawn = backdrop(size);
 	d!gui$image(one, gui$Rect(4, 4, 30, 30));
-	d!gui$rect(gui$Rect(20, 20, 20, 20), accent():gui$fade(Float(0.5)));
+	d!gui$rect(gui$Rect(20, 20, 20, 20), accent():gui$fade(0.5));
 	d!gui$image(two, gui$Rect(30, 30, 30, 30));
 	d!gui$image(one, gui$Rect(40, 4, 20, 20));
 	d!gui$image(two, gui$Rect(4.3, 40.4, 17.5, 18.3));
-	d!gui$image(gui$Image(Int(99), 4, 4), gui$Rect(0, 0, 8, 8));
+	d!gui$image(gui$Image(99, 4, 4), gui$Rect(0, 0, 8, 8));
 	this!same("images", d, size);
-	empty gui$Image = this.gpu!desktop$load(gui$Pixels(Int(0), Int(0), List(U8)));
+	empty gui$Image = this.gpu!desktop$load(gui$Pixels(0, 0, List(U8)));
 	this.checks!check(empty.id == 0, "an image without pixels gets a handle that draws nothing");
 	return Unit();
 }
@@ -213,9 +213,9 @@ Unit texts(this Scenes) mut {
 
 	d = backdrop(size);
 	turned gui$TextRun = gui$TextRun("Tessera", gui$standardFont, 13);
-	d!gui$text(turned, gui$Point(4.3, 58.6), Float(~1.5707963267948966), ink());
-	d!gui$text(turned, gui$Point(22, 52), Float(~0.7), accent());
-	d!gui$text(turned, gui$Point(90, 4), Float(1.5707963267948966), warm());
+	d!gui$text(turned, gui$Point(4.3, 58.6), ~1.5707963267948966, ink());
+	d!gui$text(turned, gui$Point(22, 52), ~0.7, accent());
+	d!gui$text(turned, gui$Point(90, 4), 1.5707963267948966, warm());
 	d!gui$text(turned, gui$Point(40, 44), ink());
 	this!same("turned text", d, size);
 
@@ -238,7 +238,7 @@ Unit texts(this Scenes) mut {
 	mixed!gui$text("Standard", gui$standardFont, 17, gui$Point(6, 34), ink());
 	this!same("the shipped font after a loaded one", mixed, size);
 
-	bad Bool = Bool(false);
+	bad Bool(false);
 	refused gui$Font = this.gpu!desktop$loadFont("no font") ? e {
 		bad = Bool(true);
 		resolve gui$standardFont;
@@ -251,7 +251,7 @@ Unit texts(this Scenes) mut {
 		(i);
 		big gui$Drawn = backdrop(wide);
 		big!gui$text("Tessera", gui$standardFont, gui$Px(Float(200 + i * 12)), gui$Point(0, 0), ink());
-		this!sameAt("large text " + String(i), big, wide, Float(1));
+		this!sameAt("large text " + String(i), big, wide, 1.0);
 	}
 	return Unit();
 }
@@ -261,23 +261,23 @@ Unit refused(this Scenes, size gui$Size, scale Float, name String) mut {
 	reported String("");
 	drawn gui$Pixels = this.gpu!desktop$render(gui$Drawn(), size, scale) ? reason {
 		reported = reason;
-		resolve gui$Pixels.blank(Int(1), Int(1));
+		resolve gui$Pixels.blank(1, 1);
 	}
 	this.checks!check(0 < reported:byteCount(), name);
 	return Unit();
 }
 
 Unit limits(this Scenes) mut {
-	this!refused(gui$Size(9000, 1), Float(1), "an image of more than 8192 pixels a side does not draw");
+	this!refused(gui$Size(9000, 1), 1.0, "an image of more than 8192 pixels a side does not draw");
 	// 2 to the power 32, plus 5: its low 32 bits are the number 5.
-	this!refused(gui$Size(4294967301, 5), Float(1), "a side past 32 bits does not draw");
-	this!refused(gui$Size(gui$Px(~Float(4294967291)), gui$Px(Float(5))), Float(1), "a negative side past 32 bits does not draw");
-	this!refused(gui$Size(0, 5), Float(1), "an image without pixels does not draw");
-	this!refused(gui$Size(3, 2), Float(0) / Float(0), "a scale that is no number does not draw");
+	this!refused(gui$Size(4294967301, 5), 1.0, "a side past 32 bits does not draw");
+	this!refused(gui$Size(~4294967291.0, 5), 1.0, "a negative side past 32 bits does not draw");
+	this!refused(gui$Size(0, 5), 1.0, "an image without pixels does not draw");
+	this!refused(gui$Size(3, 2), Float(0) / 0.0, "a scale that is no number does not draw");
 
-	blank gui$Pixels = this.gpu!desktop$render(gui$Drawn(), gui$Size(3, 2), Float(1)) ? reason {
+	blank gui$Pixels = this.gpu!desktop$render(gui$Drawn(), gui$Size(3, 2), 1.0) ? reason {
 		return this.checks!fail(reason);
 	}
-	this.checks!check(difference(blank, gui$Pixels.blank(Int(3), Int(2))) == 0, "an empty drawing is transparent");
+	this.checks!check(difference(blank, gui$Pixels.blank(3, 2)) == 0, "an empty drawing is transparent");
 	return Unit();
 }

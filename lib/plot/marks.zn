@@ -9,11 +9,11 @@ import gui$;
 Unit _marker(this Drawn, marker Marker, at Point, r Px, color Color) mut => match (marker) {
 	none => Unit();
 	circle => this!circle(at, r, color);
-	square => this!rect(Rect(at.x - r * Float(0.9), at.y - r * Float(0.9), r * Float(1.8), r * Float(1.8)), color);
-	diamond => this!fill(Path(List([Point(at.x, at.y - r * Float(1.3)), Point(at.x + r * Float(1.3), at.y), Point(at.x, at.y + r * Float(1.3)), Point(at.x - r * Float(1.3), at.y)])), color);
-	triangle => this!fill(Path(List([Point(at.x, at.y - r * Float(1.2)), Point(at.x + r * Float(1.15), at.y + r * Float(0.8)), Point(at.x - r * Float(1.15), at.y + r * Float(0.8))])), color);
+	square => this!rect(Rect(at.x - r * 0.9, at.y - r * 0.9, r * 1.8, r * 1.8), color);
+	diamond => this!fill(Path([Point(at.x, at.y - r * 1.3), Point(at.x + r * 1.3, at.y), Point(at.x, at.y + r * 1.3), Point(at.x - r * 1.3, at.y)]), color);
+	triangle => this!fill(Path([Point(at.x, at.y - r * 1.2), Point(at.x + r * 1.15, at.y + r * 0.8), Point(at.x - r * 1.15, at.y + r * 0.8)]), color);
 	cross {
-		s Px = r * Float(0.8);
+		s Px = r * 0.8;
 		this!line(at + Point(~s, ~s), at + Point(s, s), 2, color);
 		return this!line(at + Point(~s, s), at + Point(s, ~s), 2, color);
 	}
@@ -21,7 +21,7 @@ Unit _marker(this Drawn, marker Marker, at Point, r Px, color Color) mut => matc
 
 // The areas of a series, which lie behind every line.
 Unit _areas(this Drawn, s Series, color Color) mut {
-	opacity Float = Float(0.2);
+	opacity Float(0.2);
 	if(s._kind == _Kind.bars) {
 		opacity = Float(1);
 	}
@@ -49,7 +49,7 @@ Unit _markers(this Drawn, s Series, color Color) mut {
 	shade Color = color;
 	if(~s.line) {
 		// Points that lie on each other show through.
-		shade = color:fade(Float(0.75));
+		shade = color:fade(0.75);
 	}
 	in(s._drawing.dots) {
 		(at);
@@ -69,7 +69,7 @@ Float _sideOf(x Axis, size Size, value Float) {
 }
 
 // An x coordinate that is at most a little outside the plot area.
-Float _across(v Float, size Size) => math$min(math$max(v, ~Float(10)), size.width.value + 10.0);
+Float _across(v Float, size Size) => math$min(math$max(v, ~10.0), size.width.value + 10.0);
 
 // The place of a bar among the bars at the same x coordinate: the number of its
 // series among those side by side, and how many there are.
@@ -82,7 +82,7 @@ _Slot(number Int, of Int) => init{ number; of; }
 
 // The left and the right edge of the bar, box or error bar `i`, as `x` and `y`.
 Point _edges(s Series, i Int, x Axis, size Size, slot _Slot) {
-	share Float = Float(0.4);
+	share Float(0.4);
 	if(s._touching) {
 		share = Float(0.5);
 	}
@@ -95,10 +95,10 @@ Point _edges(s Series, i Int, x Axis, size Size, slot _Slot) {
 	each Float = (right - left) / Float(slot.of);
 	middle Float = (left + right) / 2.0;
 	if(~s._touching) {
-		each = math$min(each, Float(48));
+		each = math$min(each, 48.0);
 	}
 	from Float = middle + each * (Float(slot.number - 1) - Float(slot.of) / 2.0);
-	gap Float = Float(0);
+	gap Float(0);
 	if(6.0 < each and (s._touching or 1 < slot.of)) {
 		gap = Float(0.75);
 	}
@@ -113,25 +113,25 @@ Unit _bars(this Drawn, s Series, x Axis, y Axis, size Size, slot _Slot, starts L
 		(i);
 		value Float = s:y(i);
 		guard(~_finite(value) or ~_finite(s:x(i)));
-		start Float = Float(0);
+		start Float(0);
 		if(i <= starts:size()) {
 			start = starts[i];
 		}
 		edges Point = _edges(s, i, x, size, slot);
-		guard(~_finite(edges) or edges.y.value < Float(0) or size.width.value < edges.x.value);
+		guard(~_finite(edges) or edges.y.value < 0.0 or size.width.value < edges.x.value);
 		foot Float = _cut(_floorOf(y, size, start), size);
 		end Float = _cut(_floorOf(y, size, start + value), size);
 		width Px = edges.y - edges.x;
 		top Px = Px(math$min(foot, end));
 		height Px = Px(math$abs(foot - end));
-		r Px = _smaller(Px(Float(3)), _smaller(width / Float(2), height));
+		r Px = _smaller(3, _smaller(width / 2.0, height));
 		radii Radii = Radii(r, r, _none(), _none());
 		if(foot < end) {
 			radii = Radii(_none(), _none(), r, r);
 		}
 		if(0 < starts:size()) {
 			radii = Radii(_none());
-			height = _larger(_none(), height - Px(Float(1)));
+			height = _larger(_none(), height - 1);
 		}
 		this!rect(Rect(edges.x, top, width, height), radii, color);
 	}
@@ -139,7 +139,7 @@ Unit _bars(this Drawn, s Series, x Axis, y Axis, size Size, slot _Slot, starts L
 }
 
 // A y coordinate that is at most a little outside the plot area.
-Float _cut(v Float, size Size) => math$min(math$max(v, ~Float(10)), size.height.value + 10.0);
+Float _cut(v Float, size Size) => math$min(math$max(v, ~10.0), size.height.value + 10.0);
 
 Unit _errorBars(this Drawn, s Series, x Axis, y Axis, size Size, color Color) mut {
 	range List[Int] = s:_span(x);
@@ -147,7 +147,7 @@ Unit _errorBars(this Drawn, s Series, x Axis, y Axis, size Size, color Color) mu
 		(i);
 		low Point = _place(x, y, size, s:x(i), s._lows[i]);
 		high Point = _place(x, y, size, s:x(i), s._highs[i]);
-		guard(~_finite(low) or ~_finite(high) or low.x < Px(~Float(8)) or size.width + Px(Float(8)) < low.x);
+		guard(~_finite(low) or ~_finite(high) or low.x < ~8.0 or size.width + 8 < low.x);
 		this!_stem(low.x, Px(_cut(low.y.value, size)), Px(_cut(high.y.value, size)), 4, s.width, color);
 	}
 	return Unit();
@@ -165,24 +165,24 @@ Unit _boxes(this Drawn, s Series, x Axis, y Axis, size Size, color Color) mut {
 	loop(s:count()) {
 		(i);
 		guard(~_finite(s:y(i)));
-		edges Point = _edges(s, i, x, size, _Slot(Int(1), Int(1)));
+		edges Point = _edges(s, i, x, size, _Slot(1, 1));
 		guard(~_finite(edges));
-		middle Px = (edges.x + edges.y) / Float(2);
+		middle Px = (edges.x + edges.y) / 2.0;
 		top Px = Px(_cut(_floorOf(y, size, s._highs[i]), size));
 		bottom Px = Px(_cut(_floorOf(y, size, s._lows[i]), size));
 		this!line(Point(middle, top), Point(middle, Px(_cut(_floorOf(y, size, s._most[i]), size))), 1.5, color);
 		this!line(Point(middle, bottom), Point(middle, Px(_cut(_floorOf(y, size, s._least[i]), size))), 1.5, color);
 		r Rect = Rect(edges.x, top, edges.y - edges.x, bottom - top);
-		this!rect(r, Radii(2), color:fade(Float(0.3)));
+		this!rect(r, Radii(2), color:fade(0.3));
 		this!border(r, Radii(2), 1.5, color);
 		at Px = Px(_cut(_floorOf(y, size, s:y(i)), size));
-		this!rect(Rect(edges.x, at - Px(Float(1.25)), edges.y - edges.x, 2.5), color);
+		this!rect(Rect(edges.x, at - 1.25, edges.y - edges.x, 2.5), color);
 	}
 	in(s._strays) {
 		(stray);
 		at Point = _place(x, y, size, stray.x, stray.y);
 		guard(~_finite(at) or ~(_cut(at.y.value, size) == at.y.value));
-		this!circle(at, 3, color:fade(Float(0.75)));
+		this!circle(at, 3, color:fade(0.75));
 	}
 	return Unit();
 }
@@ -217,10 +217,10 @@ Unit _cells(this Drawn, s Series, x Axis, y Axis, size Size, map ColorMap) mut {
 			extraX Px = _none();
 			extraY Px = _none();
 			if(lastColumn < right) {
-				extraX = Px(Float(1));
+				extraX = Px(1);
 			}
 			if(lastRow < high) {
-				extraY = Px(Float(1));
+				extraY = Px(1);
 			}
 			this!rect(Rect(from, top - extraY, to - from + extraX, bottom - top + extraY), map:at(_part(mean, levels)));
 		}
@@ -232,7 +232,7 @@ Px _whole(v Px) => Px(math$floor(v.value + 0.5));
 
 // The number of cells that draw together when one is `size` pixels wide.
 Int _joined(size Float) {
-	if(~(size < Float(3)) or ~(Float(0) < size)) {
+	if(~(size < 3.0) or ~(0.0 < size)) {
 		return Int(1);
 	}
 	return Int.truncate(math$ceil(3.0 / size));
@@ -240,16 +240,16 @@ Int _joined(size Float) {
 
 // The number of the cell at `v` among `count` cells of the size `size` from `from`.
 Int _cellAt(v Float, from Float, size Float, count Int) {
-	at Float = math$min(math$max(math$floor((v - from) / size), Float(0)), Float(count));
+	at Float = math$min(math$max(math$floor((v - from) / size), 0.0), Float(count));
 	if(~_finite(at)) {
 		return Int(1);
 	}
-	return _within(Int.truncate(at) + 1, Int(1), math$max(count, Int(1)));
+	return _within(Int.truncate(at) + 1, 1, math$max(count, 1));
 }
 
 Float _mean(this Series, row Int, lastRow Int, column Int, lastColumn Int) {
-	sum Float = Float(0);
-	count Int = Int(0);
+	sum Float(0);
+	count Int(0);
 	loop(row, lastRow) {
 		(r);
 		loop(column, lastColumn) {

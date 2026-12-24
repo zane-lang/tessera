@@ -14,14 +14,14 @@ Unit popups(this Checks) mut {
 	first gui$Overlay();
 	second gui$Overlay();
 
-	opening gui$Input = session!gui$input(clickAt(gui$Point(30, 60)), window, Float(1));
+	opening gui$Input = session!gui$input(clickAt(gui$Point(30, 60)), window, 1.0);
 	this!check(opening:gui$pressed(), "a press reaches a widget while no popup shows");
 	content gui$Input = first!gui$input(opening:gui$within(owner), place);
 	this!check(~content:gui$pressed(), "the press that opens a popup does not reach the popup");
 	second!gui$input(content, inner);
 	session!gui$shown(nested(owner, place, inner));
 
-	under gui$Input = session!gui$input(clickAt(gui$Point(30, 60)), window, Float(2));
+	under gui$Input = session!gui$input(clickAt(gui$Point(30, 60)), window, 2.0);
 	this!check(~under:gui$pressed() and ~under:gui$over(gui$Rect(0, 0, window)), "a popup takes the presses over it");
 	content = first!gui$input(under:gui$within(owner), place);
 	this!check(content:gui$pressedIn(gui$Rect(9, 9, 2, 2)), "a popup receives its presses in its own coordinates");
@@ -30,7 +30,7 @@ Unit popups(this Checks) mut {
 	this!check(deep:gui$pressed() and ~deep:gui$pressedIn(gui$Rect(0, 0, 40, 40)), "a popup sees a press outside it");
 	session!gui$shown(nested(owner, place, inner));
 
-	under = session!gui$input(clickAt(gui$Point(70, 60)), window, Float(3));
+	under = session!gui$input(clickAt(gui$Point(70, 60)), window, 3.0);
 	content = first!gui$input(under:gui$within(owner), place);
 	deep = second!gui$input(content, inner);
 	this!check(~content:gui$pressed() and deep:gui$pressedIn(gui$Rect(0, 0, 40, 40)), "the upper of two popups takes the press");
@@ -38,24 +38,24 @@ Unit popups(this Checks) mut {
 	session!gui$shown(nested(owner, place, inner));
 
 	// The owner moves, as in a scrolled list, before the next input.
-	under = session!gui$input(clickAt(gui$Point(30, 60)), window, Float(4));
+	under = session!gui$input(clickAt(gui$Point(30, 60)), window, 4.0);
 	content = first!gui$input(under:gui$within(gui$Rect(20, 10, 60, 30)), place);
 	this!check(content:gui$pressed(), "a popup keeps its presses when its owner moves");
 	session!gui$shown(gui$Drawn());
-	under = session!gui$input(clickAt(gui$Point(30, 60)), window, Float(5));
+	under = session!gui$input(clickAt(gui$Point(30, 60)), window, 5.0);
 	this!check(under:gui$pressed(), "a closed popup covers nothing");
 
 	// A modal popup takes the keys.
 	modal gui$Drawn();
-	modal!gui$overlay(gui$Rect(50, 50, 10, 10), gui$Drawn(), Bool(true), Float(1));
+	modal!gui$overlay(gui$Rect(50, 50, 10, 10), gui$Drawn(), true, 1.0);
 	session!gui$shown(modal);
-	keys List[gui$Event] = List([gui$Event.text("a"), gui$Event.modifiers(gui$Modifiers{ shift = Bool(true); })]);
-	under = session!gui$input(keys, window, Float(6));
+	keys List[gui$Event] = List([gui$Event.text("a"), gui$Event.modifiers(gui$Modifiers{ shift = true; })]);
+	under = session!gui$input(keys, window, 6.0);
 	dialog gui$Overlay();
 	this!check(under:gui$typed() == "" and under:gui$modifiers().shift, "a modal popup takes the text, and leaves the modifier keys");
 	dialog!gui$input(under, gui$Rect(50, 50, 10, 10));
 	session!gui$shown(modal);
-	under = session!gui$input(keys, window, Float(7));
+	under = session!gui$input(keys, window, 7.0);
 	this!check(dialog!gui$input(under, gui$Rect(50, 50, 10, 10)):gui$typed() == "a", "a modal popup receives the text");
 	this!check(under:gui$delta() == 1.0, "a session measures the time between frames");
 
@@ -74,12 +74,12 @@ Unit popups(this Checks) mut {
 	more gui$Drawn();
 	more!gui$rect(gui$Rect(0, 0, 20, 12), warm());
 	list!gui$overlay(gui$Rect(30, 10, 20, 12), more);
-	parent!gui$overlay(gui$Rect(8, 12, 40, 30), list, Bool(false), Float(0.5));
+	parent!gui$overlay(gui$Rect(8, 12, 40, 30), list, false, 0.5);
 	d!gui$add(gui$Rect(8, 8, 30, 12), parent);
 	d!gui$rect(gui$Rect(34, 4, 30, 30), ink());
 	faint gui$Drawn();
 	faint!gui$rect(gui$Rect(0, 0, 20, 20), ink());
-	d!gui$add(gui$Rect(72, 40, 20, 20), faint, Float(0.25));
+	d!gui$add(gui$Rect(72, 40, 20, 20), faint, 0.25);
 	this!golden("popups", render(d, size));
 	return Unit();
 }
@@ -88,7 +88,7 @@ Unit popups(this Checks) mut {
 Unit requests(this Checks) mut {
 	session gui$Session();
 	window gui$Size(100, 100);
-	session!gui$input(List([gui$Event.motion(gui$Point(30, 30))]), window, Float(1));
+	session!gui$input([gui$Event.motion(gui$Point(30, 30))], window, 1.0);
 	child gui$Drawn();
 	child!gui$cursor(gui$Rect(0, 0, 50, 50), gui$Cursor.text);
 	child!gui$copy("abc");
@@ -106,8 +106,8 @@ Unit requests(this Checks) mut {
 	this!check(asked.cursor == gui$Cursor.arrow and asked.paste, "a clipped child does not set the pointer's shape");
 	d!gui$overlay(gui$Rect(0, 0, 50, 50), gui$Drawn());
 	this!check(session!gui$shown(d).cursor == gui$Cursor.arrow, "a popup covers the pointer shapes beneath it");
-	copied gui$KeyPress(Int(99), Bool(true), gui$Modifiers{ shortcut = Bool(true); });
-	this!check(copied:gui$isShortcut(Int(99)) and ~copied:gui$isShortcut(Int(118)) and ~gui$KeyPress(Int(99), Bool(true)):gui$isShortcut(Int(99)), "a shortcut needs its modifier key");
+	copied gui$KeyPress(99, true, gui$Modifiers{ shortcut = true; });
+	this!check(copied:gui$isShortcut(99) and ~copied:gui$isShortcut(118) and ~gui$KeyPress(99, true):gui$isShortcut(99), "a shortcut needs its modifier key");
 	return Unit();
 }
 

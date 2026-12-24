@@ -25,8 +25,10 @@ type ListBox[S ListStyle] = struct {
 	_from Int;
 }
 
-ListBox[S](rows List[String], chosen Int, style S ListStyle) => init{ rows; selected = _only(rows:size(), chosen); several = Bool(false); style; focused = Bool(false); changed = Bool(false); opened = Int(0); _bar = ScrollBar(style, Bool(true)); _at = chosen; _from = chosen; }
+ListBox[S](rows List[String], chosen Int, style S ListStyle) => init{ rows; selected = _only(rows:size(), chosen); several = Bool(false); style; focused = Bool(false); changed = Bool(false); opened = Int(0); _bar = ScrollBar(style, true); _at = chosen; _from = chosen; }
+ListBox[S](rows @concepts$Array[String, n @concepts$Int], chosen Int, style S ListStyle) => ListBox(List(rows), chosen, style);
 ListBox[DefaultStyle](rows List[String], chosen Int) => ListBox(rows, chosen, DefaultStyle());
+ListBox[DefaultStyle](rows @concepts$Array[String, n @concepts$Int], chosen Int) => ListBox(List(rows), chosen);
 
 // `count` entries of which only the number `chosen` is true.
 List[Bool] _only(count Int, chosen Int) {
@@ -40,7 +42,7 @@ List[Bool] _only(count Int, chosen Int) {
 
 /// The number of the first selected row, or 0.
 Int chosen(this ListBox[S ListStyle]) {
-	found Int = Int(0);
+	found Int(0);
 	loop(this.selected:size()) {
 		(i);
 		if(found == 0 and this.selected[i]) {
@@ -70,7 +72,7 @@ Px _textRow(style S RowStyle) => style:row(State{}):size(style:text("", unbounde
 Size size(this ListBox[S ListStyle], c Constraints) => c:fit(_rowsSize(this.rows, this.style));
 
 Size _rowsSize(rows List[String], style S RowStyle) {
-	width Px = Px(Float(0));
+	width Px(0);
 	in(rows) {
 		(row);
 		width = _larger(width, style:text(row, unbounded).size.width);
@@ -84,7 +86,7 @@ Drawn draw(this ListBox[S ListStyle], size Size, input Input) mut {
 	height Px = _textRow(this.style);
 	// The program may have replaced the rows.
 	if(~(this.selected:size() == count)) {
-		this.selected = _only(count, Int(0));
+		this.selected = _only(count, 0);
 		this._at = Int(0);
 		this._from = Int(0);
 	}
@@ -111,7 +113,7 @@ Drawn draw(this ListBox[S ListStyle], size Size, input Input) mut {
 	range _Rows = _visible(this._bar, height, count);
 	loop(range.first, range.last) {
 		(i);
-		r Rect = Rect(Px(Float(0)), height * Float(i - 1) - this._bar.offset, size.width, height);
+		r Rect = Rect(0, height * Float(i - 1) - this._bar.offset, size.width, height);
 		row Drawn();
 		row!_textIn(this.style, this.rows[i], r:size(), State{ hovered = i == hit; on = this.selected[i]; focused = this.focused; });
 		d!add(r, row);
@@ -136,7 +138,7 @@ Int _rowAt(input Input, view Rect, offset Px, height Px, count Int) {
 }
 
 Int _rowOf(y Px, height Px, count Int) {
-	if(y < Px(Float(0)) or ~(y < height * Float(count))) {
+	if(y < 0 or ~(y < height * Float(count))) {
 		return Int(0);
 	}
 	return Int.truncate(math$floor(y / height)) + 1;
@@ -165,7 +167,7 @@ Unit _pressed(this ListBox[S ListStyle], k KeyPress) mut {
 		this.opened = this._at;
 		return Unit();
 	}
-	if(k:isShortcut(Int(97)) and this.several) {
+	if(k:isShortcut(97) and this.several) {
 		loop(count) {
 			(i);
 			this.selected[i] = Bool(true);
@@ -177,7 +179,7 @@ Unit _pressed(this ListBox[S ListStyle], k KeyPress) mut {
 	if(row == this._at) {
 		return Unit();
 	}
-	this!_select(row, k.modifiers.shift, Bool(false));
+	this!_select(row, k.modifiers.shift, false);
 	height Px = _textRow(this.style);
 	return this._bar!reveal(height * Float(row - 1), height * Float(row));
 }
@@ -188,7 +190,7 @@ Int _rowAfter(k KeyPress, at Int, count Int) {
 		return math$min(count, at + 1);
 	}
 	if(k.code == KeyPress.up) {
-		return math$max(Int(1), at - 1);
+		return math$max(1, at - 1);
 	}
 	if(k.code == KeyPress.home) {
 		return Int(1);
@@ -249,17 +251,19 @@ type Select[S SelectStyle] = struct {
 }
 
 Select[S](options List[String], chosen Int, style S SelectStyle) => init{ options; chosen; style; focused = Bool(false); changed = Bool(false); open = Bool(false); _choices = _Choices(style); }
+Select[S](options @concepts$Array[String, n @concepts$Int], chosen Int, style S SelectStyle) => Select(List(options), chosen, style);
 Select[DefaultStyle](options List[String], chosen Int) => Select(options, chosen, DefaultStyle());
+Select[DefaultStyle](options @concepts$Array[String, n @concepts$Int], chosen Int) => Select(List(options), chosen);
 
 /// As wide as the widest option with an arrow.
 Size size(this Select[S SelectStyle], c Constraints) {
 	run TextRun = this.style:text("", unbounded);
-	width Px = Px(Float(0));
+	width Px(0);
 	in(this.options) {
 		(o);
 		width = _larger(width, this.style:text(o, unbounded).size.width);
 	}
-	return c:fit(this.style:button(State{}):size(Size(width + run.lineHeight + Px(Float(6)), run.lineHeight)));
+	return c:fit(this.style:button(State{}):size(Size(width + run.lineHeight + 6, run.lineHeight)));
 }
 
 Drawn draw(this Select[S SelectStyle], size Size, input Input) mut {
@@ -271,7 +275,7 @@ Drawn draw(this Select[S SelectStyle], size Size, input Input) mut {
 		this._choices.lit = before;
 	}
 	if(this.focused and ~this.open) {
-		if(input:wentDown(Int(32)) or input:wentDown(KeyPress.enter)) {
+		if(input:wentDown(32) or input:wentDown(KeyPress.enter)) {
 			this.open = Bool(true);
 			this._choices.lit = before;
 		}
@@ -288,17 +292,17 @@ Drawn draw(this Select[S SelectStyle], size Size, input Input) mut {
 	if(1 <= this.chosen and this.chosen <= this.options:size()) {
 		run TextRun = this.style:text(this.options[this.chosen], unbounded);
 		caption Drawn();
-		caption!text(run, Point(Px(Float(0)), _centered(run.size, box, size).y), ink);
-		d!add(Rect(inner.x, 0, _larger(Px(Float(0)), inner.width - side - Px(Float(4))), size.height), caption);
+		caption!text(run, Point(0, _centered(run.size, box, size).y), ink);
+		d!add(Rect(inner.x, 0, _larger(0, inner.width - side - 4), size.height), caption);
 	}
-	d!symbol(Symbol.down, Rect(inner.x + inner.width - side, inner.y + (inner.height - side) / Float(2), side, side), ink);
+	d!symbol(Symbol.down, Rect(inner.x + inner.width - side, inner.y + (inner.height - side) / 2.0, side, side), ink);
 	if(~this.open) {
 		this._choices!close();
 		this.changed = ~(this.chosen == before);
 		return d;
 	}
 	options List[String] = this.options;
-	popup Drawn = this._choices!draw(options, before, r, input, Bool(true));
+	popup Drawn = this._choices!draw(options, before, r, input, true);
 	if(0 < this._choices.picked) {
 		this.chosen = this._choices.picked;
 	}
@@ -333,7 +337,7 @@ type _Choices[S ListStyle] = struct {
 	_opened Bool;
 }
 
-_Choices[S](style S ListStyle) => init{ style; lit = Int(0); picked = Int(0); done = Bool(false); most = Int(8); _bar = ScrollBar(style, Bool(true)); _overlay = Overlay(); _opened = Bool(false); }
+_Choices[S](style S ListStyle) => init{ style; lit = Int(0); picked = Int(0); done = Bool(false); most = Int(8); _bar = ScrollBar(style, true); _overlay = Overlay(); _opened = Bool(false); }
 
 Unit close(this _Choices[S ListStyle]) mut {
 	this._opened = Bool(false);
@@ -349,7 +353,7 @@ Drawn draw(this _Choices[S ListStyle], options List[String], chosen Int, anchor 
 	count Int = options:size();
 	height Px = _textRow(this.style);
 	box Box = this.style:popup();
-	content Size = Size(_rowsSize(options, this.style).width + Px(Float(10)), height * Float(math$min(count, this.most)));
+	content Size = Size(_rowsSize(options, this.style).width + 10, height * Float(math$min(count, this.most)));
 	size Size = box:size(content);
 	r Rect = input:popup(anchor, Size(_larger(size.width, anchor.width), size.height));
 	inner Rect = box:inner(r:size());
@@ -394,7 +398,7 @@ Drawn draw(this _Choices[S ListStyle], options List[String], chosen Int, anchor 
 	range _Rows = _visible(this._bar, height, count);
 	loop(range.first, range.last) {
 		(i);
-		at Rect = Rect(Px(Float(0)), height * Float(i - 1) - this._bar.offset, inner.width, height);
+		at Rect = Rect(0, height * Float(i - 1) - this._bar.offset, inner.width, height);
 		row Drawn();
 		row!_textIn(this.style, options[i], at:size(), State{ hovered = i == this.lit; on = i == chosen; });
 		list!add(at, row);
@@ -402,7 +406,7 @@ Drawn draw(this _Choices[S ListStyle], options List[String], chosen Int, anchor 
 	popup Drawn();
 	popup!box(Rect(0, 0, r:size()), box);
 	popup!add(inner, _barred(list, bar));
-	d!overlay(this._overlay, popup, keys, Float(1));
+	d!overlay(this._overlay, popup, keys, 1.0);
 	return d;
 }
 
@@ -427,7 +431,9 @@ type Combo[S ComboStyle] = struct {
 }
 
 Combo[S](text String, options List[String], style S ComboStyle) => init{ options; style; changed = Bool(false); _field = TextField(text, style); _open = Bool(false); _choices = _Choices(style); }
+Combo[S](text String, options @concepts$Array[String, n @concepts$Int], style S ComboStyle) => Combo(text, List(options), style);
 Combo[DefaultStyle](text String, options List[String]) => Combo(text, options, DefaultStyle());
+Combo[DefaultStyle](text String, options @concepts$Array[String, n @concepts$Int]) => Combo(text, List(options));
 
 String text(this Combo[S ComboStyle]) => this._field.text;
 Bool focused(this Combo[S ComboStyle]) => this._field.focused;
@@ -465,7 +471,7 @@ Drawn draw(this Combo[S ComboStyle], size Size, input Input) mut {
 			this._choices!close();
 		}
 		if(0 < matches:size()) {
-			popup Drawn = this._choices!draw(matches, Int(0), r, input, Bool(false));
+			popup Drawn = this._choices!draw(matches, 0, r, input, false);
 			if(0 < this._choices.picked) {
 				text String = matches[this._choices.picked];
 				this._field.text = text;

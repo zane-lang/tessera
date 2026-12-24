@@ -3,15 +3,15 @@ package test;
 import std.core$;
 import gui;
 
-gui$Input wheelFrame(p gui$Point, by gui$Px) => gui$Input(p, List([gui$Event.wheel(gui$Point(gui$Px(Float(0)), by))]), Float(0), Float(0));
+gui$Input wheelFrame(p gui$Point, by gui$Px) => gui$Input(p, [gui$Event.wheel(gui$Point(0, by))], 0.0, 0.0);
 
-gui$Input dragFrame(from gui$Point, to gui$Point) => gui$Input(from, List([
+gui$Input dragFrame(from gui$Point, to gui$Point) => gui$Input(from, [
 	gui$Event.press(gui$Click(from, gui$MouseButton.left)),
 	gui$Event.motion(to),
 	gui$Event.release(gui$Click(to, gui$MouseButton.left))
-]), Float(0), Float(0));
+], 0.0, 0.0);
 
-Bool about(a Float, b Float) => a - b < Float(0.0001) and b - a < Float(0.0001);
+Bool about(a Float, b Float) => a - b < 0.0001 and b - a < 0.0001;
 
 Unit controls(this Checks) mut {
 	room gui$Constraints = gui$Constraints.loose(gui$Size(300, 200));
@@ -19,7 +19,7 @@ Unit controls(this Checks) mut {
 	d gui$Drawn();
 	d!gui$rect(gui$Rect(0, 0, size), gui$Color.rgb(24, 27, 34));
 
-	box gui$Checkbox[gui$DefaultStyle] = gui$Checkbox("Loop", Bool(false));
+	box gui$Checkbox[gui$DefaultStyle] = gui$Checkbox("Loop", false);
 	bs gui$Size = box:gui$size(room);
 	d = put(d, 8, 8, bs, box!gui$draw(bs, idle()));
 	click gui$Input = dragFrame(gui$Point(5, 5), gui$Point(5, 5));
@@ -31,14 +31,14 @@ Unit controls(this Checks) mut {
 	box!gui$draw(bs, click);
 	this!check(box.on and ~box.mixed, "a click ends the mixed state");
 	box.focused = Bool(true);
-	box!gui$draw(bs, keyFrame(Int(32)));
+	box!gui$draw(bs, keyFrame(32));
 	this!check(~box.on and box.focused, "space unchecks a focused box");
-	box!gui$draw(bs, clickFrame(gui$Point(200, 200), Bool(true)));
+	box!gui$draw(bs, clickFrame(gui$Point(200, 200), true));
 	this!check(~box.focused, "a press drops the keyboard focus");
 
-	radio gui$Radio[gui$DefaultStyle] = gui$Radio(List([String("Sine"), String("Square"), String("Saw")]), Int(1));
+	radio gui$Radio[gui$DefaultStyle] = gui$Radio(["Sine", "Square", "Saw"], 1);
 	rs gui$Size = radio:gui$size(room);
-	radio!gui$draw(rs, clickFrame(gui$Point(8, 34), Bool(true)));
+	radio!gui$draw(rs, clickFrame(gui$Point(8, 34), true));
 	this!check(radio.chosen == 2 and radio.changed, "a press chooses an option");
 	d = put(d, 8, 34, rs, radio!gui$draw(rs, idle()));
 	radio.focused = Bool(true);
@@ -46,18 +46,18 @@ Unit controls(this Checks) mut {
 	radio!gui$draw(rs, keyFrame(gui$KeyPress.down));
 	this!check(radio.chosen == 1, "the arrow keys go round the options");
 
-	slider gui$Slider[gui$DefaultStyle] = gui$Slider(Float(0.25));
+	slider gui$Slider[gui$DefaultStyle] = gui$Slider(0.25);
 	ss gui$Size(156, 18);
 	d = put(d, 100, 34, ss, slider!gui$draw(ss, idle()));
 	slider!gui$draw(ss, dragFrame(gui$Point(78, 9), gui$Point(106, 90)));
-	this!check(about(slider.value, Float(0.7)) and slider.changed, "a slider follows a press and a drag, not " + String(slider.value));
-	slider!gui$draw(ss, gui$Input(gui$Point(78, 9), List([
-		gui$Event.modifiers(gui$Modifiers{ shift = Bool(true); }),
+	this!check(about(slider.value, 0.7) and slider.changed, "a slider follows a press and a drag, not " + String(slider.value));
+	slider!gui$draw(ss, gui$Input(gui$Point(78, 9), [
+		gui$Event.modifiers(gui$Modifiers{ shift = true; }),
 		gui$Event.press(gui$Click(gui$Point(78, 9), gui$MouseButton.left)),
 		gui$Event.motion(gui$Point(106, 9))
-	]), Float(0), Float(0)));
-	this!check(about(slider.value, Float(0.52)), "shift makes a drag finer");
-	slider = gui$Slider(Float(0.5));
+	], 0.0, 0.0));
+	this!check(about(slider.value, 0.52), "shift makes a drag finer");
+	slider = gui$Slider(0.5);
 	slider.step = Float(0.25);
 	slider!gui$draw(ss, wheelFrame(gui$Point(10, 9), ~48));
 	this!check(slider.value == 0.75, "a notch of the wheel moves by a step");
@@ -67,21 +67,21 @@ Unit controls(this Checks) mut {
 	slider.vertical = Bool(true);
 	vs gui$Size(18, 116);
 	slider.focused = Bool(false);
-	slider!gui$draw(vs, clickFrame(gui$Point(9, 8), Bool(true)));
+	slider!gui$draw(vs, clickFrame(gui$Point(9, 8), true));
 	this!check(slider.value == 1.0, "a vertical slider has its 1 at the top");
-	slider = gui$Slider(Float(0.3));
+	slider = gui$Slider(0.3);
 	slider.vertical = Bool(true);
 	d = put(d, 270, 30, vs, slider!gui$draw(vs, idle()));
 
-	range gui$RangeSlider[gui$DefaultStyle] = gui$RangeSlider(Float(0.2), Float(0.6));
+	range gui$RangeSlider[gui$DefaultStyle] = gui$RangeSlider(0.2, 0.6);
 	d = put(d, 100, 60, ss, range!gui$draw(ss, idle()));
 	range!gui$draw(ss, dragFrame(gui$Point(92, 9), gui$Point(8, 9)));
 	this!check(range.low == 0.2 and range.high == 0.2, "the upper thumb stops at the lower one");
 
-	tabs gui$Segments[gui$DefaultStyle] = gui$Segments(List([String("Low"), String("Band"), String("High")]), Int(2));
+	tabs gui$Segments[gui$DefaultStyle] = gui$Segments(["Low", "Band", "High"], 2);
 	ts gui$Size = tabs:gui$size(room);
 	d = put(d, 8, 120, ts, tabs!gui$draw(ts, idle()));
-	tabs!gui$draw(ts, clickFrame(gui$Point(5, 5), Bool(true)));
+	tabs!gui$draw(ts, clickFrame(gui$Point(5, 5), true));
 	this!check(tabs.chosen == 1 and tabs.changed, "a press chooses a segment");
 
 	link gui$Link[gui$DefaultStyle] = gui$Link("Manual");
@@ -89,15 +89,15 @@ Unit controls(this Checks) mut {
 	d = put(d, 8, 156, ls, link!gui$draw(ls, idle()));
 	link!gui$draw(ls, click);
 	this!check(link.clicked, "a link reports a click");
-	crumbs gui$Breadcrumb[gui$DefaultStyle] = gui$Breadcrumb(List([String("Bank"), String("Leads"), String("Glass")]));
+	crumbs gui$Breadcrumb[gui$DefaultStyle] = gui$Breadcrumb(["Bank", "Leads", "Glass"]);
 	cs gui$Size = crumbs:gui$size(room);
 	d = put(d, 80, 156, cs, crumbs!gui$draw(cs, idle()));
 	crumbs!gui$draw(cs, click);
 	this!check(crumbs.clicked == 1, "a breadcrumb reports the page");
-	crumbs!gui$draw(cs, dragFrame(gui$Point(cs.width - gui$Px(Float(3)), 5), gui$Point(cs.width - gui$Px(Float(3)), 5)));
+	crumbs!gui$draw(cs, dragFrame(gui$Point(cs.width - 3, 5), gui$Point(cs.width - 3, 5)));
 	this!check(crumbs.clicked == 0, "the open page is no link");
 
-	off gui$Enabled[gui$Button[gui$DefaultStyle]] = gui$Enabled(gui$Button("Save"), Bool(false));
+	off gui$Enabled[gui$Button[gui$DefaultStyle]] = gui$Enabled(gui$Button("Save"), false);
 	os gui$Size = off:gui$size(room);
 	d = put(d, 8, 186, os, off!gui$draw(os, click));
 	this!check(~off.content.clicked, "a disabled child receives no click");
@@ -108,35 +108,35 @@ Unit controls(this Checks) mut {
 	d = put(d, 80, 186, os, off!gui$draw(os, keyFrame(gui$KeyPress.enter)));
 	this!check(off.content.clicked, "enter clicks a focused button");
 
-	drop gui$FileDrop[gui$DefaultStyle] = gui$FileDrop("Drop a sample here", List([String(".wav")]));
+	drop gui$FileDrop[gui$DefaultStyle] = gui$FileDrop("Drop a sample here", [".wav"]);
 	dps gui$Size = gui$Size(110, 44);
 	d = put(d, 160, 180, dps, drop!gui$draw(dps, idle()));
-	files gui$Event = gui$Event.drop(gui$Dropped(gui$Point(30, 30), List([String("/a.WAV"), String("/b.txt")])));
-	drop!gui$draw(dps, gui$Input(gui$Point(0, 0), List([files]), Float(0), Float(0)):gui$within(gui$Rect(10, 10, dps)));
+	files gui$Event = gui$Event.drop(gui$Dropped(gui$Point(30, 30), ["/a.WAV", "/b.txt"]));
+	drop!gui$draw(dps, gui$Input(gui$Point(0, 0), [files], 0.0, 0.0):gui$within(gui$Rect(10, 10, dps)));
 	this!check(drop.files:size() == 1 and drop.files[1] == "/a.WAV", "a file area takes the files with its endings");
-	drop!gui$draw(dps, gui$Input(gui$Point(0, 0), List([files]), Float(0), Float(0)):gui$outside(gui$Rect(20, 20, 20, 20)));
+	drop!gui$draw(dps, gui$Input(gui$Point(0, 0), [files], 0.0, 0.0):gui$outside(gui$Rect(20, 20, 20, 20)));
 	this!check(drop.files:size() == 0, "a popup takes the files over it");
 
 	session gui$Session();
-	open gui$Input = session!gui$input(clicks(gui$Point(20, 20)), size, Float(0));
+	open gui$Input = session!gui$input(clicks(gui$Point(20, 20)), size, 0.0);
 	asked gui$Requests = session!gui$shown(drop!gui$draw(dps, open));
 	this!check(asked.files:size() == 1 and asked.files[1].action.number == 2 and asked.files[1].filters[1].endings[1] == ".wav" and session:gui$isAsking(), "a click on a file area asks for files");
-	still gui$Input = session!gui$input(clicks(gui$Point(20, 20)), size, Float(1));
+	still gui$Input = session!gui$input(clicks(gui$Point(20, 20)), size, 1.0);
 	asked = session!gui$shown(drop!gui$draw(dps, still));
 	this!check(~still:gui$pressed() and still:gui$released() and asked.files:size() == 0 and drop.dialog:gui$isOpen(), "the window takes no press while the dialog is open");
 	answer List[gui$Event] = clicks(gui$Point(20, 20));
-	answer!insert(1, gui$Event.picked(gui$Picked(List([String("/c.wav")]), String(""))));
-	drop!gui$draw(dps, session!gui$input(answer, size, Float(2)));
+	answer!insert(1, gui$Event.picked(gui$Picked(["/c.wav"], "")));
+	drop!gui$draw(dps, session!gui$input(answer, size, 2.0));
 	this!check(drop.files:size() == 1 and drop.files[1] == "/c.wav" and drop.dialog.picked and ~session:gui$isAsking(), "the answer brings the files");
 	late gui$FileDialog();
 	late!gui$open(gui$FileQuery.folder());
 	late!gui$draw(idle());
-	late!gui$draw(gui$Input(gui$Point(0, 0), clicks(gui$Point(1, 1)), Float(0), Float(0)));
-	late!gui$draw(gui$Input(gui$Point(0, 0), List([gui$Event.picked(gui$Picked(List([String("/d")]), String("")))]), Float(0), Float(0)));
+	late!gui$draw(gui$Input(gui$Point(0, 0), clicks(gui$Point(1, 1)), 0.0, 0.0));
+	late!gui$draw(gui$Input(gui$Point(0, 0), [gui$Event.picked(gui$Picked(["/d"], ""))], 0.0, 0.0));
 	this!check(~late.picked, "a dialog that missed its answer takes no other");
 
-	three List[Bool] = List([Bool(false), Bool(false), Bool(true)]);
-	back gui$Input = heldKey(gui$KeyPress.tab, gui$Modifiers{ shift = Bool(true); });
+	three List[Bool] = List([false, false, true], Bool);
+	back gui$Input = heldKey(gui$KeyPress.tab, gui$Modifiers{ shift = true; });
 	this!check(keyFrame(gui$KeyPress.tab):gui$tab(three) == 1 and back:gui$tab(three) == 2 and idle():gui$tab(three) == 3, "tab moves the focus round the controls");
 	this!golden("controls", render(d, size));
 	return Unit();

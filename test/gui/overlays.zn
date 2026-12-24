@@ -4,17 +4,17 @@ import std.core$;
 import gui;
 
 List[gui$Event] releaseAt(at gui$Point) => List([gui$Event.motion(at), gui$Event.release(gui$Click(at, gui$MouseButton.left))]);
-List[gui$Event] keyDown(code Int) => List([gui$Event.key(gui$KeyPress(code, Bool(true)))]);
+List[gui$Event] keyDown(code Int) => List([gui$Event.key(gui$KeyPress(code, true))]);
 List[gui$Event] moveTo(at gui$Point) => List([gui$Event.motion(at)]);
 
 gui$Menu[gui$DefaultStyle] fileMenu() {
-	recent gui$MenuItem = gui$MenuItem("Recent", List([gui$MenuItem(Int(11), "Glass"), gui$MenuItem(Int(12), "Choir")]));
-	save gui$MenuItem = gui$MenuItem(Int(3), "Save", "Ctrl+S");
+	recent gui$MenuItem = gui$MenuItem("Recent", [gui$MenuItem(11, "Glass"), gui$MenuItem(12, "Choir")]);
+	save gui$MenuItem = gui$MenuItem(3, "Save", "Ctrl+S");
 	save.divided = Bool(true);
 	save.enabled = Bool(false);
-	grid gui$MenuItem = gui$MenuItem(Int(4), "Show grid");
+	grid gui$MenuItem = gui$MenuItem(4, "Show grid");
 	grid.on = Bool(true);
-	return gui$Menu(List([gui$MenuItem(Int(1), "Open", "Ctrl+O"), recent, save, grid]));
+	return gui$Menu([gui$MenuItem(1, "Open", "Ctrl+O"), recent, save, grid]);
 }
 
 Unit overlays(this Checks) mut {
@@ -22,105 +22,105 @@ Unit overlays(this Checks) mut {
 	place gui$Rect(0, 0, window);
 	anchor gui$Rect(20, 20, 60, 24);
 	session gui$Session();
-	input gui$Input = session!gui$input(List(gui$Event), window, Float(0));
+	input gui$Input = session!gui$input(List(gui$Event), window, 0.0);
 
-	pop gui$Popover[gui$Slider[gui$DefaultStyle], gui$DefaultStyle] = gui$Popover(gui$Slider(Float(0.2)));
+	pop gui$Popover[gui$Slider[gui$DefaultStyle], gui$DefaultStyle] = gui$Popover(gui$Slider(0.2));
 	pop.open = Bool(true);
 	session!gui$shown(pop!gui$draw(anchor, input));
-	session!gui$shown(pop!gui$draw(anchor, session!gui$input(clickAt(gui$Point(150, 58)), window, Float(0.1))));
-	this!check(pop.open and Float(0.5) < pop.content.value, "a popover passes the press to its content");
-	session!gui$shown(pop!gui$draw(anchor, session!gui$input(clickAt(gui$Point(30, 30)), window, Float(0.2))));
+	session!gui$shown(pop!gui$draw(anchor, session!gui$input(clickAt(gui$Point(150, 58)), window, 0.1)));
+	this!check(pop.open and 0.5 < pop.content.value, "a popover passes the press to its content");
+	session!gui$shown(pop!gui$draw(anchor, session!gui$input(clickAt(gui$Point(30, 30)), window, 0.2)));
 	this!check(pop.open, "a press on the anchor leaves the popover to the program");
-	session!gui$shown(pop!gui$draw(anchor, session!gui$input(clickAt(gui$Point(30, 200)), window, Float(0.3))));
+	session!gui$shown(pop!gui$draw(anchor, session!gui$input(clickAt(gui$Point(30, 200)), window, 0.3)));
 	this!check(~pop.open, "a press outside closes a popover");
 
 	dialog gui$Dialog[gui$Button[gui$DefaultStyle], gui$DefaultStyle] = gui$Dialog("Delete the preset?", gui$Button("Delete"));
 	dialog.open = Bool(true);
-	session!gui$shown(dialog!gui$draw(session!gui$input(List(gui$Event), window, Float(1))));
-	input = session!gui$input(clickAt(gui$Point(30, 30)), window, Float(2));
+	session!gui$shown(dialog!gui$draw(session!gui$input(List(gui$Event), window, 1.0)));
+	input = session!gui$input(clickAt(gui$Point(30, 30)), window, 2.0);
 	this!check(~input:gui$pressed(), "a dialog covers the app");
 	d gui$Drawn = backdrop(window);
 	d!gui$add(place, dialog!gui$draw(input));
 	this!check(dialog.open, "a press beside a dialog does not close it");
 	session!gui$shown(d);
 	this!golden("dialog", render(d, window));
-	session!gui$shown(dialog!gui$draw(session!gui$input(keyDown(gui$KeyPress.escape), window, Float(3))));
+	session!gui$shown(dialog!gui$draw(session!gui$input(keyDown(gui$KeyPress.escape), window, 3.0)));
 	this!check(~dialog.open, "escape closes a dialog");
-	session!gui$shown(dialog!gui$draw(session!gui$input(List(gui$Event), window, Float(4))));
-	session!gui$shown(dialog!gui$draw(session!gui$input(List(gui$Event), window, Float(4.5))));
-	this!check(session!gui$input(clickAt(gui$Point(30, 30)), window, Float(5)):gui$pressed(), "a closed dialog covers nothing");
+	session!gui$shown(dialog!gui$draw(session!gui$input(List(gui$Event), window, 4.0)));
+	session!gui$shown(dialog!gui$draw(session!gui$input(List(gui$Event), window, 4.5)));
+	this!check(session!gui$input(clickAt(gui$Point(30, 30)), window, 5.0):gui$pressed(), "a closed dialog covers nothing");
 
 	drawer gui$Drawer[Rows, gui$DefaultStyle] = gui$Drawer(Rows(), gui$Edge.right, 120);
 	drawer.open = Bool(true);
-	session!gui$shown(drawer!gui$draw(session!gui$input(List(gui$Event), window, Float(6))));
-	session!gui$shown(drawer!gui$draw(session!gui$input(clickAt(gui$Point(240, 40)), window, Float(7))));
+	session!gui$shown(drawer!gui$draw(session!gui$input(List(gui$Event), window, 6.0)));
+	session!gui$shown(drawer!gui$draw(session!gui$input(clickAt(gui$Point(240, 40)), window, 7.0)));
 	this!check(drawer.open and drawer.content.pressed == 2, "a drawer passes the press to its content");
-	session!gui$shown(drawer!gui$draw(session!gui$input(clickAt(gui$Point(40, 40)), window, Float(8))));
+	session!gui$shown(drawer!gui$draw(session!gui$input(clickAt(gui$Point(40, 40)), window, 8.0)));
 	this!check(~drawer.open, "a press outside closes a drawer");
-	session!gui$shown(drawer!gui$draw(session!gui$input(List(gui$Event), window, Float(9))));
-	session!gui$shown(drawer!gui$draw(session!gui$input(List(gui$Event), window, Float(9.5))));
+	session!gui$shown(drawer!gui$draw(session!gui$input(List(gui$Event), window, 9.0)));
+	session!gui$shown(drawer!gui$draw(session!gui$input(List(gui$Event), window, 9.5)));
 
 	tip gui$Tooltip[gui$DefaultStyle] = gui$Tooltip("Cuts the frequencies above this value");
-	tip.width = gui$Px(Float(120));
-	session!gui$input(moveTo(gui$Point(40, 30)), window, Float(10));
-	tip!gui$draw(anchor, session!gui$input(List(gui$Event), window, Float(10.4)));
-	session!gui$shown(tip!gui$draw(anchor, session!gui$input(List(gui$Event), window, Float(10.5))));
-	this!check(session!gui$input(clickAt(gui$Point(40, 55)), window, Float(10.6)):gui$pressed(), "a tooltip waits");
-	session!gui$input(moveTo(gui$Point(40, 30)), window, Float(10.6));
-	tip!gui$draw(anchor, session!gui$input(List(gui$Event), window, Float(11.4)));
-	tipped gui$Drawn = tip!gui$draw(anchor, session!gui$input(List(gui$Event), window, Float(12)));
+	tip.width = gui$Px(120);
+	session!gui$input(moveTo(gui$Point(40, 30)), window, 10.0);
+	tip!gui$draw(anchor, session!gui$input(List(gui$Event), window, 10.4));
+	session!gui$shown(tip!gui$draw(anchor, session!gui$input(List(gui$Event), window, 10.5)));
+	this!check(session!gui$input(clickAt(gui$Point(40, 55)), window, 10.6):gui$pressed(), "a tooltip waits");
+	session!gui$input(moveTo(gui$Point(40, 30)), window, 10.6);
+	tip!gui$draw(anchor, session!gui$input(List(gui$Event), window, 11.4));
+	tipped gui$Drawn = tip!gui$draw(anchor, session!gui$input(List(gui$Event), window, 12.0));
 	toast gui$Toast[gui$DefaultStyle] = gui$Toast();
 	toast!gui$show("Preset saved");
 	toast!gui$show("A longer message");
 	d = backdrop(window);
 	d!gui$add(place, tipped);
-	d!gui$add(place, toast!gui$draw(session!gui$input(List(gui$Event), window, Float(13))));
+	d!gui$add(place, toast!gui$draw(session!gui$input(List(gui$Event), window, 13.0)));
 
 	menu gui$Menu[gui$DefaultStyle] = fileMenu();
 	menu.open = Bool(true);
 	corner gui$Rect(150, 10, 0, 0);
-	session!gui$shown(menu!gui$draw(corner, session!gui$input(List(gui$Event), window, Float(14))));
-	menu!gui$draw(corner, session!gui$input(moveTo(gui$Point(170, 50)), window, Float(15)));
-	open gui$Drawn = menu!gui$draw(corner, session!gui$input(List(gui$Event), window, Float(16)));
+	session!gui$shown(menu!gui$draw(corner, session!gui$input(List(gui$Event), window, 14.0)));
+	menu!gui$draw(corner, session!gui$input(moveTo(gui$Point(170, 50)), window, 15.0));
+	open gui$Drawn = menu!gui$draw(corner, session!gui$input(List(gui$Event), window, 16.0));
 	session!gui$shown(open);
 	d!gui$add(place, open);
 	this!golden("menu", render(d, window));
 	// The submenu lies at the left, where the window has space for it.
 	click List[gui$Event] = clickAt(gui$Point(80, 70));
 	click!push(gui$Event.release(gui$Click(gui$Point(80, 70), gui$MouseButton.left)));
-	session!gui$shown(menu!gui$draw(corner, session!gui$input(click, window, Float(17))));
+	session!gui$shown(menu!gui$draw(corner, session!gui$input(click, window, 17.0)));
 	this!check(menu.chosen == 12 and ~menu.open, "a click chooses a command of a submenu, not " + String(menu.chosen));
 
 	menu.open = Bool(true);
-	session!gui$shown(menu!gui$draw(corner, session!gui$input(List(gui$Event), window, Float(18))));
+	session!gui$shown(menu!gui$draw(corner, session!gui$input(List(gui$Event), window, 18.0)));
 	in(List([gui$KeyPress.down, gui$KeyPress.down, gui$KeyPress.right, gui$KeyPress.left, gui$KeyPress.down, gui$KeyPress.enter])) {
 		(code);
-		session!gui$shown(menu!gui$draw(corner, session!gui$input(keyDown(code), window, Float(19))));
+		session!gui$shown(menu!gui$draw(corner, session!gui$input(keyDown(code), window, 19.0)));
 	}
 	this!check(menu.chosen == 4 and ~menu.open, "the keys skip a command that is not enabled, not " + String(menu.chosen));
 	menu.open = Bool(true);
-	session!gui$shown(menu!gui$draw(corner, session!gui$input(List(gui$Event), window, Float(20))));
-	session!gui$shown(menu!gui$draw(corner, session!gui$input(clickAt(gui$Point(10, 200)), window, Float(21))));
+	session!gui$shown(menu!gui$draw(corner, session!gui$input(List(gui$Event), window, 20.0)));
+	session!gui$shown(menu!gui$draw(corner, session!gui$input(clickAt(gui$Point(10, 200)), window, 21.0)));
 	this!check(~menu.open and menu.chosen == 0, "a press outside closes a menu");
 
-	bar gui$MenuBar[gui$DefaultStyle] = gui$MenuBar(List([gui$BarMenu("File", menu.items), gui$BarMenu("View", List([gui$MenuItem(Int(20), "Zoom in")]))]));
+	bar gui$MenuBar[gui$DefaultStyle] = gui$MenuBar([gui$BarMenu("File", menu.items), gui$BarMenu("View", [gui$MenuItem(20, "Zoom in")])]);
 	bs gui$Size(300, 24);
 	d = backdrop(window);
-	session!gui$shown(bar!gui$draw(bs, session!gui$input(clickAt(gui$Point(10, 10)), window, Float(22))));
-	session!gui$shown(bar!gui$draw(bs, session!gui$input(keyDown(gui$KeyPress.right), window, Float(23))));
-	bar!gui$draw(bs, session!gui$input(List(gui$Event), window, Float(24)));
-	session!gui$shown(bar!gui$draw(bs, session!gui$input(moveTo(gui$Point(10, 10)), window, Float(25))));
-	open = bar!gui$draw(bs, session!gui$input(List(gui$Event), window, Float(26)));
+	session!gui$shown(bar!gui$draw(bs, session!gui$input(clickAt(gui$Point(10, 10)), window, 22.0)));
+	session!gui$shown(bar!gui$draw(bs, session!gui$input(keyDown(gui$KeyPress.right), window, 23.0)));
+	bar!gui$draw(bs, session!gui$input(List(gui$Event), window, 24.0));
+	session!gui$shown(bar!gui$draw(bs, session!gui$input(moveTo(gui$Point(10, 10)), window, 25.0)));
+	open = bar!gui$draw(bs, session!gui$input(List(gui$Event), window, 26.0));
 	d!gui$add(place, open);
 	session!gui$shown(open);
 	this!golden("menubar", render(d, window));
-	session!gui$shown(bar!gui$draw(bs, session!gui$input(List(gui$Event), window, Float(28))));
-	session!gui$shown(bar!gui$draw(bs, session!gui$input(keyDown(gui$KeyPress.down), window, Float(29))));
-	session!gui$shown(bar!gui$draw(bs, session!gui$input(keyDown(gui$KeyPress.enter), window, Float(30))));
+	session!gui$shown(bar!gui$draw(bs, session!gui$input(List(gui$Event), window, 28.0)));
+	session!gui$shown(bar!gui$draw(bs, session!gui$input(keyDown(gui$KeyPress.down), window, 29.0)));
+	session!gui$shown(bar!gui$draw(bs, session!gui$input(keyDown(gui$KeyPress.enter), window, 30.0)));
 	this!check(bar.chosen == 20, "a menu bar reports the command, not " + String(bar.chosen));
 
 	this!check(toast:gui$count() == 2, "two messages show");
-	toast!gui$draw(session!gui$input(List(gui$Event), window, Float(40)));
+	toast!gui$draw(session!gui$input(List(gui$Event), window, 40.0));
 	this!check(toast:gui$count() == 0, "a message disappears after some seconds");
 	return Unit();
 }

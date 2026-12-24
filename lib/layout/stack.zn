@@ -25,6 +25,7 @@ gui$Size measure(this Stack, sizes List[gui$Size]) {
 	}
 	return gui$Size(width, height);
 }
+gui$Size measure(this Stack, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:measure(List(sizes));
 
 /// One rectangle per child, in a container of the size `size`.
 List[gui$Rect] place(this Stack, size gui$Size, sizes List[gui$Size]) {
@@ -40,3 +41,4 @@ List[gui$Rect] place(this Stack, size gui$Size, sizes List[gui$Size]) {
 	}
 	return rects;
 }
+List[gui$Rect] place(this Stack, size gui$Size, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:place(size, List(sizes));

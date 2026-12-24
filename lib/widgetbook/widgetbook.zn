@@ -14,7 +14,7 @@ type WidgetBook = struct {
 /// `picture` is the image that the page of displays shows, from the renderer that
 /// draws the book.
 WidgetBook(picture Image) => init{
-	tabs = Tabs(List([String("Controls"), String("Lists"), String("Display"), String("Containers"), String("Popups")]), 1);
+	tabs = Tabs(["Controls", "Lists", "Display", "Containers", "Popups"], 1);
 	pages = Pages(Sheets(picture), 1);
 }
 
@@ -25,8 +25,8 @@ Drawn draw(this WidgetBook, size Size, input Input) mut {
 	this!focus(input:tab(this:stops()));
 	rest Input = input:withoutTab();
 	content Rect = layout$Inset(20):layout$place(size, Size(0, 0));
-	column layout$Flex = layout$Flex.column(18, List([Float(0), Float(1)]), layout$Align.start);
-	parts List[Rect] = column:layout$place(content:size(), List([this.tabs:size(Constraints.loose(content:size())), Size(content.width, 0)]));
+	column layout$Flex = layout$Flex.column(18, [0.0, 1.0], layout$Align.start);
+	parts List[Rect] = column:layout$place(content:size(), [this.tabs:size(Constraints.loose(content:size())), Size(content.width, 0)]);
 	inner Input = rest:within(content);
 	inside Drawn();
 	old Int = this.tabs.chosen;
@@ -34,7 +34,7 @@ Drawn draw(this WidgetBook, size Size, input Input) mut {
 	this.pages.page = this.tabs.chosen;
 	if(~(old == this.tabs.chosen)) {
 		// The old page still shows while it slides away.
-		this.pages.content!focus(old, Int(0));
+		this.pages.content!focus(old, 0);
 	}
 	inside!add(parts[2], this.pages!draw(parts[2]:size(), inner:within(parts[2])));
 	d Drawn();
@@ -54,7 +54,7 @@ Unit focus(this WidgetBook, stop Int) mut {
 	open Int = this.tabs.chosen;
 	loop(this.pages.content:pageCount()) {
 		(page);
-		inner Int = Int(0);
+		inner Int(0);
 		if(page == open) {
 			inner = stop - 1;
 		}

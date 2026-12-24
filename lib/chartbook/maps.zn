@@ -17,14 +17,14 @@ type Maps = struct {
 
 Maps() => init{
 	hills = _map("Two hills", Series.heatmap(_grid(Float(x Float, y Float) => _hill(x - 0.8, y - 0.5) + 0.7 * _hill(x + 0.9, y + 0.6)), _side, _span, _span));
-	hillBar = ColorBar(ColorMap.dark, Range(Float(0), Float(1)));
-	waves = _map("Two waves", Series.heatmap(_grid(Float(x Float, y Float) => math$sin(x * 3.0) + math$cos(y * 2.5 + x)), _side, _span, _span):mapped(ColorMap.diverging):centered(Float(0)));
-	waveBar = ColorBar(ColorMap.diverging, Range(~Float(1), Float(1)));
+	hillBar = ColorBar(ColorMap.dark, Range(0.0, 1.0));
+	waves = _map("Two waves", Series.heatmap(_grid(Float(x Float, y Float) => math$sin(x * 3.0) + math$cos(y * 2.5 + x)), _side, _span, _span):mapped(ColorMap.diverging):centered(0.0));
+	waveBar = ColorBar(ColorMap.diverging, Range(~1.0, 1.0));
 }
 
 // The number of columns and rows, and the values of x and y that they cover.
 _side Int(48);
-_span Range(~Float(2), Float(2));
+_span Range(~2.0, 2.0);
 
 Float _hill(x Float, y Float) => math$exp(~(x * x + y * y) * 2.0);
 
@@ -43,7 +43,7 @@ List[Float] _grid(f [Float|Float, Float]) {
 }
 
 Plot[ChartStyle] _map(title String, series Series) {
-	plot Plot[ChartStyle] = Plot(List([series]));
+	plot Plot[ChartStyle] = Plot([series]);
 	plot.title = title;
 	return plot;
 }
@@ -52,8 +52,8 @@ Size size(this Maps, c Constraints) => c:fill();
 
 Drawn draw(this Maps, size Size, input Input) mut {
 	free Constraints = Constraints.loose(size);
-	row layout$Flex = layout$Flex.row(10, List([Float(1), Float(0), Float(1), Float(0)]));
-	parts List[Rect] = row:layout$place(size, List([Size(0, 0), this.hillBar:size(free), Size(0, 0), this.waveBar:size(free)]));
+	row layout$Flex = layout$Flex.row(10, [1.0, 0.0, 1.0, 0.0]);
+	parts List[Rect] = row:layout$place(size, [Size(0, 0), this.hillBar:size(free), Size(0, 0), this.waveBar:size(free)]);
 	d Drawn();
 	d!add(parts[1], this.hills!draw(parts[1]:size(), input:within(parts[1])));
 	this.hillBar!follow(this.hills, 1);

@@ -7,23 +7,23 @@ import plot$;
 
 gui$Size frame() => gui$Size(480, 300);
 
-gui$Input hover(at gui$Point) => gui$Input(at, List(gui$Event), Float(0), Float(0));
-gui$Input pressAt(at gui$Point, count Int) => gui$Input(at, List([gui$Event.press(gui$Click(at, gui$MouseButton.left, count))]), Float(0), Float(0));
-gui$Input moveTo(from gui$Point, to gui$Point) => gui$Input(from, List([gui$Event.motion(to)]), Float(0), Float(0));
-gui$Input releaseAt(at gui$Point) => gui$Input(at, List([gui$Event.release(gui$Click(at, gui$MouseButton.left))]), Float(0), Float(0));
-gui$Input wheelAt(at gui$Point, by Int) => gui$Input(at, List([gui$Event.wheel(gui$Point(gui$Px(Float(0)), gui$Px(Float(by))))]), Float(0), Float(0));
+gui$Input hover(at gui$Point) => gui$Input(at, List(gui$Event), 0.0, 0.0);
+gui$Input pressAt(at gui$Point, count Int) => gui$Input(at, [gui$Event.press(gui$Click(at, gui$MouseButton.left, count))], 0.0, 0.0);
+gui$Input moveTo(from gui$Point, to gui$Point) => gui$Input(from, [gui$Event.motion(to)], 0.0, 0.0);
+gui$Input releaseAt(at gui$Point) => gui$Input(at, [gui$Event.release(gui$Click(at, gui$MouseButton.left))], 0.0, 0.0);
+gui$Input wheelAt(at gui$Point, by Int) => gui$Input(at, [gui$Event.wheel(gui$Point(0, gui$Px(Float(by))))], 0.0, 0.0);
 
 // The user drags from one point to another.
 Unit pull(this Plot[ChartStyle], from gui$Point, to gui$Point) mut {
-	this!draw(frame(), pressAt(from, Int(1)));
+	this!draw(frame(), pressAt(from, 1));
 	this!draw(frame(), moveTo(from, to));
 	this!draw(frame(), releaseAt(to));
 	return Unit();
 }
 
 Plot[ChartStyle] ramp() {
-	xs List[Float] = table(Int(11), Float(i Float) => i - 1.0);
-	p Plot[ChartStyle] = Plot(List([Series.points(xs, xs):named("a"), Series.points(xs, table(Int(11), Float(i Float) => 11.0 - i)):named("b")]));
+	xs List[Float] = table(11, Float(i Float) => i - 1.0);
+	p Plot[ChartStyle] = Plot([Series.points(xs, xs):named("a"), Series.points(xs, table(11, Float(i Float) => 11.0 - i)):named("b")]);
 	p!draw(frame(), still());
 	return p;
 }
@@ -38,27 +38,27 @@ Float under(this Plot[ChartStyle], at gui$Point) mut {
 // width, so the comparisons allow a few pixels.
 Unit panning(this Checks) mut {
 	p Plot[ChartStyle] = ramp();
-	this!check(p.x.range == Range(Float(0), Float(10)), "the range covers the data");
+	this!check(p.x.range == Range(0.0, 10.0), "the range covers the data");
 	a gui$Point = gui$Point(200, 150);
 	b gui$Point = gui$Point(260, 120);
 	before Float = p!under(a);
 	p!pull(a, b);
-	this!check(math$abs(p!under(b) - before) < 0.2 and p.x.range.from < Float(0), "a drag keeps the value under the pointer");
-	this!check(p.y.range.from < ~Float(0.6), "a drag upwards moves the y-axis");
-	p!draw(frame(), pressAt(a, Int(2)));
+	this!check(math$abs(p!under(b) - before) < 0.2 and p.x.range.from < 0.0, "a drag keeps the value under the pointer");
+	this!check(p.y.range.from < ~0.6, "a drag upwards moves the y-axis");
+	p!draw(frame(), pressAt(a, 2));
 	p!draw(frame(), releaseAt(a));
-	this!check(p.x.range == Range(Float(0), Float(10)), "a double-click shows all the data");
+	this!check(p.x.range == Range(0.0, 10.0), "a double-click shows all the data");
 	before = p!under(b);
-	p!draw(frame(), wheelAt(b, ~Int(96)));
+	p!draw(frame(), wheelAt(b, ~96));
 	this!check(math$abs(p!under(b) - before) < 0.2 and p.x.range:span() < 8.0 and p.y.range:span() < 9.0, "the wheel zooms around the pointer");
-	p!draw(frame(), pressAt(a, Int(2)));
+	p!draw(frame(), pressAt(a, 2));
 	p!draw(frame(), releaseAt(a));
 	tall Float = p.y.range:span();
-	p!draw(frame(), wheelAt(gui$Point(200, 285), ~Int(48)));
+	p!draw(frame(), wheelAt(gui$Point(200, 285), ~48));
 	this!check(p.x.range:span() < 9.0 and p.y.range:span() == tall, "the wheel over the numbers of the x-axis zooms that axis");
 	p.movable = Bool(false);
 	kept Range = p.x.range;
-	p!draw(frame(), wheelAt(b, ~Int(96)));
+	p!draw(frame(), wheelAt(b, ~96));
 	p!pull(a, b);
 	this!check(p.x.range == kept, "a plot that is not movable keeps its range");
 	return Unit();
@@ -67,7 +67,7 @@ Unit panning(this Checks) mut {
 gui$Pixels seen(this Plot[ChartStyle], input gui$Input) mut {
 	d gui$Drawn = this!draw(frame(), input);
 	renderer gui$CpuRenderer();
-	return renderer:gui$render(d, frame(), Float(1));
+	return renderer:gui$render(d, frame(), 1.0);
 }
 
 Unit readouts(this Checks) mut {
@@ -75,11 +75,11 @@ Unit readouts(this Checks) mut {
 	p.series!push(Series.function(Float(x Float) => x * x / 10.0));
 	p!draw(frame(), still());
 	this!golden("readout", p!seen(hover(gui$Point(200, 150))));
-	h Plot[ChartStyle] = Plot(List([Series.heatmap(table(Int(20), Float(i Float) => i * 1.5), Int(5))]));
+	h Plot[ChartStyle] = Plot([Series.heatmap(table(20, Float(i Float) => i * 1.5), 5)]);
 	h!draw(frame(), still());
 	this!golden("readout-heatmap", h!seen(hover(gui$Point(400, 200))));
-	b Plot[ChartStyle] = Plot(List([Series.bars(List([Float(1), Float(3)])):named("x"), Series.bars(List([Float(2), Float(4)])):named("y")]));
-	b.x = Axis.categories("", List([String("first"), String("second")]));
+	b Plot[ChartStyle] = Plot([Series.bars([1.0, 3.0]):named("x"), Series.bars([2.0, 4.0]):named("y")]);
+	b.x = Axis.categories("", ["first", "second"]);
 	b!draw(frame(), still());
 	this!golden("readout-bars", b!seen(hover(gui$Point(350, 100))));
 	return Unit();
@@ -88,11 +88,11 @@ Unit readouts(this Checks) mut {
 Unit legends(this Checks) mut {
 	p Plot[ChartStyle] = ramp();
 	at gui$Point = gui$Point(20, 18);
-	p!draw(frame(), pressAt(at, Int(1)));
+	p!draw(frame(), pressAt(at, 1));
 	p!draw(frame(), releaseAt(at));
 	this!check(~p.series[1].shown and p.series[2].shown, "a click on a name hides its series");
 	this!golden("hidden", p!seen(still()));
-	p!draw(frame(), pressAt(at, Int(1)));
+	p!draw(frame(), pressAt(at, 1));
 	this!check(p.series[1].shown, "a second click shows the series again");
 	return Unit();
 }
@@ -101,11 +101,11 @@ Unit legends(this Checks) mut {
 Bool _keepsDrag(onUpper Bool) {
 	upper Plot[ChartStyle] = _growing();
 	lower Plot[ChartStyle] = _growing();
-	events List[gui$Input] = List([still(), still(), pressAt(gui$Point(200, 150), Int(1)), moveTo(gui$Point(200, 150), gui$Point(260, 150)), releaseAt(gui$Point(260, 150)), still()]);
+	events List[gui$Input] = List([still(), still(), pressAt(gui$Point(200, 150), 1), moveTo(gui$Point(200, 150), gui$Point(260, 150)), releaseAt(gui$Point(260, 150)), still()]);
 	in(events) {
 		(now);
-		upper.series[1]!push(Float(1));
-		lower.series[1]!push(Float(1));
+		upper.series[1]!push(1.0);
+		lower.series[1]!push(1.0);
 		above gui$Input = still();
 		below gui$Input = now;
 		if(onUpper) {
@@ -121,23 +121,23 @@ Bool _keepsDrag(onUpper Bool) {
 }
 
 Plot[ChartStyle] _growing() {
-	plot Plot[ChartStyle] = Plot(List([Series.samples(List(Int(20), Float(0)), Float(1), Float(20))]));
+	plot Plot[ChartStyle] = Plot([Series.samples(List(20, Float(0)), 1.0, 20.0)]);
 	plot.x.recent = Float(10);
 	return plot;
 }
 
 Unit links(this Checks) mut {
 	a Plot[ChartStyle] = ramp();
-	b Plot[ChartStyle] = Plot(List([Series.points(List([Float(5), Float(20)]), List([Float(0), Float(1)]))]));
+	b Plot[ChartStyle] = Plot([Series.points([5.0, 20.0], [0.0, 1.0])]);
 	loop(3) {
 		a!draw(frame(), still());
 		b!draw(frame(), still());
 		a!follow(b);
 		b!follow(a);
 	}
-	this!check(a.x.range == Range(Float(0), Float(20)) and b.x.range == a.x.range, "linked plots cover the data of both");
+	this!check(a.x.range == Range(0.0, 20.0) and b.x.range == a.x.range, "linked plots cover the data of both");
 	a!pull(gui$Point(200, 150), gui$Point(260, 150));
-	a!draw(frame(), wheelAt(gui$Point(200, 150), ~Int(48)));
+	a!draw(frame(), wheelAt(gui$Point(200, 150), ~48));
 	b!follow(a);
 	b!draw(frame(), still());
 	a!follow(b);
@@ -147,8 +147,8 @@ Unit links(this Checks) mut {
 	this!golden("linked-cursor", b!seen(still()));
 
 	// New data moves the range of the other plot in the frame of the user's drag.
-	this!check(_keepsDrag(Bool(true)), "the upper plot keeps a drag while data arrives");
-	this!check(_keepsDrag(Bool(false)), "the lower plot keeps a drag while data arrives");
+	this!check(_keepsDrag(true), "the upper plot keeps a drag while data arrives");
+	this!check(_keepsDrag(false), "the lower plot keeps a drag while data arrives");
 	return Unit();
 }
 
@@ -159,12 +159,12 @@ Unit selecting(this Checks) mut {
 	b gui$Point = gui$Point(200, 100);
 	right Float = p!under(a);
 	left Float = p!under(b);
-	p!draw(frame(), pressAt(a, Int(1)));
+	p!draw(frame(), pressAt(a, 1));
 	p!draw(frame(), moveTo(a, b));
 	this!check(p.selection.active and ~p.selected, "a selection shows while the user drags");
 	p!draw(frame(), releaseAt(b));
 	this!check(p.selected and math$abs(p.selection.x.from - left) < 0.0001 and math$abs(p.selection.x.to - right) < 0.0001, "a drag selects the values between its ends");
-	this!check(p.x.range == Range(Float(0), Float(10)), "a selection does not move the view");
+	this!check(p.x.range == Range(0.0, 10.0), "a selection does not move the view");
 	this!golden("selection", p!seen(still()));
 	p.selecting = Selecting.range;
 	p!pull(a, a);
@@ -174,26 +174,26 @@ Unit selecting(this Checks) mut {
 
 Unit dragging(this Checks) mut {
 	p Plot[ChartStyle] = ramp();
-	p.annotations!push(Annotation.vertical(Float(5), "limit"):movedByUser());
+	p.annotations!push(Annotation.vertical(5.0, "limit"):movedByUser());
 	p.series[2].draggable = Bool(true);
 	p!draw(frame(), still());
 	// The line stands in the middle of the x-range.
-	at Float = Float(0);
+	at Float(0);
 	loop(480) {
 		(i);
-		x Float = p!under(gui$Point(gui$Px(Float(i)), gui$Px(Float(110))));
-		if(p.hovered and x < Float(5)) {
+		x Float = p!under(gui$Point(gui$Px(Float(i)), 110));
+		if(p.hovered and x < 5.0) {
 			at = Float(i);
 		}
 	}
-	from gui$Point = gui$Point(gui$Px(at), gui$Px(Float(110)));
-	to gui$Point = gui$Point(gui$Px(at + 80.0), gui$Px(Float(110)));
+	from gui$Point = gui$Point(gui$Px(at), 110);
+	to gui$Point = gui$Point(gui$Px(at + 80.0), 110);
 	goal Float = p!under(to);
-	p!draw(frame(), pressAt(from, Int(1)));
+	p!draw(frame(), pressAt(from, 1));
 	p!draw(frame(), moveTo(from, to));
 	this!check(p.dragged == 1 and math$abs(p.annotations[1].at - goal) < 0.0001, "the user moves a line");
 	p!draw(frame(), releaseAt(to));
-	this!check(p.dragged == 0 and p.x.range == Range(Float(0), Float(10)), "a moved line leaves the view alone");
+	this!check(p.dragged == 0 and p.x.range == Range(0.0, 10.0), "a moved line leaves the view alone");
 	// The first point of `b` stands at the left edge, at the value 10.
 	corner gui$Point = gui$Point(0, 0);
 	p.movable = Bool(false);
@@ -203,21 +203,21 @@ Unit dragging(this Checks) mut {
 			(y);
 			guard(p.edited == 2);
 			corner = gui$Point(gui$Px(Float(x)), gui$Px(Float(y)));
-			p!draw(frame(), pressAt(corner, Int(1)));
+			p!draw(frame(), pressAt(corner, 1));
 			p!draw(frame(), moveTo(corner, corner + gui$Point(30, 40)));
 			if(~(p.edited == 2)) {
 				p!draw(frame(), releaseAt(corner));
 			}
 		}
 	}
-	this!check(p.edited == 2 and p.point == 1 and p.series[2]:y(Int(1)) < Float(10), "the user moves a point");
+	this!check(p.edited == 2 and p.point == 1 and p.series[2]:y(1) < 10.0, "the user moves a point");
 	return Unit();
 }
 
 Unit live(this Checks) mut {
 	s Series = Series.points(List(Datum));
 	s.keep = Int(100);
-	p Plot[ChartStyle] = Plot(List([s]));
+	p Plot[ChartStyle] = Plot([s]);
 	this!golden("empty", p!seen(still()));
 	p.x.recent = Float(10);
 	loop(300) {
@@ -226,7 +226,7 @@ Unit live(this Checks) mut {
 	}
 	p!draw(frame(), still());
 	this!check(math$abs(p.x.range.to - 30.0) < 0.0001 and math$abs(p.x.range:span() - 10.0) < 0.0001, "the axis follows the newest sample");
-	this!check(~(p:png(frame(), Float(2)):isEmpty()), "a plot writes a PNG file");
+	this!check(~(p:png(frame(), 2.0):isEmpty()), "a plot writes a PNG file");
 	return Unit();
 }
 
@@ -234,14 +234,14 @@ Unit live(this Checks) mut {
 // outside of what the GPU places.
 Unit oddData(this Checks) mut {
 	none List[Float] = List(Float);
-	one List[Float] = List([Float(3)]);
+	one List[Float] = List([3.0], Float);
 	gaps List[Float] = List([missing, missing, missing]);
-	huge List[Float] = List([Float(1) / Float(0), Float(5), ~_million() * _million() * _million()]);
+	huge List[Float] = List([Float(1) / 0.0, Float(5), ~_million() * _million() * _million()]);
 	in(List([none, one, gaps, huge])) {
 		(v);
-		in(List([Series.points(v, v):marked(Marker.cross):filledTo(Float(0)), Series.samples(v):stepped(), Series.bars(v), Series.bars(v, v), Series.histogram(v), Series.heatmap(v, Int(2)), Series.boxes(List([v])), Series.band(v, v, v), Series.errors(v, v, v)])) {
+		in(List([Series.points(v, v):marked(Marker.cross):filledTo(0.0), Series.samples(v):stepped(), Series.bars(v), Series.bars(v, v), Series.histogram(v), Series.heatmap(v, 2), Series.boxes(List([v])), Series.band(v, v, v), Series.errors(v, v, v)])) {
 			(s);
-			p Plot[ChartStyle] = Plot(List([s, s:onRight()]));
+			p Plot[ChartStyle] = Plot([s, s:onRight()]);
 			this!check(p!draws(), "a plot of odd data draws");
 			p.x = Axis.logarithmic("");
 			p.y = Axis.logarithmic("");
@@ -252,25 +252,25 @@ Unit oddData(this Checks) mut {
 		spark.bars = Bool(true);
 		spark!draw(gui$Size(96, 24), still());
 	}
-	pie Pie[ChartStyle] = Pie(List([Slice("a", missing), Slice("b", Float(~3))]));
+	pie Pie[ChartStyle] = Pie([Slice("a", missing), Slice("b", ~3.0)]);
 	pie!draw(frame(), hover(gui$Point(100, 100)));
-	whole Pie[ChartStyle] = Pie(List([Slice("a", Float(3))]));
+	whole Pie[ChartStyle] = Pie([Slice("a", 3.0)]);
 	whole!draw(frame(), hover(gui$Point(100, 100)));
 	this!check(pie.hovered == 0 and whole.hovered == 1, "a pie without a share has no wedge");
-	whole!draw(frame(), pressAt(gui$Point(100, 100), Int(1)));
+	whole!draw(frame(), pressAt(gui$Point(100, 100), 1));
 	pressed Bool = whole.pressed;
 	whole.slices = List(Slice);
 	whole!draw(frame(), still());
 	this!check(pressed and ~whole.pressed, "a pie without a wedge is not pressed");
-	xs List[Float] = table(Int(9), Float(i Float) => i);
-	back List[Float] = table(Int(9), Float(i Float) => 10.0 - i);
-	rising Plot[ChartStyle] = Plot(List([Series.points(xs, xs):filledTo(Float(0))]));
-	falling Plot[ChartStyle] = Plot(List([Series.points(back, back):filledTo(Float(0))]));
+	xs List[Float] = table(9, Float(i Float) => i);
+	back List[Float] = table(9, Float(i Float) => 10.0 - i);
+	rising Plot[ChartStyle] = Plot([Series.points(xs, xs):filledTo(0.0)]);
+	falling Plot[ChartStyle] = Plot([Series.points(back, back):filledTo(0.0)]);
 	this!check(partsOf(rising) == partsOf(falling), "an area over falling x coordinates has every strip");
-	shaded Plot[ChartStyle] = Plot(List([Series.points(xs, xs)]));
+	shaded Plot[ChartStyle] = Plot([Series.points(xs, xs)]);
 	shaded.x = Axis.logarithmic("");
 	shaded.y = Axis.logarithmic("");
-	shaded.annotations = List([Annotation.columns(Range(~Float(1), Float(3)), "low"), Annotation.rows(Range(~Float(1), Float(3)), "low")]);
+	shaded.annotations = List([Annotation.columns(Range(~1.0, 3.0), "low"), Annotation.rows(Range(~1.0, 3.0), "low")]);
 	this!check(shaded!draws(), "a coloured range from a negative value draws on a logarithmic axis");
 	return Unit();
 }
@@ -281,8 +281,8 @@ Float _million() => Float(1000000.0);
 Bool draws(this Plot[ChartStyle]) mut {
 	this!draw(frame(), still());
 	d gui$Drawn = this!draw(frame(), hover(gui$Point(240, 150)));
-	near Bool = Bool(true);
-	in(d:gui$primitives(Float(1))) {
+	near Bool(true);
+	in(d:gui$primitives(1.0)) {
 		(p);
 		near = near and _near(p.x0) and _near(p.y0) and _near(p.x1) and _near(p.y1);
 	}
@@ -291,4 +291,4 @@ Bool draws(this Plot[ChartStyle]) mut {
 	return near;
 }
 
-Bool _near(v Float) => ~Float(200) < v and v < 700.0;
+Bool _near(v Float) => ~200.0 < v and v < 700.0;

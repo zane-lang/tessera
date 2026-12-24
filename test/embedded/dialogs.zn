@@ -20,7 +20,7 @@ String ask(this Dialogs, query gui$FileQuery, size gui$Size) mut {
 	d gui$Drawn = scene(size);
 	d!gui$askForFiles(query);
 	this._editor!draw(d);
-	request String = String("");
+	request String("");
 	loop(100) {
 		if(request == "") {
 			request = String(this._host!_portalAsked());
@@ -32,10 +32,10 @@ String ask(this Dialogs, query gui$FileQuery, size gui$Size) mut {
 
 /// The next events of the view, for which it runs frames up to two seconds.
 String next(this Dialogs) mut {
-	log String = String("");
+	log String("");
 	loop(200) {
 		if(log == "") {
-			in(this._editor.view!desktop$input(Float(4)).events) {
+			in(this._editor.view!desktop$input(4.0).events) {
 				(e);
 				log = log + told(e);
 			}
@@ -46,7 +46,7 @@ String next(this Dialogs) mut {
 }
 
 Unit run(this Dialogs, size gui$Size) mut {
-	audio List[gui$FileFilter] = List([gui$FileFilter("Audio", List([String(".wav"), String(".aif2")])), gui$FileFilter("All files", List(String))]);
+	audio List[gui$FileFilter] = List([gui$FileFilter("Audio", [".wav", ".aif2"]), gui$FileFilter("All files", List(String))]);
 	query gui$FileQuery = gui$FileQuery.openMany(audio);
 	query.title = String("Load samples");
 	query.folder = String("/music");
@@ -54,7 +54,7 @@ Unit run(this Dialogs, size gui$Size) mut {
 	log String = this!ask(query, size);
 	this._checks!check(log == "OpenFile x11 Load samples ((multiple (1 ) ) (filters (((Audio ((0 *.[wW][aA][vV] ) (0 *.[aA][iI][fF]2 ) ) ) (All files ((0 * ) ) ) ) ) ) (current_folder ((/music$) ) ) ) ", "a dialog for many files, not '" + log + "'");
 	view Int = this._editor!child();
-	this._host!button(view, Int(5), Int(5), Bool(true));
+	this._host!button(view, 5, 5, true);
 	this._host!_portalAnswer(_short(0), String("file:///a%20b.wav\nfile:///%C3%B6.wav"));
 	log = this!next();
 	this._checks!check(log == "picked /a b.wav,/ö.wav", "the picked files arrive without the press before them, not '" + log + "'");
@@ -71,7 +71,7 @@ Unit run(this Dialogs, size gui$Size) mut {
 	log = this!next();
 	this._checks!check(log == "picked ", "the new view ends the wait for the old dialog, not '" + log + "'");
 	this._host!raise(this._editor.parent);
-	this._checks!check(this._editor!shows(size, Float(1.5), 150, 120), "the new view draws");
+	this._checks!check(this._editor!shows(size, 1.5, 150, 120), "the new view draws");
 
 	log = this!ask(gui$FileQuery.folder(), size);
 	this._checks!check(log == "OpenFile x11  ((directory (1 ) ) ) ", "a dialog for a folder, not '" + log + "'");

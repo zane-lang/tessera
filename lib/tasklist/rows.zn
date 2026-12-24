@@ -15,15 +15,15 @@ Task(title String, done Bool) => init{ check = Checkbox(title, done); remove = R
 
 Drawn draw(this Task, size Size, input Input) mut {
 	// The row leaves 4 logical pixels free below it, between it and the next.
-	card Rect = Rect(0, 0, size.width, size.height - Px(Float(4)));
+	card Rect = Rect(0, 0, size.width, size.height - 4);
 	free Constraints = Constraints.loose(card:size());
-	sizes List[Size] = List([Size(Px(Float(0)), this.check:size(free).height), this.remove:size(free)]);
-	row layout$Flex = layout$Flex.row(8, List([Float(1), Float(0)]), layout$Align.center);
+	sizes List[Size] = List([Size(0, this.check:size(free).height), this.remove:size(free)]);
+	row layout$Flex = layout$Flex.row(8, [1.0, 0.0], layout$Align.center);
 	inside Rect = layout$Inset(Insets(12, 0)):layout$place(card:size(), card:size());
 	cells List[Rect] = row:layout$place(inside:size(), sizes);
 	inner Input = input:within(inside);
 	check Drawn = this.check!draw(cells[1]:size(), inner:within(cells[1]));
-	opacity Float = Float(1);
+	opacity Float(1);
 	if(this.check.on) {
 		opacity = Float(0.55);
 	}
@@ -59,7 +59,7 @@ Drawn draw(this RemoveButton, size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
 	this._click!update(r, input);
 	this.clicked = this._click.clicked;
-	opacity Float = Float(0.4);
+	opacity Float(0.4);
 	if(this._click.hovered) {
 		opacity = Float(1);
 	}
@@ -79,7 +79,7 @@ type TaskRows = struct {
 	_marked Int;
 }
 
-TaskRows(tasks List[Task]) => init{ tasks; _shown = List(Int); _marked = Int(0); }
+TaskRows(tasks @concepts$Array[Task, n @concepts$Int]) => init{ tasks = List(tasks); _shown = List(Int); _marked = Int(0); }
 
 Int rowCount(this TaskRows) => this._shown:size();
 

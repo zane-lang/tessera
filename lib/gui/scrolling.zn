@@ -23,8 +23,8 @@ type ScrollBar[S TrackStyle] = struct {
 	_to Px;
 }
 
-ScrollBar[S](style S TrackStyle, vertical Bool) => init{ offset = Px(Float(0)); view = Px(Float(0)); content = Px(Float(0)); vertical; style; _drag = Draggable(); _exact = Px(Float(0)); _waits = Bool(false); _from = Px(Float(0)); _to = Px(Float(0)); }
-ScrollBar[DefaultStyle]() => ScrollBar(DefaultStyle(), Bool(true));
+ScrollBar[S](style S TrackStyle, vertical Bool) => init{ offset = Px(0); view = Px(0); content = Px(0); vertical; style; _drag = Draggable(); _exact = Px(0); _waits = Bool(false); _from = Px(0); _to = Px(0); }
+ScrollBar[DefaultStyle]() => ScrollBar(DefaultStyle(), true);
 
 /// Whether the content's length exceeds the view's.
 Bool overflows(this ScrollBar[S TrackStyle]) => this.view < this.content;
@@ -33,27 +33,27 @@ Bool overflows(this ScrollBar[S TrackStyle]) => this.view < this.content;
 Unit measure(this ScrollBar[S TrackStyle], view Px, content Px) mut {
 	this.view = view;
 	this.content = content;
-	waits Bool = this._waits and Px(Float(0)) < view;
+	waits Bool = this._waits and 0 < view;
 	if(waits) {
 		from Px = this._from;
 		to Px = this._to;
 		this._waits = Bool(false);
 		this!reveal(from, to);
 	}
-	return this!scroll(Px(Float(0)));
+	return this!scroll(0);
 }
 
 /// Moves the offset by `by`, up to an end of the content.
 Unit scroll(this ScrollBar[S TrackStyle], by Px) mut {
-	last Px = _larger(Px(Float(0)), this.content - this.view);
-	this.offset = _smaller(last, _larger(Px(Float(0)), this.offset + by));
+	last Px = _larger(0, this.content - this.view);
+	this.offset = _smaller(last, _larger(0, this.offset + by));
 	return Unit();
 }
 
 /// Scrolls by the least distance that shows the content between `from` and
 /// `to`.
 Unit reveal(this ScrollBar[S TrackStyle], from Px, to Px) mut {
-	if(~(Px(Float(0)) < this.view)) {
+	if(~(0 < this.view)) {
 		this._waits = Bool(true);
 		this._from = from;
 		this._to = to;
@@ -71,9 +71,9 @@ Unit reveal(this ScrollBar[S TrackStyle], from Px, to Px) mut {
 /// 10 logical pixels wide, and as long as the space.
 Size size(this ScrollBar[S TrackStyle], c Constraints) {
 	if(this.vertical) {
-		return c:fit(Size(Px(Float(10)), c:fill().height));
+		return c:fit(Size(10, c:fill().height));
 	}
-	return c:fit(Size(c:fill().width, Px(Float(10))));
+	return c:fit(Size(c:fill().width, 10));
 }
 
 /// Draws the thumb alone, because the bar lies over the content. A drag moves the
@@ -92,7 +92,7 @@ Drawn draw(this ScrollBar[S TrackStyle], size Size, input Input) mut {
 		extent = size.height;
 		across = size.width;
 	}
-	thumb Px = _smaller(extent, _larger(Px(Float(24)), extent * (this.view / this.content)));
+	thumb Px = _smaller(extent, _larger(24, extent * (this.view / this.content)));
 	free Px = extent - thumb;
 	last Px = this.content - this.view;
 	this._drag!update(r, input);
@@ -114,23 +114,23 @@ Drawn draw(this ScrollBar[S TrackStyle], size Size, input Input) mut {
 		}
 		this._exact = this.offset;
 	}
-	if((started or this._drag.dragging or this._drag.ended) and Px(Float(0)) < free) {
+	if((started or this._drag.dragging or this._drag.ended) and 0 < free) {
 		exact Px = this._exact + last * (moved / free);
 		this._exact = exact;
-		this.offset = _smaller(last, _larger(Px(Float(0)), exact));
+		this.offset = _smaller(last, _larger(0, exact));
 	}
 	start = free * (this.offset / last);
 	state State{ hovered = input:over(r); held = this._drag.dragging; }
-	width Px = _larger(Px(Float(0)), across - Px(Float(4)));
-	shown Rect = Rect(start, Px(Float(2)), thumb, width);
+	width Px = _larger(0, across - 4);
+	shown Rect = Rect(start, 2, thumb, width);
 	if(this.vertical) {
-		shown = Rect(Px(Float(2)), start, width, thumb);
+		shown = Rect(2, start, width, thumb);
 	}
-	opacity Float = Float(0.45);
+	opacity Float(0.45);
 	if(state.hovered or state.held) {
 		opacity = Float(0.8);
 	}
-	d!rect(shown, Radii(width / Float(2)), this.style:thumb(state):fade(opacity));
+	d!rect(shown, Radii(width / 2.0), this.style:thumb(state):fade(opacity));
 	return d;
 }
 
@@ -146,7 +146,7 @@ type Scroll[W Widget, S TrackStyle] = struct {
 }
 
 /// A window that scrolls up and down, whose child is as wide as the window.
-Scroll[W, S](content W Widget, style S TrackStyle) => init{ content; horizontal = Bool(false); vertical = Bool(true); _across = ScrollBar(style, Bool(false)); _down = ScrollBar(style, Bool(true)); }
+Scroll[W, S](content W Widget, style S TrackStyle) => init{ content; horizontal = Bool(false); vertical = Bool(true); _across = ScrollBar(style, false); _down = ScrollBar(style, true); }
 Scroll[W, DefaultStyle](content W Widget) => Scroll(content, DefaultStyle());
 
 /// How far the child has scrolled.
@@ -180,7 +180,7 @@ Drawn draw(this Scroll[W Widget, S TrackStyle], size Size, input Input) mut {
 	whole Size = Size(_larger(size.width, wanted.width), _larger(size.height, wanted.height));
 	this._across!measure(size.width, whole.width);
 	this._down!measure(size.height, whole.height);
-	bar Px = Px(Float(10));
+	bar Px(10);
 	right Rect = Rect(size.width - bar, 0, bar, size.height);
 	bottom Rect = Rect(0, size.height - bar, size.width, bar);
 	if(this._down:overflows()) {
@@ -199,7 +199,7 @@ Drawn draw(this Scroll[W Widget, S TrackStyle], size Size, input Input) mut {
 	if(input:over(view) and ~inner) {
 		by Point = input:scrolled();
 		if(input:modifiers().shift) {
-			by = Point(by.x + by.y, Px(Float(0)));
+			by = Point(by.x + by.y, 0);
 		}
 		this._across!scroll(by.x);
 		this._down!scroll(by.y);
@@ -230,7 +230,7 @@ type VirtualList[P RowSet, S TrackStyle] = struct {
 	bar ScrollBar[S];
 }
 
-VirtualList[P, S](rows P RowSet, rowHeight Px, style S TrackStyle) => init{ rows; rowHeight; bar = ScrollBar(style, Bool(true)); }
+VirtualList[P, S](rows P RowSet, rowHeight Px, style S TrackStyle) => init{ rows; rowHeight; bar = ScrollBar(style, true); }
 VirtualList[P, DefaultStyle](rows P RowSet, rowHeight Px) => VirtualList(rows, rowHeight, DefaultStyle());
 
 /// Scrolls by the least distance that shows the row number `row`.
@@ -254,8 +254,8 @@ Drawn draw(this VirtualList[P RowSet, S TrackStyle], size Size, input Input) mut
 	range _Rows = _visible(this.bar, height, this.rows:rowCount());
 	loop(range.first, range.last) {
 		(i);
-		r Rect = Rect(Px(Float(0)), height * Float(i - 1) - this.bar.offset, size.width, height);
-		from Rect = Rect(Px(Float(0)), height * Float(i - 1) - seen, size.width, height);
+		r Rect = Rect(0, height * Float(i - 1) - this.bar.offset, size.width, height);
+		from Rect = Rect(0, height * Float(i - 1) - seen, size.width, height);
 		d!add(r, this.rows!drawRow(i, r:size(), left:within(from)));
 	}
 	return _barred(d, bar);
@@ -270,8 +270,8 @@ type _Rows = struct {
 _Rows(first Int, last Int) => init{ first; last; }
 
 _Rows _visible(bar ScrollBar[S TrackStyle], height Px, count Int) {
-	if(~(Px(Float(0)) < height)) {
-		return _Rows(Int(1), Int(0));
+	if(~(0 < height)) {
+		return _Rows(1, 0);
 	}
 	first Int = Int.truncate(math$floor(bar.offset / height)) + 1;
 	shown Float = math$ceil((bar.offset + bar.view) / height);
@@ -284,7 +284,7 @@ _Rows _visible(bar ScrollBar[S TrackStyle], height Px, count Int) {
 // The events that the bar at the right of a container leaves to the rows.
 Input _besideBar(bar ScrollBar[S TrackStyle], input Input, size Size) {
 	if(bar:overflows()) {
-		return input:outside(Rect(size.width - Px(Float(10)), 0, 10, size.height));
+		return input:outside(Rect(size.width - 10, 0, 10, size.height));
 	}
 	return input;
 }
@@ -292,7 +292,7 @@ Input _besideBar(bar ScrollBar[S TrackStyle], input Input, size Size) {
 // Scrolls a container of the size `size` by the wheel, and draws the bar at its
 // right.
 Drawn _drawBeside(this ScrollBar[S TrackStyle], size Size, input Input) mut {
-	r Rect = Rect(size.width - Px(Float(10)), 0, 10, size.height);
+	r Rect = Rect(size.width - 10, 0, 10, size.height);
 	d Drawn();
 	if(this:overflows()) {
 		d!scrolls(Rect(0, 0, size));
@@ -397,7 +397,7 @@ Drawn draw(this Zoom[W Widget], size Size, input Input) mut {
 	child Drawn = this.content!draw(whole, input:inside(view):within(r):scaled(scale));
 	inner Bool = child:scrollsAt((input:pointer() + ~origin) / scale);
 	wheel Float = input:scrolled().y.value;
-	if(input:over(view) and ~inner and ~(wheel == Float(0))) {
+	if(input:over(view) and ~inner and ~(wheel == 0.0)) {
 		// One notch of a wheel zooms by a fifth.
 		this!zoom(math$exp(~wheel / 48.0 * 0.18), input:pointer());
 	}
@@ -406,6 +406,6 @@ Drawn draw(this Zoom[W Widget], size Size, input Input) mut {
 	if(this._panning) {
 		d!cursor(view, Cursor.allWays);
 	}
-	d!add(Rect(this.offset, whole.width * this.scale, whole.height * this.scale), child, Float(1), this.scale);
+	d!add(Rect(this.offset, whole.width * this.scale, whole.height * this.scale), child, 1.0, this.scale);
 	return d;
 }

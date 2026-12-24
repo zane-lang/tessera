@@ -93,7 +93,7 @@ Int _difference(a gui$Pixels, b gui$Pixels) {
 	if(~(a.width == b.width) or ~(a.height == b.height)) {
 		return Int(256);
 	}
-	worst Int = Int(0);
+	worst Int(0);
 	loop(a.rgba:size()) {
 		(i);
 		worst = math$max(worst, math$abs(Int(a.rgba[i]) - Int(b.rgba[i])));

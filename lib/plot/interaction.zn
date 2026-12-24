@@ -21,7 +21,7 @@ Unit _react(this Plot[S PlotStyle], size Size, input Input) mut {
 	if(this.hovered) {
 		this.cursor = this.x:value(at.x / field.width);
 	}
-	pressed Bool = Bool(false);
+	pressed Bool(false);
 	in(this._names) {
 		(name);
 		if(input:pressedIn(name.rect)) {
@@ -43,7 +43,7 @@ Unit _react(this Plot[S PlotStyle], size Size, input Input) mut {
 		this._mode = _Mode.idle;
 	}
 	turned Float = input:scrolled().y.value;
-	if(this.movable and input:over(Rect(0, 0, size)) and ~(turned == Float(0))) {
+	if(this.movable and input:over(Rect(0, 0, size)) and ~(turned == 0.0)) {
 		// The same speed as the wheel over a `gui$Zoom`.
 		factor Float = math$exp(turned / 48.0 * 0.18);
 		mode _Mode = this:_modeAt(at);
@@ -51,10 +51,10 @@ Unit _react(this Plot[S PlotStyle], size Size, input Input) mut {
 			this.x!_zoom(at.x / field.width, factor);
 		}
 		if(mode == _Mode.moving or mode == _Mode.movingY) {
-			this.y!_zoom(Float(1) - at.y / field.height, factor);
+			this.y!_zoom(1.0 - at.y / field.height, factor);
 		}
 		if(mode == _Mode.moving or mode == _Mode.movingRight) {
-			this.right!_zoom(Float(1) - at.y / field.height, factor);
+			this.right!_zoom(1.0 - at.y / field.height, factor);
 		}
 	}
 	return Unit();
@@ -85,7 +85,7 @@ _Mode _modeAt(this Plot[S PlotStyle], p Point) {
 
 // The number of the annotation at `p` that the user may move, or 0.
 Int _annotationAt(this Plot[S PlotStyle], p Point) {
-	found Int = Int(0);
+	found Int(0);
 	loop(this.annotations:size()) {
 		(i);
 		if(this.annotations[i].draggable and this.annotations[i]:_touches(p, this.x, this:_axisOf(this.annotations[i].right), this._field:size())) {
@@ -107,7 +107,7 @@ _Hit(series Int, point Int, distance Float) => init{ series; point; distance; }
 // The nearest point at most `reach` pixels from `p`, of the series that the user may
 // edit, or of those that draw markers without a line.
 _Hit _hitAt(this Plot[S PlotStyle], p Point, reach Float, edits Bool) {
-	best _Hit(Int(0), Int(0), reach);
+	best _Hit(0, 0, reach);
 	loop(this.series:size()) {
 		(i);
 		looks Bool = this.series[i].draggable;
@@ -133,7 +133,7 @@ Bool _isGrabbable(this Plot[S PlotStyle], p Point) {
 	if(~this.hovered) {
 		return Bool(false);
 	}
-	return 0 < this:_annotationAt(p) or 0 < this:_hitAt(p, Float(10), Bool(true)).series;
+	return 0 < this:_annotationAt(p) or 0 < this:_hitAt(p, 10.0, true).series;
 }
 
 // Begins a drag at `p`.
@@ -159,9 +159,9 @@ Unit _grab(this Plot[S PlotStyle], p Point) mut {
 	if(~(this.selecting == Selecting.none)) {
 		this._mode = _Mode.choosing;
 		this._fromX = this.x:value(_clamp(p.x / this._field.width));
-		this._fromY = this.y:value(_clamp(Float(1) - p.y / this._field.height));
+		this._fromY = this.y:value(_clamp(1.0 - p.y / this._field.height));
 	}
-	hit _Hit = this:_hitAt(p, Float(10), Bool(true));
+	hit _Hit = this:_hitAt(p, 10.0, true);
 	if(0 < hit.series) {
 		this._mode = _Mode.point;
 		this._held = hit.series;
@@ -190,8 +190,8 @@ Unit _drag(this Plot[S PlotStyle], p Point) mut {
 	byX Float = this._drag.moved.x / field.width;
 	byY Float = ~(this._drag.moved.y / field.height);
 	across Float = p.x / field.width;
-	up Float = Float(1) - p.y / field.height;
-	moves Bool = ~(byX == Float(0)) or ~(byY == Float(0));
+	up Float = 1.0 - p.y / field.height;
+	moves Bool = ~(byX == 0.0) or ~(byY == 0.0);
 	if(mode == _Mode.choosing) {
 		return this!_choose(p);
 	}
@@ -218,13 +218,13 @@ Unit _drag(this Plot[S PlotStyle], p Point) mut {
 	if(~this.movable) {
 		return Unit();
 	}
-	if((mode == _Mode.moving or mode == _Mode.movingX) and ~(byX == Float(0))) {
+	if((mode == _Mode.moving or mode == _Mode.movingX) and ~(byX == 0.0)) {
 		this.x!_pan(byX);
 	}
-	if((mode == _Mode.moving or mode == _Mode.movingY) and ~(byY == Float(0))) {
+	if((mode == _Mode.moving or mode == _Mode.movingY) and ~(byY == 0.0)) {
 		this.y!_pan(byY);
 	}
-	if((mode == _Mode.moving or mode == _Mode.movingRight) and ~(byY == Float(0))) {
+	if((mode == _Mode.moving or mode == _Mode.movingRight) and ~(byY == 0.0)) {
 		this.right!_pan(byY);
 	}
 	return Unit();
@@ -234,7 +234,7 @@ Unit _drag(this Plot[S PlotStyle], p Point) mut {
 Unit _choose(this Plot[S PlotStyle], p Point) mut {
 	size Size = this._field:size();
 	x Float = this.x:value(_clamp(p.x / size.width));
-	y Float = this.y:value(_clamp(Float(1) - p.y / size.height));
+	y Float = this.y:value(_clamp(1.0 - p.y / size.height));
 	from Point = _place(this.x, this.y, size, this._fromX, this._fromY);
 	chosen Selection();
 	chosen.x = Range(math$min(x, this._fromX), math$max(x, this._fromX));
@@ -269,7 +269,7 @@ Int _nearest(this Series, x Axis, at Float) {
 	if(count == 0) {
 		return Int(0);
 	}
-	low Int = _within(this:_before(at), Int(1), count);
+	low Int = _within(this:_before(at), 1, count);
 	high Int = math$min(low + 1, count);
 	place Float = x:position(at);
 	if(math$abs(x:position(this:x(high)) - place) < math$abs(x:position(this:x(low)) - place)) {
@@ -299,7 +299,7 @@ Drawn _readout(this Plot[S PlotStyle], size Size, pointer Point) {
 	readings List[_Reading] = List(_Reading);
 	heading String("");
 	if(this.hovered) {
-		hit _Hit = this:_hitAt(p, Float(12), Bool(false));
+		hit _Hit = this:_hitAt(p, 12.0, false);
 		if(0 < hit.series) {
 			x Float = this.series[hit.series]:x(hit.point);
 			y Axis = this:_axisOf(this.series[hit.series].right);
@@ -310,7 +310,7 @@ Drawn _readout(this Plot[S PlotStyle], size Size, pointer Point) {
 		loop(this.series:size()) {
 			(i);
 			guard(0 < hit.series or ~this.series[i].shown or ~(this.series[i]._kind == _Kind.cells));
-			cell Int = this.series[i]:_cellUnder(at, this:_axisOf(this.series[i].right):value(Float(1) - p.y / field.height));
+			cell Int = this.series[i]:_cellUnder(at, this:_axisOf(this.series[i].right):value(1.0 - p.y / field.height));
 			guard(cell == 0);
 			heading = this.x:text(this.series[i]:x(cell)) + ", " + this:_axisOf(this.series[i].right):text(this.series[i]:_row(cell));
 			map ColorMap = this:_mapOf(i);
@@ -335,13 +335,13 @@ Drawn _readout(this Plot[S PlotStyle], size Size, pointer Point) {
 	}
 	marks Drawn();
 	// The line would hide in the middle of a bar.
-	along Bool = Bool(false);
+	along Bool(false);
 	in(readings) {
 		(r);
 		along = along or ~(this.series[r.series]._kind == _Kind.bars or this.series[r.series]._kind == _Kind.boxes);
 	}
 	if(lined and along) {
-		marks!rect(Rect(place - Px(Float(0.5)), 0, 1, field.height), this.style:ink(State{}):fade(Float(0.5)));
+		marks!rect(Rect(place - 0.5, 0, 1, field.height), this.style:ink(State{}):fade(0.5));
 	}
 	in(readings) {
 		(r);
@@ -357,11 +357,11 @@ Drawn _readout(this Plot[S PlotStyle], size Size, pointer Point) {
 	}
 	panel Drawn = this:_panel(heading, readings);
 	extent Size = this:_panelSize(heading, readings);
-	x Px = anchor.x + Px(Float(14));
+	x Px = anchor.x + 14;
 	if(size.width < x + extent.width) {
-		x = _larger(_none(), anchor.x - Px(Float(14)) - extent.width);
+		x = _larger(_none(), anchor.x - 14 - extent.width);
 	}
-	y Px = _larger(_none(), _smaller(anchor.y + Px(Float(10)), size.height - extent.height));
+	y Px = _larger(_none(), _smaller(anchor.y + 10, size.height - extent.height));
 	box Box = this.style:note();
 	d!box(Rect(Point(x, y), extent), box);
 	d!add(Rect(Point(x, y), extent), panel);
@@ -372,7 +372,7 @@ String _valueText(v Float, range Range) {
 	if(~_finite(v)) {
 		return String("-");
 	}
-	step Float = _power(_magnitude(math$max(range:span() / 500.0, _power(~Int(300)))));
+	step Float = _power(_magnitude(math$max(range:span() / 500.0, _power(~300))));
 	return _trimmed(_number(v, step, math$abs(v)));
 }
 
@@ -392,7 +392,7 @@ Int _cellUnder(this Series, x Float, y Float) {
 // The x coordinate of the nearest point to `at` among the series, or `at` when only
 // functions show.
 Float _snapped(this Plot[S PlotStyle], at Float) {
-	best Float = Float(1) / Float(0);
+	best Float = Float(1) / 0.0;
 	found Float = at;
 	loop(this.series:size()) {
 		(i);
@@ -458,8 +458,8 @@ Size _panelSize(this Plot[S PlotStyle], heading String, readings List[_Reading])
 	content Size = Size(run.size.width, run.lineHeight);
 	in(readings) {
 		(r);
-		width Px = Px(Float(32)) + this.style:text(this.series[r.series].name, unbounded).size.width + this.style:text(r.text, unbounded).size.width;
-		content = Size(_larger(content.width, width), content.height + run.lineHeight + Px(Float(2)));
+		width Px = 32 + this.style:text(this.series[r.series].name, unbounded).size.width + this.style:text(r.text, unbounded).size.width;
+		content = Size(_larger(content.width, width), content.height + run.lineHeight + 2);
 	}
 	return this.style:note():size(content);
 }
@@ -471,15 +471,15 @@ Drawn _panel(this Plot[S PlotStyle], heading String, readings List[_Reading]) {
 	inner Rect = this.style:note():inner(this:_panelSize(heading, readings));
 	run TextRun = this.style:text(heading, unbounded);
 	ink Color = this.style:ink(State{});
-	d!text(run, inner:origin(), ink:fade(Float(0.75)));
-	y Px = inner.y + run.lineHeight + Px(Float(2));
+	d!text(run, inner:origin(), ink:fade(0.75));
+	y Px = inner.y + run.lineHeight + 2;
 	in(readings) {
 		(r);
-		d!_swatch(this.series[r.series], Rect(inner.x, y + run.lineHeight / Float(2) - Px(Float(5)), 14, 10), r.color);
-		d!text(this.style:text(this.series[r.series].name, unbounded), Point(inner.x + Px(Float(20)), y), ink:fade(Float(0.75)));
+		d!_swatch(this.series[r.series], Rect(inner.x, y + run.lineHeight / 2.0 - 5, 14, 10), r.color);
+		d!text(this.style:text(this.series[r.series].name, unbounded), Point(inner.x + 20, y), ink:fade(0.75));
 		value TextRun = this.style:text(r.text, unbounded);
 		d!text(value, Point(inner.x + inner.width - value.size.width, y), ink);
-		y = y + run.lineHeight + Px(Float(2));
+		y = y + run.lineHeight + 2;
 	}
 	return d;
 }

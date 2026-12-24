@@ -24,6 +24,24 @@ Float /(left Px, right Px) => left.value / right.value;
 Bool ==(left Px, right Px) => left.value == right.value;
 Bool <(left Px, right Px) => left.value < right.value;
 
+/// Overloads with a literal operand, as `core` declares them for `Float`: an
+/// operator converts no operand, so `width - 8` and `height / 2.0` need them.
+Px +(left Px, right @concepts$Int) => left + Px(right);
+Px +(left @concepts$Int, right Px) => Px(left) + right;
+Bool ==(left Px, right @concepts$Int) => left == Px(right);
+Bool ==(left @concepts$Int, right Px) => Px(left) == right;
+Bool <(left Px, right @concepts$Int) => left < Px(right);
+Bool <(left @concepts$Int, right Px) => Px(left) < right;
+Px +(left Px, right @concepts$Float) => left + Px(right);
+Px +(left @concepts$Float, right Px) => Px(left) + right;
+Bool ==(left Px, right @concepts$Float) => left == Px(right);
+Bool ==(left @concepts$Float, right Px) => Px(left) == right;
+Bool <(left Px, right @concepts$Float) => left < Px(right);
+Bool <(left @concepts$Float, right Px) => Px(left) < right;
+Px *(left Px, right @concepts$Float) => left * Float(right);
+Px *(left @concepts$Float, right Px) => Float(left) * right;
+Px /(left Px, right @concepts$Float) => left / Float(right);
+
 /// The length as text, such as `2.5px`, for interpolation and `String(...)`.
 implicit @primitives$String(p Px) => @primitives$String(String(p.value) + "px");
 
@@ -47,6 +65,8 @@ Point +(left Point, right Point) => Point(left.x + right.x, left.y + right.y);
 Point ~(p Point) => Point(~p.x, ~p.y);
 Point *(left Point, right Float) => Point(left.x * right, left.y * right);
 Point /(left Point, right Float) => Point(left.x / right, left.y / right);
+Point *(left Point, right @concepts$Float) => left * Float(right);
+Point /(left Point, right @concepts$Float) => left / Float(right);
 
 /// A side of a rectangle.
 type Edge = enum [ left, top, right, bottom ];

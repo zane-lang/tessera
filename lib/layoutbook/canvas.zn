@@ -17,20 +17,20 @@ type Entry = struct {
 Entry(name String, about String, gaps Bool, aligns Bool) => init{ name; about; gaps; aligns; }
 
 List[Entry] entries() => List([
-	Entry("Row", "Children side by side, each at its own size.", Bool(true), Bool(true)),
-	Entry("Column", "Children one below the other, each at its own size.", Bool(true), Bool(true)),
-	Entry("Flex", "A row whose children share the leftover space by weight. Children 2 and 3 have the weights 1 and 2.", Bool(true), Bool(true)),
-	Entry("Stack", "Children on top of each other.", Bool(false), Bool(true)),
-	Entry("Grid", "Rows of equally wide cells.", Bool(true), Bool(false)),
-	Entry("Tracks", "Columns and rows of fixed, measured and shared sizes, with children that span several cells.", Bool(true), Bool(false)),
-	Entry("Wrap", "A row that continues on the next line when it is full.", Bool(true), Bool(true)),
-	Entry("Dock", "Children attached to the edges, and one child in the space that is left.", Bool(true), Bool(false)),
-	Entry("Masonry", "Columns of children with different heights, each child in the shortest column.", Bool(true), Bool(false)),
-	Entry("Radial", "Children on a circle.", Bool(false), Bool(false)),
-	Entry("Inset", "One child with a margin on each side, here the gap.", Bool(true), Bool(false)),
-	Entry("Place", "One child aligned inside a larger space.", Bool(false), Bool(true)),
-	Entry("Aspect", "One child at a fixed ratio of width to height, here 16 to 9.", Bool(false), Bool(false)),
-	Entry("Limit", "One child with a smallest and a largest size, here at most 320 by 200.", Bool(false), Bool(false))
+	Entry("Row", "Children side by side, each at its own size.", true, true),
+	Entry("Column", "Children one below the other, each at its own size.", true, true),
+	Entry("Flex", "A row whose children share the leftover space by weight. Children 2 and 3 have the weights 1 and 2.", true, true),
+	Entry("Stack", "Children on top of each other.", false, true),
+	Entry("Grid", "Rows of equally wide cells.", true, false),
+	Entry("Tracks", "Columns and rows of fixed, measured and shared sizes, with children that span several cells.", true, false),
+	Entry("Wrap", "A row that continues on the next line when it is full.", true, true),
+	Entry("Dock", "Children attached to the edges, and one child in the space that is left.", true, false),
+	Entry("Masonry", "Columns of children with different heights, each child in the shortest column.", true, false),
+	Entry("Radial", "Children on a circle.", false, false),
+	Entry("Inset", "One child with a margin on each side, here the gap.", true, false),
+	Entry("Place", "One child aligned inside a larger space.", false, true),
+	Entry("Aspect", "One child at a fixed ratio of width to height, here 16 to 9.", false, false),
+	Entry("Limit", "One child with a smallest and a largest size, here at most 320 by 200.", false, false)
 ]);
 
 /// The children of the chosen layout, each drawn as a numbered tile.
@@ -40,7 +40,7 @@ type Canvas = struct {
 	align layout$Align;
 }
 
-Canvas() => init{ shown = entries()[1]; gap = Px(Float(12)); align = layout$Align.start; }
+Canvas() => init{ shown = entries()[1]; gap = Px(12); align = layout$Align.start; }
 
 Size size(this Canvas, c Constraints) => c:fill();
 
@@ -49,8 +49,8 @@ Drawn draw(this Canvas, size Size, input Input) mut {
 	content Rect = layout$Inset(20):layout$place(size, Size(0, 0));
 	heading TextRun = TextRun(this.shown.name, standardFont, 20);
 	about TextRun = style:text(this.shown.about, content.width);
-	column layout$Flex = layout$Flex.column(10, List([Float(0), Float(0), Float(1)]));
-	parts List[Rect] = column:layout$place(content:size(), List([heading.size, about.size, Size(0, 0)]));
+	column layout$Flex = layout$Flex.column(10, [0.0, 0.0, 1.0]);
+	parts List[Rect] = column:layout$place(content:size(), [heading.size, about.size, Size(0, 0)]);
 	area Rect = parts[3];
 	inside Rect = Rect(0, 0, area:size()):inset(12);
 
@@ -65,7 +65,7 @@ Drawn draw(this Canvas, size Size, input Input) mut {
 	framed!add(inside, tiles);
 	page Drawn();
 	page!text(heading, parts[1]:origin(), style:ink(State{}));
-	page!text(about, parts[2]:origin(), style:ink(State{}):fade(Float(0.7)));
+	page!text(about, parts[2]:origin(), style:ink(State{}):fade(0.7));
 	page!add(area, framed);
 	d Drawn();
 	d!add(content, page);
@@ -84,11 +84,11 @@ List[Rect] rects(this Canvas, size Size) {
 		return layout$Column(this.gap, this.align):layout$place(size, few);
 	}
 	if(name == "Flex") {
-		weights List[Float] = List([Float(0), Float(1), Float(2), Float(0)]);
+		weights List[Float] = List([0.0, 1.0, 2.0, 0.0], Float);
 		return layout$Flex.row(this.gap, weights, this.align):layout$place(size, few);
 	}
 	if(name == "Stack") {
-		return layout$Stack(this.align, this.align):layout$place(size, List([Size(280, 200), Size(180, 130), Size(80, 60)]));
+		return layout$Stack(this.align, this.align):layout$place(size, [Size(280, 200), Size(180, 130), Size(80, 60)]);
 	}
 	if(name == "Grid") {
 		return layout$Grid(3, this.gap):layout$place(size, sizes);
@@ -101,7 +101,7 @@ List[Rect] rects(this Canvas, size Size) {
 	}
 	if(name == "Dock") {
 		edges List[Edge] = List([Edge.top, Edge.left, Edge.right, Edge.bottom]);
-		return layout$Dock(edges, this.gap):layout$place(size, List([Size(0, 40), Size(90, 0), Size(70, 0), Size(0, 30), Size(0, 0)]));
+		return layout$Dock(edges, this.gap):layout$place(size, [Size(0, 40), Size(90, 0), Size(70, 0), Size(0, 30), Size(0, 0)]);
 	}
 	if(name == "Masonry") {
 		return layout$Masonry(3, this.gap):layout$place(size, sizes + sizes);
@@ -124,8 +124,8 @@ List[Rect] rects(this Canvas, size Size) {
 // A page with a header over three columns, a sidebar, a main area over two
 // columns, and three parts below them.
 List[Rect] _tracks(this Canvas, size Size) {
-	columns List[layout$Track] = List([layout$Track.fixed(110), layout$Track.share(Float(1)), layout$Track.share(Float(2))]);
-	rows List[layout$Track] = List([layout$Track.content(Unit()), layout$Track.share(Float(1)), layout$Track.fixed(50)]);
+	columns List[layout$Track] = List([layout$Track.fixed(110), layout$Track.share(1.0), layout$Track.share(2.0)]);
+	rows List[layout$Track] = List([layout$Track.content(Unit()), layout$Track.share(1.0), layout$Track.fixed(50)]);
 	cells List[layout$Cell] = List([
 		layout$Cell(1, 1, 3, 1),
 		layout$Cell(1, 2),
@@ -142,17 +142,17 @@ List[Rect] _tracks(this Canvas, size Size) {
 List[Rect] _radial(size Size) {
 	child Size = Size(48, 36);
 	shorter Float = math$min(size.width.value, size.height.value);
-	radius Px = Px(math$max(Float(0), (shorter - child.width.value) / 2.0));
+	radius Px = Px(math$max(0.0, (shorter - child.width.value) / 2.0));
 	// The last child stands one step before child 1.
 	sweep Float = Float(6.2831853) * 7.0 / 8.0;
-	return layout$Radial(radius, Float(~1.5707963), sweep):layout$place(size, List(8, child));
+	return layout$Radial(radius, ~1.5707963, sweep):layout$place(size, List(8, child));
 }
 
 List[Size] _sizes() => List([Size(90, 60), Size(60, 100), Size(120, 44), Size(70, 80), Size(100, 52), Size(56, 70)]);
 
 // A tile with the number of its child.
 Drawn _tile(number Int, size Size) {
-	fill Color = Hsv(Float(math$rem(number * 13 + 45, Int(100))) / 100.0, Float(0.55), Float(0.72)):color(Float(1));
+	fill Color = Hsv(Float(math$rem(number * 13 + 45, 100)) / 100.0, 0.55, 0.72):color(1.0);
 	text TextRun = TextRun(String(number), standardFont, 14);
 	d Drawn();
 	d!rect(Rect(0, 0, size), Radii(5), fill);

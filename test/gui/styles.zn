@@ -50,9 +50,9 @@ gui$Color caret(this Paper) => warm();
 gui$Color selection(this Paper) => accent();
 
 gui$Box field(this Paper, state gui$State) {
-	left gui$Px = gui$Px(Float(8));
+	left gui$Px(8);
 	if(state.hovered) {
-		left = gui$Px(Float(40));
+		left = gui$Px(40);
 	}
 	return gui$Box{ padding = gui$Insets(left, 2, 8, 12); fill = gui$Paint(gui$Color.rgb(255, 255, 255)); borderWidth = 1; borderColor = ink(); }
 }
@@ -89,9 +89,9 @@ Unit styles(this Checks) mut {
 	delete gui$Button[Danger] = gui$Button("Delete", Danger());
 	size gui$Size = delete:gui$size(room);
 	text gui$Size = gui$textSize("Delete", gui$standardFont, 13);
-	this!check(sameSize(size, gui$Size(text.width + gui$Px(Float(32)), text.height + gui$Px(Float(8)))), "a style's padding sets a button's size");
+	this!check(sameSize(size, gui$Size(text.width + 32, text.height + 8)), "a style's padding sets a button's size");
 	this!golden("button-danger", shown(delete!gui$draw(size, idle()), size));
-	this!golden("button-danger-held", shown(delete!gui$draw(size, clickFrame(gui$Point(10, 10), Bool(true))), size));
+	this!golden("button-danger-held", shown(delete!gui$draw(size, clickFrame(gui$Point(10, 10), true)), size));
 
 	// The style is a field, so a program changes the theme while it runs.
 	light gui$DefaultStyle(gui$Theme.light);
@@ -100,24 +100,24 @@ Unit styles(this Checks) mut {
 	button.style = light;
 	this!golden("button-light", shown(button!gui$draw(wide, idle()), wide));
 	small gui$Size(40, 22);
-	toggle gui$Toggle[gui$DefaultStyle] = gui$Toggle(Bool(true), light);
+	toggle gui$Toggle[gui$DefaultStyle] = gui$Toggle(true, light);
 	this!golden("toggle-light", shown(toggle!gui$draw(small, idle()), small));
 	field gui$TextField[gui$DefaultStyle] = gui$TextField("Name", light);
 	long gui$Size = field:gui$size(room);
-	field!gui$draw(long, clickFrame(gui$Point(20, 10), Bool(true)));
+	field!gui$draw(long, clickFrame(gui$Point(20, 10), true));
 	this!golden("field-light", shown(field!gui$draw(long, idle()), long));
 
-	hover gui$Input = gui$Input(gui$Point(10, 10), List(gui$Event), Float(0), Float(0));
+	hover gui$Input = gui$Input(gui$Point(10, 10), List(gui$Event), 0.0, 0.0);
 	this!golden("button-hovered", shown(button!gui$draw(wide, hover), wide));
 
-	switch gui$Toggle[Paper] = gui$Toggle(Bool(true), Paper());
+	switch gui$Toggle[Paper] = gui$Toggle(true, Paper());
 	this!check(sameSize(switch:gui$size(room), gui$Size(30, 30)), "a style sets a switch's size");
 	this!golden("toggle-paper", shown(switch!gui$draw(gui$Size(30, 30), idle()), gui$Size(30, 30)));
 
 	// A click counts from the padding of the field as the user saw it.
 	line gui$TextField[Paper] = gui$TextField("Name", Paper());
 	tall gui$Size = line:gui$size(room);
-	line!gui$draw(tall, clickFrame(gui$Point(41, 10), Bool(true)));
+	line!gui$draw(tall, clickFrame(gui$Point(41, 10), true));
 	this!check(line.focused and line:gui$cursor() == 0, "a click maps through the padding of the hovered field");
 	this!golden("field-paper", shown(line!gui$draw(tall, idle()), tall));
 	return Unit();

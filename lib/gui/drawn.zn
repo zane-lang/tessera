@@ -171,8 +171,8 @@ Primitive._blank(shape Int) => init{
 	gx1 = Float(0);
 	gy1 = Float(0);
 	gr = Float(0);
-	first = Color(Float(0), Float(0), Float(0), Float(0));
-	last = Color(Float(0), Float(0), Float(0), Float(0));
+	first = Color(0.0, 0.0, 0.0, 0.0);
+	last = Color(0.0, 0.0, 0.0, 0.0);
 	cx0 = ~_infinity();
 	cy0 = ~_infinity();
 	cx1 = _infinity();
@@ -182,7 +182,7 @@ Primitive._blank(shape Int) => init{
 	glyph = Int(0);
 }
 
-Float _infinity() => Float(1) / Float(0);
+Float _infinity() => Float(1) / 0.0;
 
 // A primitive over the box `r`, painted with `paint`.
 Primitive _boxed(shape Int, r Rect, paint Paint) {
@@ -224,7 +224,7 @@ Unit rect(this Drawn, r Rect, radii Radii, paint Paint) mut => this!_push(_round
 
 // Adds a stroke of `width`, or nothing when `width` is not positive.
 Unit _stroke(this Drawn, p Primitive, width Px) mut {
-	if(~(Float(0) < width.value)) {
+	if(~(0.0 < width.value)) {
 		return Unit();
 	}
 	stroked Primitive = p;
@@ -233,7 +233,7 @@ Unit _stroke(this Drawn, p Primitive, width Px) mut {
 }
 
 /// Strokes a border of `width` inside the edge of `r`.
-Unit border(this Drawn, r Rect, width Px, color Color) mut => this!border(r, Radii(Px(Float(0))), width, color);
+Unit border(this Drawn, r Rect, width Px, color Color) mut => this!border(r, Radii(0), width, color);
 
 /// Strokes a border of `width` inside the edge of `r`, with rounded corners.
 Unit border(this Drawn, r Rect, radii Radii, width Px, color Color) mut {
@@ -285,6 +285,7 @@ Unit area(this Drawn, points List[Point], baseline Px, paint Paint) mut {
 	}
 	return this!area(points, ends, paint);
 }
+Unit area(this Drawn, points @concepts$Array[Point, n @concepts$Int], baseline Px, paint Paint) mut => this!area(List(points), baseline, paint);
 
 /// Fills the space between the line through `points` and a second line, which
 /// has the same x coordinates and the y coordinates `others`. The x
@@ -302,6 +303,7 @@ Unit area(this Drawn, points List[Point], others List[Px], paint Paint) mut {
 	}
 	return Unit();
 }
+Unit area(this Drawn, points @concepts$Array[Point, n @concepts$Int], others @concepts$Array[Px, m @concepts$Int], paint Paint) mut => this!area(List(points), List(others), paint);
 
 /// Strokes a line through `points` in order, one segment between each two.
 Unit polyline(this Drawn, points List[Point], width Px, color Color) mut {
@@ -311,6 +313,7 @@ Unit polyline(this Drawn, points List[Point], width Px, color Color) mut {
 	}
 	return Unit();
 }
+Unit polyline(this Drawn, points @concepts$Array[Point, n @concepts$Int], width Px, color Color) mut => this!polyline(List(points), width, color);
 
 /// Strokes a line through `points` in dashes, each `dash` long with a gap of `gap`
 /// after it. The pattern continues around the corners. A segment gets at most
@@ -318,23 +321,23 @@ Unit polyline(this Drawn, points List[Point], width Px, color Color) mut {
 /// to its window first.
 Unit dashed(this Drawn, points List[Point], width Px, dash Px, gap Px, color Color) mut {
 	period Float = dash.value + gap.value;
-	if(~(Float(0) < dash.value) or ~(Float(0) < gap.value) or ~_finite(period)) {
+	if(~(0.0 < dash.value) or ~(0.0 < gap.value) or ~_finite(period)) {
 		return this!polyline(points, width, color);
 	}
 	// The length of the line before the current segment.
-	before Float = Float(0);
+	before Float(0);
 	loop(points:size() - 1) {
 		(i);
 		from Point = points[i];
 		by Point = points[i + 1] + ~from;
 		length Float = _length(by.x.value, by.y.value);
-		guard(length == Float(0) or ~_finite(length));
+		guard(length == 0.0 or ~_finite(length));
 		first Int = Int.truncate(before / period);
 		last Int = math$min(Int.truncate((before + length) / period), first + 100000);
 		loop(first, last) {
 			(n);
 			start Float = Float(n) * period - before;
-			a Float = math$max(start, Float(0));
+			a Float = math$max(start, 0.0);
 			b Float = math$min(start + dash.value, length);
 			guard(b <= a);
 			// The round ends reach past the ends of the line by half its width.
@@ -345,6 +348,7 @@ Unit dashed(this Drawn, points List[Point], width Px, dash Px, gap Px, color Col
 	}
 	return Unit();
 }
+Unit dashed(this Drawn, points @concepts$Array[Point, n @concepts$Int], width Px, dash Px, gap Px, color Color) mut => this!dashed(List(points), width, dash, gap, color);
 
 /// Fills the inside of `path`. A point lies inside when a ray from it crosses the
 /// outline an odd number of times, so a figure inside another one is a hole.
@@ -370,13 +374,13 @@ Unit stroke(this Drawn, path Path, width Px, color Color) mut {
 
 /// Draws `image` stretched over the rectangle `r`.
 Unit image(this Drawn, image Image, r Rect) mut {
-	p Primitive = _boxed(Primitive.image, r, Paint.solid(Color(Float(1), Float(1), Float(1), Float(1))));
+	p Primitive = _boxed(Primitive.image, r, Paint.solid(Color(1.0, 1.0, 1.0, 1.0)));
 	p.image = image.id;
 	return this!_push(p);
 }
 
 /// Draws the laid-out text `run` with its top-left corner at `at`.
-Unit text(this Drawn, run TextRun, at Point, color Color) mut => this!text(run, at, Float(0), color);
+Unit text(this Drawn, run TextRun, at Point, color Color) mut => this!text(run, at, 0.0, color);
 
 /// Draws `run` turned by the angle `turn` around its top-left corner, which lies
 /// at `at`. The angle is in radians, and a positive one turns clockwise, so a
@@ -409,19 +413,19 @@ Unit text(this Drawn, text String, font Font, fontSize Px, at Point, color Color
 /// draws outside its space (design §4.1). A child whose rectangle is not
 /// finite draws nothing, and the rest of the drawing is unaffected (design
 /// §4.3).
-Unit add(this Drawn, r Rect, child Drawn) mut => this!add(r, child, Float(1));
+Unit add(this Drawn, r Rect, child Drawn) mut => this!add(r, child, 1.0);
 
 /// Places a child's drawing at `r` with the alpha of each of its colours
 /// multiplied by `opacity`. Two shapes that overlap in the child show through
 /// each other.
-Unit add(this Drawn, r Rect, child Drawn, opacity Float) mut => this!add(r, child, opacity, Float(1));
+Unit add(this Drawn, r Rect, child Drawn, opacity Float) mut => this!add(r, child, opacity, 1.0);
 
 /// Places a child's drawing at `r`, drawn `scale` times as large as the child
 /// drew it. `r` is in this drawing's coordinates, so the child draws into
 /// the size of `r` divided by `scale`. The child gets its events from
 /// `input:within(r):scaled(scale)`.
 Unit add(this Drawn, r Rect, child Drawn, opacity Float, scale Float) mut {
-	if(~r:isFinite() or ~_finite(scale) or ~(Float(0) < scale)) {
+	if(~r:isFinite() or ~_finite(scale) or ~(0.0 < scale)) {
 		return Unit();
 	}
 	this._pops = this._pops or child._pops;
@@ -434,7 +438,7 @@ Unit add(this Drawn, r Rect, child Drawn, opacity Float, scale Float) mut {
 /// shadow around `r`. The popups of a frame paint in the order of the tree, and
 /// those inside a popup paint after it. A popup that takes events passes its
 /// `Overlay` instead of `r` (design §5.2).
-Unit overlay(this Drawn, r Rect, child Drawn) mut => this!overlay(r, child, Bool(false), Float(1));
+Unit overlay(this Drawn, r Rect, child Drawn) mut => this!overlay(r, child, false, 1.0);
 
 /// Shows a popup with an opacity. While a `modal` popup shows, the keys, the
 /// typed text and the pasted text reach only that popup and those above it.
@@ -442,7 +446,7 @@ Unit overlay(this Drawn, r Rect, child Drawn, modal Bool, opacity Float) mut => 
 
 /// Shows the popup of `popup` at the rectangle that its `input` took in this
 /// frame.
-Unit overlay(this Drawn, popup Overlay, child Drawn) mut => this!overlay(popup, child, Bool(false), Float(1));
+Unit overlay(this Drawn, popup Overlay, child Drawn) mut => this!overlay(popup, child, false, 1.0);
 Unit overlay(this Drawn, popup Overlay, child Drawn, modal Bool, opacity Float) mut => this!_over(popup._place, child, modal, opacity, popup._opened);
 
 Unit _over(this Drawn, r Rect, child Drawn, modal Bool, opacity Float, opened Float) mut {
@@ -450,7 +454,7 @@ Unit _over(this Drawn, r Rect, child Drawn, modal Bool, opacity Float, opened Fl
 		return Unit();
 	}
 	this._pops = Bool(true);
-	this._items!push(_Item.overlay(_Over(_Child(r, child, opacity, Float(1)), modal, opened)));
+	this._items!push(_Item.overlay(_Over(_Child(r, child, opacity, 1.0), modal, opened)));
 	return Unit();
 }
 
@@ -502,7 +506,7 @@ Unit wake(this Drawn, seconds Float) mut {
 
 /// Whether a widget in this drawing uses the wheel at the point `p`.
 Bool scrollsAt(this Drawn, p Point) {
-	found Bool = Bool(false);
+	found Bool(false);
 	in(this._items) {
 		(item);
 		found = found or match (item) {

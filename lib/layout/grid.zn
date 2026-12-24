@@ -34,6 +34,7 @@ gui$Size measure(this Grid, sizes List[gui$Size]) {
 	}
 	return gui$Size(widest * Float(this._columns) + this.gap * Float(this._columns - 1), height);
 }
+gui$Size measure(this Grid, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:measure(List(sizes));
 
 /// One rectangle per child, in a container of the size `size`. The columns
 /// share the container's width, and the rows start at its top. In a
@@ -57,6 +58,7 @@ List[gui$Rect] place(this Grid, size gui$Size, sizes List[gui$Size]) {
 	}
 	return rects;
 }
+List[gui$Rect] place(this Grid, size gui$Size, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:place(size, List(sizes));
 
 // The height of each row.
 List[gui$Px] _rows(this Grid, sizes List[gui$Size]) {

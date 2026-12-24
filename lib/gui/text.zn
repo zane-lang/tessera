@@ -60,9 +60,9 @@ TextRun(text String, font Font, fontSize Px, width Px) {
 	glyphs List[Glyph] = List(Glyph);
 	stops List[_Stop] = List(_Stop);
 	lines List[_TextLine] = List(_TextLine);
-	line _OpenLine(Int(1), Int(1));
+	line _OpenLine(1, 1);
 	pen Point = Point(0, 0);
-	next Int = Int(0);
+	next Int(0);
 	loop(text:byteCount()) {
 		(i);
 		// The bytes inside a character start no glyph of their own.
@@ -74,7 +74,7 @@ TextRun(text String, font Font, fontSize Px, width Px) {
 			stops!push(_Stop(offset, pen));
 			lines!push(line:ended(line.inked));
 			line = _OpenLine(glyphs:size() + 1, stops:size() + 1);
-			pen = Point(Px(Float(0)), pen.y + height);
+			pen = Point(0, pen.y + height);
 		}
 		guard(c.code == 10);
 		glyph _FontGlyph = font:_glyph(c.code);
@@ -82,7 +82,7 @@ TextRun(text String, font Font, fontSize Px, width Px) {
 		// The word moves to a new line, and breaks there when the line is still too
 		// short for it. A width that is not a number breaks no line.
 		loop(2) {
-			guard(c.code == 32 or ~(width < pen.x + advance) or ~(Px(Float(0)) < pen.x));
+			guard(c.code == 32 or ~(width < pen.x + advance) or ~(0 < pen.x));
 			breaks Bool = line.breaks;
 			if(breaks) {
 				// The part of the line after its last space moves down.
@@ -100,7 +100,7 @@ TextRun(text String, font Font, fontSize Px, width Px) {
 				pen = pen + by;
 				lines!push(line:ended(line.breakWidth));
 				moved _OpenLine = _OpenLine(line.breakGlyph, line.breakStop);
-				moved.inked = _larger(Px(Float(0)), line.inked - line.breakX);
+				moved.inked = _larger(0, line.inked - line.breakX);
 				line = moved;
 			}
 			if(~breaks) {
@@ -108,7 +108,7 @@ TextRun(text String, font Font, fontSize Px, width Px) {
 				stops!push(_Stop(offset, pen));
 				lines!push(line:ended(line.inked));
 				line = _OpenLine(glyphs:size() + 1, stops:size() + 1);
-				pen = Point(Px(Float(0)), pen.y + height);
+				pen = Point(0, pen.y + height);
 			}
 		}
 		stops!push(_Stop(offset, pen));
@@ -123,7 +123,7 @@ TextRun(text String, font Font, fontSize Px, width Px) {
 	}
 	stops!push(_Stop(next, pen));
 	lines!push(line:ended(line.inked));
-	widest Px = Px(Float(0));
+	widest Px(0);
 	in(lines) {
 		(l);
 		widest = _larger(widest, l.width);
@@ -150,12 +150,12 @@ type _OpenLine = struct {
 _OpenLine(glyph Int, stop Int) => init{
 	glyph;
 	stop;
-	inked = Px(Float(0));
+	inked = Px(0);
 	breaks = Bool(false);
 	breakGlyph = glyph;
 	breakStop = stop;
-	breakX = Px(Float(0));
-	breakWidth = Px(Float(0));
+	breakX = Px(0);
+	breakWidth = Px(0);
 }
 
 _TextLine ended(this _OpenLine, width Px) => _TextLine(this.glyph, this.stop, width);
@@ -189,7 +189,7 @@ TextRun aligned(this TextRun, width Px, align TextAlign) {
 	loop(this._lines:size()) {
 		(n);
 		line _TextLine = this._lines[n];
-		by Px = _larger(Px(Float(0)), width - line.width) * share;
+		by Px = _larger(0, width - line.width) * share;
 		lastGlyph Int = this.glyphs:size();
 		lastStop Int = this._stops:size();
 		if(n < this._lines:size()) {
@@ -198,11 +198,11 @@ TextRun aligned(this TextRun, width Px, align TextAlign) {
 		}
 		loop(line.glyph, lastGlyph) {
 			(i);
-			moved.glyphs[i].origin = this.glyphs[i].origin + Point(by, Px(Float(0)));
+			moved.glyphs[i].origin = this.glyphs[i].origin + Point(by, 0);
 		}
 		loop(line.stop, lastStop) {
 			(i);
-			moved._stops[i].at = this._stops[i].at + Point(by, Px(Float(0)));
+			moved._stops[i].at = this._stops[i].at + Point(by, 0);
 		}
 	}
 	moved.size = Size(_larger(width, this.size.width), this.size.height);
@@ -220,7 +220,7 @@ Int cutAt(this TextRun, lines Int, width Px, ellipsis Px) {
 	if(this:lineCount() <= lines and this.size.width <= width) {
 		return this._stops[last].offset;
 	}
-	line Int = math$max(Int(1), math$min(lines, this:lineCount()));
+	line Int = math$max(1, math$min(lines, this:lineCount()));
 	if(line < this:lineCount()) {
 		last = this._lines[line + 1].stop - 1;
 	}
@@ -257,7 +257,7 @@ Point cursor(this TextRun, offset Int) {
 // The number of the line on which the cursor at the byte offset `offset`
 // stands.
 Int _lineOf(this TextRun, offset Int) {
-	line Int = Int(1);
+	line Int(1);
 	loop(this._lines:size()) {
 		(n);
 		if(this._stops[this._lines[n].stop].offset <= offset) {
@@ -297,7 +297,7 @@ List[Rect] between(this TextRun, from Int, to Int) {
 		if(n == start) {
 			left = this:cursor(from).x;
 		}
-		right Px = this._stops[last].at.x + this.lineHeight / Float(4);
+		right Px = this._stops[last].at.x + this.lineHeight / 4.0;
 		if(n == end) {
 			right = this:cursor(to).x;
 		}
@@ -310,14 +310,14 @@ List[Rect] between(this TextRun, from Int, to Int) {
 /// line at the height of `p`, or on the nearest line.
 Int offsetAt(this TextRun, p Point) {
 	last Px = this._stops[this._stops:size()].at.y;
-	best Int = Int(0);
+	best Int(0);
 	distance Px = unbounded;
 	in(this._stops) {
 		(s);
 		below Bool = s.at.y + this.lineHeight <= p.y and s.at.y < last;
-		above Bool = p.y < s.at.y and Px(Float(0)) < s.at.y;
+		above Bool = p.y < s.at.y and 0 < s.at.y;
 		away Px = p.x - s.at.x;
-		if(away < Px(Float(0))) {
+		if(away < 0) {
 			away = ~away;
 		}
 		if(~below and ~above and away < distance) {
@@ -335,7 +335,7 @@ Int offsetAt(this TextRun, p Point) {
 /// counts as 0.
 Int nextCursor(text String, offset Int) {
 	if(offset < 0) {
-		return nextCursor(text, Int(0));
+		return nextCursor(text, 0);
 	}
 	if(text:byteCount() <= offset) {
 		return text:byteCount();
@@ -345,8 +345,8 @@ Int nextCursor(text String, offset Int) {
 
 /// The cursor position before `offset` in `text`, or 0 at the start.
 Int previousCursor(text String, offset Int) {
-	before Int = Int(0);
-	at Int = Int(0);
+	before Int(0);
+	at Int(0);
 	loop(math$min(offset, text:byteCount())) {
 		(i);
 		guard(i <= at);
@@ -368,13 +368,13 @@ _Character(code Int, length Int) => init{ code; length; }
 // character decodes alone as U+FFFD, the replacement character.
 _Character _decode(text String, offset Int) {
 	first Int = Int(text:byteAt(offset + 1));
-	invalid _Character(Int(65533), Int(1));
+	invalid _Character(65533, 1);
 	if(first < 128) {
-		return _Character(first, Int(1));
+		return _Character(first, 1);
 	}
-	length Int = Int(2);
+	length Int(2);
 	code Int = first - 192;
-	least Int = Int(128);
+	least Int(128);
 	if(224 <= first) {
 		length = Int(3);
 		code = first - 224;
@@ -388,7 +388,7 @@ _Character _decode(text String, offset Int) {
 	if(first < 194 or 244 < first or text:byteCount() < offset + length) {
 		return invalid;
 	}
-	whole Bool = Bool(true);
+	whole Bool(true);
 	loop(2, length) {
 		(i);
 		next Int = Int(text:byteAt(offset + i));

@@ -38,55 +38,55 @@ Unit missedReleases(this Checks) mut {
 	size gui$Size(100, 60);
 	session gui$Session();
 	list gui$VirtualList[Buttons, gui$DefaultStyle] = gui$VirtualList(Buttons(), 20);
-	list!gui$draw(size, session!gui$input(List([dragTo(10, 10), press(10, 10)]), size, Float(0)));
-	list!gui$draw(size, session!gui$input(List([wheelBy(100)]), size, Float(1)));
-	list!gui$draw(size, session!gui$input(List([letGo(10, 10)]), size, Float(2)));
-	list!gui$draw(size, session!gui$input(List([dragTo(10, 50), press(10, 50), wheelBy(~100)]), size, Float(3)));
-	list!gui$draw(size, session!gui$input(List([dragTo(10, 10), letGo(10, 10)]), size, Float(4)));
+	list!gui$draw(size, session!gui$input([dragTo(10, 10), press(10, 10)], size, 0.0));
+	list!gui$draw(size, session!gui$input([wheelBy(100)], size, 1.0));
+	list!gui$draw(size, session!gui$input([letGo(10, 10)], size, 2.0));
+	list!gui$draw(size, session!gui$input([dragTo(10, 50), press(10, 50), wheelBy(~100)], size, 3.0));
+	list!gui$draw(size, session!gui$input([dragTo(10, 10), letGo(10, 10)], size, 4.0));
 	this!check(list.rows.clicks == 0, "a button that missed the release of its press takes no later release");
 
 	// The user still holds the button when the row returns.
-	list!gui$draw(size, session!gui$input(List([press(10, 10)]), size, Float(5)));
-	list!gui$draw(size, session!gui$input(List([wheelBy(100)]), size, Float(6)));
-	list!gui$draw(size, session!gui$input(List([wheelBy(~100)]), size, Float(7)));
-	list!gui$draw(size, session!gui$input(List([letGo(10, 10)]), size, Float(8)));
+	list!gui$draw(size, session!gui$input([press(10, 10)], size, 5.0));
+	list!gui$draw(size, session!gui$input([wheelBy(100)], size, 6.0));
+	list!gui$draw(size, session!gui$input([wheelBy(~100)], size, 7.0));
+	list!gui$draw(size, session!gui$input([letGo(10, 10)], size, 8.0));
 	this!check(list.rows.clicks == 1, "a button that missed no release takes the release of its press");
 
 	// The user lets go of another button while the widget draws nothing.
 	kept gui$Button[gui$DefaultStyle] = gui$Button("OK");
 	both gui$Session();
-	kept!gui$draw(size, both!gui$input(List([dragTo(10, 10), press(10, 10)]), size, Float(0)));
-	both!gui$input(List([gui$Event.release(gui$Click(gui$Point(10, 10), gui$MouseButton.right))]), size, Float(1));
-	kept!gui$draw(size, both!gui$input(List([letGo(10, 10)]), size, Float(2)));
+	kept!gui$draw(size, both!gui$input([dragTo(10, 10), press(10, 10)], size, 0.0));
+	both!gui$input([gui$Event.release(gui$Click(gui$Point(10, 10), gui$MouseButton.right))], size, 1.0);
+	kept!gui$draw(size, both!gui$input([letGo(10, 10)], size, 2.0));
 	this!check(kept.clicked, "a press of the left button outlasts a missed release of the right button");
 
 	// The window closes during the first press, and opens again.
 	button gui$Button[gui$DefaultStyle] = gui$Button("OK");
 	closed gui$Session();
-	button!gui$draw(size, closed!gui$input(List([dragTo(10, 10), press(10, 10)]), size, Float(0)));
+	button!gui$draw(size, closed!gui$input([dragTo(10, 10), press(10, 10)], size, 0.0));
 	opened gui$Session = closed:gui$restarted();
-	button!gui$draw(size, opened!gui$input(List([dragTo(10, 10), letGo(10, 10)]), size, Float(0)));
+	button!gui$draw(size, opened!gui$input([dragTo(10, 10), letGo(10, 10)], size, 0.0));
 	this!check(~button.clicked, "a press ends with its window");
 
 	// Each widget below draws in the frame of the press, not in the frame of the
 	// release, and then in a frame in which the pointer moves.
 	wide gui$Size(160, 24);
-	slider gui$Slider[gui$DefaultStyle] = gui$Slider(Float(0.5));
+	slider gui$Slider[gui$DefaultStyle] = gui$Slider(0.5);
 	field gui$TextField[gui$DefaultStyle] = gui$TextField("abcdef");
 	area gui$TextArea[gui$DefaultStyle] = gui$TextArea("abcdef");
 	zoom gui$Zoom[gui$Divider[gui$DefaultStyle]] = gui$Zoom(gui$Divider());
-	trail gui$Breadcrumb[gui$DefaultStyle] = gui$Breadcrumb(List([String("Home"), String("Sounds")]));
+	trail gui$Breadcrumb[gui$DefaultStyle] = gui$Breadcrumb(["Home", "Sounds"]);
 	moves gui$Session();
-	first gui$Input = moves!gui$input(List([dragTo(9, 10), press(9, 10)]), wide, Float(0));
+	first gui$Input = moves!gui$input([dragTo(9, 10), press(9, 10)], wide, 0.0);
 	slider!gui$draw(wide, first);
 	field!gui$draw(wide, first);
 	area!gui$draw(wide, first);
 	zoom!gui$draw(wide, first);
 	trail!gui$draw(wide, first);
 	value Float = slider.value;
-	moves!gui$input(List([letGo(9, 10)]), wide, Float(1));
-	later gui$Input = moves!gui$input(List([dragTo(90, 10), dragTo(10, 10), letGo(10, 10)]), wide, Float(2));
-	moved gui$Input = moves!gui$input(List([dragTo(90, 10)]), wide, Float(3));
+	moves!gui$input([letGo(9, 10)], wide, 1.0);
+	later gui$Input = moves!gui$input([dragTo(90, 10), dragTo(10, 10), letGo(10, 10)], wide, 2.0);
+	moved gui$Input = moves!gui$input([dragTo(90, 10)], wide, 3.0);
 	slider!gui$draw(wide, moved);
 	field!gui$draw(wide, moved);
 	area!gui$draw(wide, moved);

@@ -22,6 +22,7 @@ Path(points List[Point]) {
 	}
 	return init{ figures; }
 }
+Path(points @concepts$Array[Point, n @concepts$Int]) => Path(List(points));
 
 /// Starts a figure at `p`.
 Unit moveTo(this Path, p Point) mut {
@@ -45,7 +46,7 @@ Unit quadTo(this Path, control Point, p Point) mut {
 	loop(count) {
 		(i);
 		t Float = Float(i) / Float(count);
-		s Float = Float(1) - t;
+		s Float = 1.0 - t;
 		this!lineTo(from * (s * s) + control * (2.0 * s * t) + p * (t * t));
 	}
 	return Unit();
@@ -58,7 +59,7 @@ Unit curveTo(this Path, first Point, second Point, p Point) mut {
 	loop(count) {
 		(i);
 		t Float = Float(i) / Float(count);
-		s Float = Float(1) - t;
+		s Float = 1.0 - t;
 		this!lineTo(from * (s * s * s) + first * (3.0 * s * s * t) + second * (3.0 * s * t * t) + p * (t * t * t));
 	}
 	return Unit();
@@ -108,7 +109,7 @@ Int _pieces(error Float) {
 	if(~_finite(error)) {
 		return Int(1);
 	}
-	return math$min(math$max(Int.truncate(math$ceil(math$sqrt(error * 20.0))), Int(1)), Int(1000));
+	return math$min(math$max(Int.truncate(math$ceil(math$sqrt(error * 20.0))), 1), 1000);
 }
 
 // An edge of an outline, from left to right.
@@ -154,7 +155,7 @@ List[_Strip] _strips(this Path) {
 			(s);
 			guard(middle <= s.x0 or s.x1 <= middle);
 			at Float = s:_at(middle);
-			place Int = Int(1);
+			place Int(1);
 			loop(crossed:size()) {
 				(k);
 				if(crossed[k]:_at(middle) < at) {
@@ -213,7 +214,7 @@ List[Float] _cuts(sides List[_Side]) {
 			guard(right <= left);
 			before Float = a:_at(left) - b:_at(left);
 			after Float = a:_at(right) - b:_at(right);
-			if(before * after < Float(0)) {
+			if(before * after < 0.0) {
 				cuts!push(left + (right - left) * before / (before - after));
 			}
 		}

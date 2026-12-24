@@ -18,18 +18,21 @@ type FileQuery = struct {
 }
 
 /// Asks for one file to read.
-FileQuery.open(filters List[FileFilter]) => FileQuery._made(FileAction.open, String(""), filters);
+FileQuery.open(filters List[FileFilter]) => FileQuery._made(FileAction.open, "", filters);
+FileQuery.open(filters @concepts$Array[FileFilter, n @concepts$Int]) => FileQuery.open(List(filters));
 
 /// Asks for one or several files to read.
-FileQuery.openMany(filters List[FileFilter]) => FileQuery._made(FileAction.openMany, String(""), filters);
+FileQuery.openMany(filters List[FileFilter]) => FileQuery._made(FileAction.openMany, "", filters);
+FileQuery.openMany(filters @concepts$Array[FileFilter, n @concepts$Int]) => FileQuery.openMany(List(filters));
 
 /// Asks for a folder.
-FileQuery.folder() => FileQuery._made(FileAction.folder, String(""), List(FileFilter));
+FileQuery.folder() => FileQuery._made(FileAction.folder, "", List(FileFilter));
 
 /// Asks where to save a file, with the suggested file name `name`. For a
 /// file that exists, the system first shows the user a question. On Linux the user
 /// may type a file name without an ending, so a program adds a missing ending.
 FileQuery.save(name String, filters List[FileFilter]) => FileQuery._made(FileAction.save, name, filters);
+FileQuery.save(name String, filters @concepts$Array[FileFilter, n @concepts$Int]) => FileQuery.save(name, List(filters));
 
 FileQuery._made(action FileAction, name String, filters List[FileFilter]) => init{ action; title = String(""); name; folder = String(""); filters; }
 
@@ -51,6 +54,7 @@ type FileFilter = struct {
 }
 
 FileFilter(name String, endings List[String]) => init{ name; endings; }
+FileFilter(name String, endings @concepts$Array[String, n @concepts$Int]) => FileFilter(name, List(endings));
 
 /// The answer of a file dialog: the paths of the picked files, or none after the
 /// user cancelled the dialog. `failure` is the reason why the system showed no
@@ -61,6 +65,7 @@ type Picked = struct {
 }
 
 Picked(files List[String], failure String) => init{ files; failure; }
+Picked(files @concepts$Array[String, n @concepts$Int], failure String) => Picked(List(files), failure);
 
 /// The system's dialog for opening or saving a file. A widget holds one, calls
 /// `open`, and adds the drawing that `draw` returns to its own in every frame.
