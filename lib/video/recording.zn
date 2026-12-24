@@ -1,0 +1,50 @@
+package video;
+
+import std.core$;
+import gui$;
+
+/// A widget that draws its frames without a window, for a video or a series of
+/// images. Each frame is `1 / rate` seconds after the previous frame, however
+/// long the program takes to draw it. The program renders each drawing and
+/// decides where the pixels go, so a recording needs no capability
+/// (design §6.3). `VideoWriter` does these steps for a video without input:
+///
+/// ```
+/// recording Recording[Synth] = Recording(Synth(), Size(960, 640), 60.0);
+/// loop(300) {
+/// 	(i);
+/// 	frame Pixels = desktop!render(recording!next(), recording.size, 2.0) ? reason { ... }
+/// 	files!write("frame-" + String(i) + ".png", frame:png()) ? e { ... }
+/// }
+/// ```
+type Recording[W Widget] = struct {
+	// The widget, which the program may read and change between two frames.
+	widget W;
+	size Size;
+	// The number of frames for each second, above 0.
+	rate Float;
+	_session Session;
+	// The number of frames drawn so far.
+	_drawn Int;
+}
+
+/// A recording of `widget` at `size` with `rate` frames for each second. Its
+/// first frame has the time 0.
+Recording[W](widget W Widget, size Size, rate Float) => init{ widget; size; rate; _session = Session(); _drawn = Int(0); }
+
+/// The time of the next frame, in seconds.
+Float time(this Recording[W Widget]) => Float(this._drawn) / this.rate;
+
+/// Draws the next frame, in which the user does nothing.
+Drawn next(this Recording[W Widget]) mut => this!next(List(Event));
+
+/// Draws the next frame with `events`, as if the user had caused them since the
+/// previous frame. The pointer stays where the last event left it. The
+/// recording drops what the widgets request of a runner, such as a file
+/// dialog, so the program answers a dialog with a `picked` event.
+Drawn next(this Recording[W Widget], events List[Event]) mut {
+	d Drawn = this.widget!draw(this.size, this._session!input(events, this.size, this:time()));
+	this._session!shown(d);
+	this._drawn = this._drawn + 1;
+	return d;
+}

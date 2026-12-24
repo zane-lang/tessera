@@ -1,0 +1,63 @@
+package test;
+
+import std.core$;
+import gui;
+import video;
+
+// A widget that keeps the time of its input, and holds a button.
+type Watch = struct {
+	time Float;
+	delta Float;
+	clicks Int;
+	button gui$Button[gui$DefaultStyle];
+}
+
+Watch() => init{ time = Float(~1); delta = Float(~1); clicks = Int(0); button = gui$Button("OK"); }
+
+gui$Size size(this Watch, c gui$Constraints) => c:gui$fill();
+
+gui$Drawn draw(this Watch, size gui$Size, input gui$Input) mut {
+	this.time = input:gui$time();
+	this.delta = input:gui$delta();
+	d gui$Drawn = this.button!gui$draw(size, input);
+	if(this.button.clicked) {
+		this.clicks = this.clicks + 1;
+	}
+	return d;
+}
+
+gui$Click at(x Int, y Int) => gui$Click(gui$Point(gui$Px(Float(x)), gui$Px(Float(y))), gui$MouseButton.left);
+
+gui$Pixels pictureOf(d gui$Drawn, size gui$Size) {
+	renderer gui$CpuRenderer();
+	return renderer:gui$render(d, size, 1.0);
+}
+
+Unit recordings(this Checks) mut {
+	size gui$Size(100, 24);
+	recording video$Recording[Watch] = video$Recording(Watch(), size, 4.0);
+	recording!video$next();
+	this!check(recording.widget.time == 0.0 and recording.widget.delta == 0.0, "a recording starts at the time 0");
+	recording!video$next();
+	this!check(recording.widget.time == 0.25 and recording.widget.delta == 0.25, "a frame follows after 1 / rate seconds");
+	// A runner shortens the delta of a picture that rests. A recording never does.
+	loop(20) {
+		(i);
+		recording!video$next();
+	}
+	this!check(recording.widget.time == 5.25 and recording.widget.delta == 0.25, "a resting picture keeps the time of each frame");
+	this!check(recording:video$time() == 5.5, "a recording gives the time of its next frame");
+
+	recording!video$next([gui$Event.press(at(5, 5))]);
+	this!check(recording.widget.clicks == 0, "a press alone is no click in a recording");
+	recording!video$next([gui$Event.release(at(5, 5))]);
+	this!check(recording.widget.clicks == 1, "a recording passes its events to the widget");
+
+	// The session of the recording keeps the popups from one frame to the next.
+	choosing video$Recording[gui$Select[gui$DefaultStyle]] = video$Recording(gui$Select(["Sine", "Triangle"], 1), gui$Size(200, 200), 60.0);
+	closed gui$Pixels = pictureOf(choosing!video$next(), choosing.size);
+	choosing!video$next([gui$Event.press(at(10, 10)), gui$Event.release(at(10, 10))]);
+	open gui$Pixels = pictureOf(choosing!video$next(), choosing.size);
+	this!check(~(String(closed.rgba) == String(open.rgba)), "a click opens a popup in a recording");
+	return Unit();
+}

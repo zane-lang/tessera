@@ -1,10 +1,10 @@
 # tessera design
 
-tessera gives Zane a widget-based, immediate-mode GUI library. Users define every widget, layouts included, and the main UI of a program is a widget too, which runs in a window, inside another widget, and in a plugin loaded by a host. This document records the design of the `gui`, `desktop`, `layout` and `plot` packages and the decisions behind it. The language rules the design relies on live in the [Zane specification](https://github.com/zane-lang/spec); this document cites them by file and section and does not restate them.
+tessera gives Zane a widget-based, immediate-mode GUI library. Users define every widget, layouts included, and the main UI of a program is a widget too, which runs in a window, inside another widget, and in a plugin loaded by a host. This document records the design of the `gui`, `desktop`, `layout`, `plot` and `video` packages and the decisions behind it. The language rules the design relies on live in the [Zane specification](https://github.com/zane-lang/spec); this document cites them by file and section and does not restate them.
 
 ## 1. Goals and scope
 
-The library has four packages: `gui` holds the widget protocol, the drawing primitives, text and the CPU renderer; `desktop` runs a widget in a window of its own (§6.1) or draws it in a host's window (§6.2), on the GPU; `layout` holds optional layout helpers (§9); `plot` holds plots of data, which [widgets.md](widgets.md#7-tessera-plots) describes. `desktop`, `layout` and `plot` import `gui`, and `gui` imports none of them.
+The library has five packages: `gui` holds the widget protocol, the drawing primitives, text and the CPU renderer; `desktop` runs a widget in a window of its own (§6.1) or draws it in a host's window (§6.2), on the GPU; `layout` holds optional layout helpers (§9); `plot` holds plots of data, which [widgets.md](widgets.md#7-tessera-plots) describes; `video` makes videos of widgets (§6.3). `desktop`, `layout`, `plot` and `video` import `gui`, `video` also imports `desktop`, and `gui` imports none of them.
 
 The library has four goals:
 
@@ -555,7 +555,7 @@ Unit?@primitives$String main(desktop desktop$Desktop) {
 
 `desktop$Desktop` wraps the window capability `desktop$Windows`, a foreign variable ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §5.1), as `Console` in `std` wraps the console. Its only constructor takes a `&desktop$Windows`, so an entry point may declare it as a capability parameter ([`effects.md`](https://github.com/zane-lang/spec/blob/main/spec/effects.md) §6.1). The runner keeps a reference to `desktop$Windows` while the loop runs, and a method cannot keep its own subject, so `run` is a method of the wrapper. `run` returns when the user closes the window. It aborts with a reason when the window cannot open or the GPU fails. A third argument sets the window's size in logical pixels, which is 800 by 600 without it. One window runs at a time.
 
-`desktop$Windows` holds the GPU renderer's tables: `desktop!load(pixels)` adds an image and `desktop!loadFont(file)` adds a font (§3.3, §7.1). `desktop!render(d, size, scale)` draws a `gui$Drawn` on the GPU into pixels, without a window.
+`desktop$Windows` holds the GPU renderer's tables: `desktop!load(pixels)` adds an image and `desktop!loadFont(file)` adds a font (§3.3, §7.1). `desktop!render(d, size, scale)` draws a `gui$Drawn` on the GPU into pixels, without a window, and `desktop!render(widget, size, scale)` does the same with a widget's first frame (§6.3).
 
 The runner waits until a frame is due (§5.4). Consecutive frames that change the picture, as in an animation, follow the display's own rate, and at most 250 a second on a display that makes no frame wait. When the window does not show a frame, as while another window covers it on macOS, the runner draws another after a tenth of a second. A wheel's line scrolls 48 logical pixels. The window is black where the main widget draws nothing.
 
@@ -602,6 +602,35 @@ Three facts of the plugin design shape the `gui` package:
 - **The widgets live in the plugin.** The main widget lives in the instance object that the host's main-thread calls write, not in the GUI view. A host may close and reopen a plugin's window while the instance lives on, and the widgets keep their state.
 - **The audio side never reads the widgets.** The GUI copies the widgets' values into a flat parameter value, which the audio side reads as a snapshot ([`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.7). A snapshot of a flat value is one fixed-size copy; a snapshot of a value with lists allocates and copies the whole structure.
 - **No real-time rule applies.** Zane's allocation takes no lock and reaches the OS only for a new chunk or a block above 1 MiB ([`memory.md`](https://github.com/zane-lang/spec/blob/main/spec/memory.md) §3.2), so long allocation times are rare. A general real-time annotation in function signatures, for any code with a deadline, may be added to the language later.
+
+### 6.3 Images and videos
+
+The package `video` makes videos of widgets. Its three types build on each other:
+
+| Type | Does |
+| --- | --- |
+| `video$Recording` | runs a widget without a window: `next()` returns the `gui$Drawn` of the next frame, and `next(events)` passes the widget events as if the user had caused them |
+| `video$Encoder` | turns `gui$Pixels` into the bytes of a WebM file |
+| `video$VideoWriter` | does both and saves the file with one call, `save` |
+
+Frame `n` of a recording has the time `(n - 1) / rate`, so a recording reads no clock, and its frames come at even times however long each takes to draw. It never shortens a frame's delta, as the runner does while the picture rests (§5.4).
+
+Each step uses the capability that it needs and no other:
+
+| Step | Capability |
+| --- | --- |
+| `recording!next()` draws the widget | none |
+| `desktop!render(d, size, scale)` makes the pixels, or `gui$CpuRenderer` does | `desktop$Windows`, or none |
+| `encoder!add(pixels)` and `encoder!finish()`, or `pixels:png()`, encode them | none |
+| `files!write(path, bytes)` in the program | `Filesystem` |
+
+A method may write a capability only through its own subject, and every other parameter is read-only ([`effects.md`](https://github.com/zane-lang/spec/blob/main/spec/effects.md) §4.1). `VideoWriter` therefore keeps references to the `Desktop` and the `Filesystem` that its constructor receives, and `save` takes neither. It is the only type of tessera that writes files, and `main` shows it, because `main` has to hand over the `Filesystem`.
+
+The program holds one frame of pixels at a time, because ten seconds of video at 1920 by 1080 pixels and 60 frames a second take about 5 GB. The compressed video stays in memory until `finish`. A WebM file names its length and the places of its key frames near its start, and `Filesystem` only writes whole files or appends. `save` therefore writes the file once, and a failure before that leaves an older file at the path as it was.
+
+A recording has no runner behind it, so it drops the widgets' requests for a cursor, the clipboard or a file dialog. After a request for a file dialog, the widgets receive no press, wheel or key event until the program passes a `picked` event (§5.8). Pixels that the widget leaves empty are transparent in an image and black in a video.
+
+The codec is VP9 from [libvpx](https://github.com/webmproject/libvpx), which anyone may use without a fee. H.264, which MP4 files commonly hold, has patent licences to pay for. `video` compiles libvpx's plain C code without assembly, so it needs no prebuilt archives. Assembly would nearly halve the time: at equal settings, a frame of 1920 by 1280 pixels took 48 ms without it and 27 ms with it. `video` is a package of its own because a program links the C code of every package that it imports, and most programs make no video.
 
 ## 7. Drawing primitives
 

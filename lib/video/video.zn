@@ -1,0 +1,134 @@
+package video;
+
+import std.core$;
+import desktop$;
+import gui$;
+
+/// Encodes images as the frames of a WebM video, with the codec VP9. It keeps the
+/// compressed video in memory and needs no capability: `finish` returns the
+/// bytes of the file, which the program writes.
+type Encoder = #struct {
+	_codec _Codec;
+	_width Int;
+	_height Int;
+}
+
+type _Codec = #handle{ cType = "tessera_video"; free = "tessera_video_free"; }
+
+^_Codec?@primitives$Unit _codec(width @primitives$I32, height @primitives$I32, rate @primitives$F64) foreign "tessera_video_new";
+@primitives$Bool _add(this _Codec, rgba @primitives$String) mut foreign "tessera_video_add";
+@primitives$String _finish(this _Codec) mut foreign "tessera_video_finish";
+
+/// An encoder for images of `width` by `height` pixels, `rate` of them for each
+/// second. Aborts with the reason when a side is outside 1 to 65535, or `rate`
+/// outside 0.1 to 1000.
+^Encoder?String Encoder.sized(width Int, height Int, rate Float) {
+	codec ^_Codec = _codec(_side(width), _side(height), @primitives$F64(rate)) ? e {
+		abort String("no video of " + String(width) + " by " + String(height) + " pixels with " + String(rate) + " frames a second");
+	}
+	return Encoder._around(codec, width, height);
+}
+
+Encoder._around(codec ^_Codec, width Int, height Int) => init{ _codec = codec; _width = width; _height = height; }
+
+// A side for C, or 0, which C rejects, for a side that a video cannot have.
+@primitives$I32 _side(pixels Int) {
+	if(pixels < 1 or 65535 < pixels) {
+		return @primitives$I32(I32.wrap(0));
+	}
+	return @primitives$I32(I32.wrap(pixels));
+}
+
+/// Adds `image` as the next frame. A video has no transparency, so it shows the
+/// image over black, as a window does. Aborts with the reason when the image has
+/// another size than the video, or when the encoder fails.
+Unit?String add(this Encoder, image Pixels) mut {
+	if(~(image.width == this._width and image.height == this._height)) {
+		abort String("an image of " + String(image.width) + " by " + String(image.height) + " pixels in a video of " + String(this._width) + " by " + String(this._height));
+	}
+	if(~Bool(this._codec!_add(String(image.rgba)))) {
+		abort String("the video encoder failed");
+	}
+	return Unit();
+}
+
+/// Ends the video and returns the bytes of the WebM file. The encoder takes no
+/// image after it. Aborts with the reason when the video has no frame, or when
+/// the encoder fails.
+String?String finish(this Encoder) mut {
+	file String = String(this._codec!_finish());
+	if(file:byteCount() == 0) {
+		abort String("the video has no frame, or the video encoder failed");
+	}
+	return file;
+}
+
+/// Renders widgets on the GPU and saves them as WebM videos. It writes files, so
+/// the program hands it a `Filesystem` beside the `Desktop` (design §6.3):
+///
+/// ```
+/// writer VideoWriter(desktop, files);
+/// writer!save("demo.webm", Synth(), Size(960, 640), 2.0, 60.0, 5.0) ? reason { ... }
+/// ```
+type VideoWriter = #struct {
+	_desktop &Desktop;
+	_files &Filesystem;
+}
+
+VideoWriter(desktop &Desktop, files &Filesystem) => init{ _desktop = desktop; _files = files; }
+
+/// Saves the first `seconds` of `widget` to the file at `path`: `size` in logical
+/// pixels, at `scale` physical pixels per logical pixel, with `rate` frames for
+/// each second. The user of the video does nothing. The writer replaces a file at
+/// `path`, and only once the whole video is ready. Aborts with the reason when no
+/// GPU can draw, the encoder fails or the file cannot be written.
+Unit?String save(this VideoWriter, path String, widget W Widget, size Size, scale Float, rate Float, seconds Float) mut {
+	recording Recording[W] = Recording(widget, size, rate);
+	saved Unit = this!save(path, recording, scale, seconds) ? reason {
+		abort reason;
+	}
+	return saved;
+}
+
+// More frames than any video has: a year with 1000 frames for each second.
+Float _mostFrames() => Float(31536000000.0);
+
+/// Saves the next `seconds` of `recording` in the same way, and leaves the
+/// caller's recording unchanged.
+Unit?String save(this VideoWriter, path String, recording Recording[W Widget], scale Float, seconds Float) mut {
+	length Float = seconds * recording.rate;
+	// Also refuses a length that is no number, which no integer stands for.
+	if(~(0.0 < length and length < _mostFrames())) {
+		abort String("no video of " + String(seconds) + " seconds with " + String(recording.rate) + " frames a second");
+	}
+	frames Int = Int.truncate(length + 0.5);
+	if(frames < 1) {
+		abort String("a video of " + String(seconds) + " seconds has no frame");
+	}
+	running Recording[W] = recording;
+	first Pixels = this._desktop!render(running!next(), running.size, scale) ? reason {
+		abort reason;
+	}
+	encoder Encoder = Encoder.sized(first.width, first.height, running.rate) ? reason {
+		abort reason;
+	}
+	encoder!add(first) ? reason {
+		abort reason;
+	}
+	loop(frames - 1) {
+		(i);
+		image Pixels = this._desktop!render(running!next(), running.size, scale) ? reason {
+			abort reason;
+		}
+		encoder!add(image) ? reason {
+			abort reason;
+		}
+	}
+	file String = encoder!finish() ? reason {
+		abort reason;
+	}
+	this._files!write(path, file) ? error {
+		abort path + ": " + String(error);
+	}
+	return Unit();
+}

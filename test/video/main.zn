@@ -1,0 +1,121 @@
+package test;
+
+import std.core$;
+import desktop;
+import gui;
+import video;
+
+/// Records widgets and encodes videos. `VideoWriter` draws on the GPU, so the tests
+/// need a Vulkan driver, which may be Mesa's software driver, lavapipe. No test
+/// decodes a video.
+Unit?@primitives$String main(console @capabilities$Console, files Filesystem, desktop desktop$Desktop) {
+	checks Checks(console);
+	checks!recordings();
+	checks!encoding();
+	writing Writing(console, files, desktop);
+	writing!run();
+	writing.checks:finish() ? report {
+		abort report;
+	}
+	return checks:finish() ? report {
+		abort report;
+	}
+}
+
+// Whether `file` starts as every EBML file does, and holds the document type.
+Bool isWebm(file String) {
+	bytes List[U8] = file:bytes();
+	return 100 < bytes:size() and Int(bytes[1]) == 26 and Int(bytes[2]) == 69 and Int(bytes[3]) == 223 and Int(bytes[4]) == 163 and file:contains("webm") and file:contains("V_VP9");
+}
+
+// The size of a video of three frames, or 0 when the encoder refuses one.
+Int encoded(width Int, height Int, rate Float) {
+	encoder video$Encoder = video$Encoder.sized(width, height, rate) ? reason {
+		return Int(0);
+	}
+	loop(3) {
+		(i);
+		encoder!video$add(gui$Pixels.blank(width, height)) ? reason {
+			return Int(0);
+		}
+	}
+	file String = encoder!video$finish() ? reason {
+		return Int(0);
+	}
+	if(isWebm(file)) {
+		return file:byteCount();
+	}
+	return Int(0);
+}
+
+Unit encoding(this Checks) mut {
+	this!check(0 < encoded(64, 48, 60.0), "a video of three frames is a WebM file");
+	this!check(0 < encoded(33, 17, 29.97), "a video may have odd sides and a rate that is no whole number");
+	this!check(0 < encoded(1, 1, 24.0), "a video may have one pixel");
+	this!check(encoded(0, 48, 60.0) == 0, "a video without pixels is refused");
+	this!check(encoded(65536, 1, 60.0) == 0, "a side of more than 65535 pixels is refused");
+	this!check(encoded(64, 48, 0.0) == 0, "a rate of 0 is refused");
+	this!check(encoded(64, 48, Float(0) / 0.0) == 0, "a rate that is no number is refused");
+
+	encoder video$Encoder = video$Encoder.sized(8, 8, 60.0) ? reason {
+		return this!fail(reason);
+	}
+	refused String("");
+	encoder!video$finish() ? reason {
+		refused = reason;
+		resolve String("");
+	}
+	this!check(0 < refused:byteCount(), "a video without a frame is refused");
+	refused = String("");
+	encoder!video$add(gui$Pixels.blank(8, 8)) ? reason {
+		refused = reason;
+		resolve Unit();
+	}
+	this!check(0 < refused:byteCount(), "an encoder takes no frame after `finish`");
+	refused = String("");
+	encoder!video$add(gui$Pixels.blank(8, 9)) ? reason {
+		refused = reason;
+		resolve Unit();
+	}
+	this!check(refused == "an image of 8 by 9 pixels in a video of 8 by 8", "an image of another size is refused");
+	return Unit();
+}
+
+type Writing = #struct {
+	checks Checks;
+	_files &Filesystem;
+	_writer video$VideoWriter;
+}
+
+Writing(console &@capabilities$Console, files &Filesystem, desktop &desktop$Desktop) => init{
+	checks = Checks(console);
+	_files = files;
+	_writer = video$VideoWriter(desktop, files);
+}
+
+// The reason why a video of `seconds` is not saved at `path`, or an empty text.
+String saved(this Writing, path String, seconds Float) mut {
+	reported String("");
+	this._writer!video$save(path, gui$Button("OK"), gui$Size(100, 24), 2.0, 60.0, seconds) ? reason {
+		reported = reason;
+		resolve Unit();
+	}
+	return reported;
+}
+
+Unit run(this Writing) mut {
+	path String("test/video/button.webm");
+	this._files!write(path, "older") ?? Unit();
+	this.checks!check(0 < this!saved(path, 0.0):byteCount(), "a video of no seconds is refused");
+	this.checks!check(0 < this!saved(path, ~1.0):byteCount(), "a video of negative length is refused");
+	this.checks!check(0 < this!saved(path, Float(1) / 0.0):byteCount(), "a video without an end is refused");
+	this.checks!check(0 < this!saved(path, Float(0) / 0.0):byteCount(), "a length that is no number is refused");
+	kept String = this._files:read(path) ?? String("");
+	this.checks!check(kept == "older", "a video that fails leaves the file as it was");
+	this.checks!check(this!saved(path, 0.1) == "", "a widget is saved as a video");
+	file String = this._files:read(path) ?? String("");
+	this.checks!check(isWebm(file), "the saved file is a WebM file");
+	this._files!remove(path) ?? Unit();
+	this.checks!check(this!saved("test/video/missing/button.webm", 0.1) == "test/video/missing/button.webm: not found", "a file that cannot be written is reported");
+	return Unit();
+}
