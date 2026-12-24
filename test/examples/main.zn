@@ -143,12 +143,9 @@ Unit popover(this Checks) mut {
 	}
 	page widgetbook$Popups = book.pages.content.popups;
 	this!check(page.popover.open and page.popover.content.focused and Float(0.5) < page.popover.content.value, "tab and an arrow key move the slider in the popover");
-	in(List([gui$KeyPress.escape, gui$KeyPress.home])) {
-		(code);
-		session!gui$shown(book!widgetbook$draw(window(), session!gui$input(List([gui$Event.key(gui$KeyPress(code, Bool(true)))]), window(), time)));
-		time = time + 0.1;
-	}
-	this!check(~book.pages.content.popups.popover.open and ~book.pages.content.popups.popover.content.focused, "the slider loses the focus when the popover closes");
+	session!gui$shown(book!widgetbook$draw(window(), session!gui$input(List([gui$Event.key(gui$KeyPress(gui$KeyPress.escape, Bool(true)))]), window(), time)));
+	page = book.pages.content.popups;
+	this!check(~page.popover.open and ~page.popover.content.focused and page.popoverButton.focused, "escape closes the popover and returns the focus to its button");
 	return Unit();
 }
 

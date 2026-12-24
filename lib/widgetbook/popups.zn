@@ -133,6 +133,13 @@ Drawn draw(this Popups, size Size, input Input) mut {
 	page Rect = Rect(0, 0, size);
 	d!add(page, this.menu!draw(at[2], input));
 	d!add(page, this.popover!draw(at[3], input));
+	left Bool = this.popover.content.focused and ~this.popover.open;
+	if(left) {
+		this.popover.content.focused = Bool(false);
+		// Escape returns the focus to the button. A press outside the popover does not,
+		// since the user may have pressed another control.
+		this.popoverButton.focused = this.popoverButton.focused or input:wentDown(KeyPress.escape);
+	}
 	d!add(page, this.dialog!draw(input));
 	d!add(page, this.drawer!draw(input));
 	d!add(page, this.tip!draw(at[7], input));
