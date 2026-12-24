@@ -337,8 +337,9 @@ bool tessera_video_add(tessera_video *v, zane_bytes rgba) {
 
 zane_bytes tessera_video_finish(tessera_video *v) {
   zane_bytes empty = {0};
-  if (v->failed || v->finished || v->frames == 0) return empty;
+  if (v->failed || v->finished) return empty;
   v->finished = true;
+  if (v->frames == 0) return empty;
   bool any = true;
   while (any && !v->failed) {
     any = false;

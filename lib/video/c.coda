@@ -13,4 +13,5 @@ c [
     include  vendor/libvpx                        *
     include  vendor/libvpx/config                 *
     system   m                                    *-linux-*
+    system   pthread                              *-linux-*
 ]

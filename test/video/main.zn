@@ -67,6 +67,12 @@ Unit encoding(this Checks) mut {
 	}
 	this!check(0 < refused:byteCount(), "a video without a frame is refused");
 	refused = String("");
+	encoder!video$add(gui$Pixels.blank(8, 8)) ? reason {
+		refused = reason;
+		resolve Unit();
+	}
+	this!check(0 < refused:byteCount(), "an encoder takes no frame after `finish`");
+	refused = String("");
 	encoder!video$add(gui$Pixels.blank(8, 9)) ? reason {
 		refused = reason;
 		resolve Unit();
@@ -101,6 +107,9 @@ Unit run(this Writing) mut {
 	path String("test/video/button.webm");
 	this._files!write(path, "older") ?? Unit();
 	this.checks!check(0 < this!saved(path, 0.0):byteCount(), "a video of no seconds is refused");
+	this.checks!check(0 < this!saved(path, ~1.0):byteCount(), "a video of negative length is refused");
+	this.checks!check(0 < this!saved(path, Float(1) / 0.0):byteCount(), "a video without an end is refused");
+	this.checks!check(0 < this!saved(path, Float(0) / 0.0):byteCount(), "a length that is no number is refused");
 	kept String = this._files:read(path) ?? String("");
 	this.checks!check(kept == "older", "a video that fails leaves the file as it was");
 	this.checks!check(this!saved(path, 0.1) == "", "a widget is saved as a video");

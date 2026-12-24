@@ -90,10 +90,18 @@ Unit?String save(this VideoWriter, path String, widget W Widget, size Size, scal
 	return saved;
 }
 
+// More frames than any video has: a year with 1000 frames for each second.
+Float _mostFrames() => Float(31536000000.0);
+
 /// Saves the next `seconds` of `recording` in the same way, and leaves the
 /// caller's recording unchanged.
 Unit?String save(this VideoWriter, path String, recording Recording[W Widget], scale Float, seconds Float) mut {
-	frames Int = Int.truncate(seconds * recording.rate + 0.5);
+	length Float = seconds * recording.rate;
+	// Also refuses a length that is no number, which no integer stands for.
+	if(~(0.0 < length and length < _mostFrames())) {
+		abort String("no video of " + String(seconds) + " seconds with " + String(recording.rate) + " frames a second");
+	}
+	frames Int = Int.truncate(length + 0.5);
 	if(frames < 1) {
 		abort String("a video of " + String(seconds) + " seconds has no frame");
 	}

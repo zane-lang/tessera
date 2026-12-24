@@ -166,7 +166,7 @@ files!write("click.webm", video) ? error {
 return Unit();
 ```
 
-Rendering needs a GPU driver but no display. A program without a GPU renders the same drawings with `CpuRenderer():render(recording!next(), size, scale)`. The first build of a program with `video` takes longer, because it compiles the encoder. [`docs/design.md`](docs/design.md#63-images-and-videos) explains which step needs which capability.
+Rendering needs a GPU driver but no display. A program without a GPU makes one `gui$CpuRenderer`, loads its images and fonts into it, and renders the same drawings with `renderer:render(recording!next(), size, scale)`. The first build of a program with `video` takes longer, because it compiles the encoder. [`docs/design.md`](docs/design.md#63-images-and-videos) explains which step needs which capability.
 
 ## Using an app as a widget
 
