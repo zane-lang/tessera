@@ -1,5 +1,5 @@
 zane-version v0.68
-version-pattern v*.+.++
+version-pattern v*.+
 
 deps [
     key      version  from

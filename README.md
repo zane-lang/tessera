@@ -289,6 +289,10 @@ gui$Drawn draw(this Knob, size gui$Size, input gui$Input) mut {
 
 Host-format libraries, such as [`clap`](https://github.com/zane-lang/clap), run a tessera widget as the UI of a plugin.
 
+## Releasing
+
+Open **Actions → Release minor → Run workflow** and choose `main`. The workflow works out the next tag, such as `v0.9` after `v0.8`, tests tessera on Linux, macOS and Windows, and packs its objects. It then adds a commit with their checksums, in `zane-artifacts.coda`, to `main`, and publishes the release with that commit tagged. **Release major** does the same for the next major, once you type its tag, such as `v1.0`, to confirm. Do not make a tag by hand: it has no prebuilt objects, and nothing checks its version. [`project-releases.md`](https://github.com/zane-lang/zane/blob/main/docs/project-releases.md) describes each step and the recovery from a failed run.
+
 ## License
 
 tessera's own code is under the [MIT No Attribution](LICENSE) license, so a program may include it without a notice. These components keep licenses of their own, and whoever distributes a program that contains one follows that license:

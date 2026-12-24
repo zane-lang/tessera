@@ -1,0 +1,36 @@
+# Releases tessera with prebuilt objects. release-minor.yml and release-major.yml
+# start it. The shared workflow tests and packs the library on Linux, macOS and
+# Windows, commits zane-artifacts.coda, tags that commit and publishes the
+# archives: https://github.com/zane-lang/zane/blob/main/docs/project-releases.md
+name: Release
+
+on:
+  workflow_call:
+    inputs:
+      bump:
+        description: Which part of the newest version to raise, `minor` or `major`
+        required: true
+        type: string
+      confirm:
+        description: The tag of the new major, typed by the person who releases it
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: zane-lang/zane/.github/workflows/library-release.yml@main
+    with:
+      bump: ${{ inputs.bump }}
+      confirm: ${{ inputs.confirm }}
+      arm64-headers: X11
+      apt-packages: >-
+        libx11-dev libxcursor-dev libxrandr-dev libxext-dev mesa-vulkan-drivers xvfb dbus
+      test-linux: xvfb-run --auto-servernum zane test
+      # These packages open no window and need no GPU.
+      test-macos: zane test gui && zane test layout && zane test plot && zane test examples
+      test-windows: zane test gui && zane test layout && zane test plot && zane test examples
