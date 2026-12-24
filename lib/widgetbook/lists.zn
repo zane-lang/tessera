@@ -1,0 +1,180 @@
+package widgetbook;
+
+import std.core$;
+import std.math;
+import gui$;
+
+/// The widgets that show rows, and the calendar.
+type Lists = struct {
+	list ListBox[DefaultStyle];
+	tree Tree[DefaultStyle];
+	date DatePicker[DefaultStyle];
+	table Table[Planets, DefaultStyle];
+	order Reorder[Steps, DefaultStyle];
+	numbers VirtualList[Squares, DefaultStyle];
+}
+
+Lists() => init{
+	list = _several();
+	tree = Tree(List([
+		TreeRow("lib", 0, Bool(true)),
+		TreeRow("gui", 1, Bool(true)),
+		TreeRow("widgets.zn", 2),
+		TreeRow("tables.zn", 2),
+		TreeRow("layout", 1),
+		TreeRow("grid.zn", 2),
+		TreeRow("test", 0),
+		TreeRow("main.zn", 1)
+	]), 3);
+	date = DatePicker(Date(2026, 12, 24));
+	table = Table(Planets(), List([
+		TableColumn("Planet", 100),
+		TableColumn("Radius (km)", 90, Bool(true), TextAlign.right),
+		TableColumn("Moons", 70, Bool(true), TextAlign.right)
+	]));
+	order = Reorder(Steps(), 30);
+	numbers = VirtualList(Squares{}, 24);
+}
+
+// A list of which the user selects several rows with Shift or Control.
+ListBox[DefaultStyle] _several() {
+	list ListBox[DefaultStyle] = ListBox(List([String("Sine"), String("Triangle"), String("Saw"), String("Square"), String("Noise")]), 2);
+	list.several = Bool(true);
+	return list;
+}
+
+/// The rows of the table.
+type Planet = struct {
+	name String;
+	radius Int;
+	moons Int;
+}
+
+Planet(name String, radius Int, moons Int) => init{ name; radius; moons; }
+
+/// The methods `cellRows` and `cellText` make the type a `gui$CellSet`.
+type Planets = struct {
+	rows List[Planet];
+}
+
+Planets() => init{ rows = List([
+	Planet("Mercury", 2440, 0),
+	Planet("Venus", 6052, 0),
+	Planet("Earth", 6371, 1),
+	Planet("Mars", 3390, 2),
+	Planet("Uranus", 25362, 28),
+	Planet("Neptune", 24622, 16)
+]); }
+
+Int cellRows(this Planets) => this.rows:size();
+
+String cellText(this Planets, row Int, column Int) {
+	planet Planet = this.rows[row];
+	if(column == 1) {
+		return planet.name;
+	}
+	if(column == 2) {
+		return String(planet.radius);
+	}
+	return String(planet.moons);
+}
+
+/// Sorts the rows by a column, as the user asks with a press on its heading.
+Unit sort(this Planets, column Int, falling Bool) mut {
+	if(column == 1) {
+		this.rows!sortWith(Bool(a Planet, b Planet) => a.name < b.name);
+	}
+	if(column == 2) {
+		this.rows!sortWith(Bool(a Planet, b Planet) => a.radius < b.radius);
+	}
+	if(column == 3) {
+		this.rows!sortWith(Bool(a Planet, b Planet) => a.moons < b.moons);
+	}
+	if(falling) {
+		this.rows = this.rows:reversed();
+	}
+	return Unit();
+}
+
+/// Rows that the user drags into a new order.
+type Steps = struct {
+	names List[String];
+}
+
+Steps() => init{ names = List([String("Measure"), String("Lay out"), String("Draw"), String("Compare")]); }
+
+/// Moves the row number `from` to the number `to`.
+Unit move(this Steps, from Int, to Int) mut {
+	name String = this.names!remove(from);
+	return this.names!insert(to, name);
+}
+
+Int rowCount(this Steps) => this.names:size();
+
+Drawn drawRow(this Steps, row Int, size Size, input Input) mut {
+	style DefaultStyle();
+	r Rect = Rect(0, 0, size.width, size.height - Px(Float(4)));
+	d Drawn();
+	d!rect(r, Radii(5), style.theme.surface);
+	d!symbol(Symbol.menu, Rect(8, 6, 14, 14), style:ink(State{}):fade(Float(0.5)));
+	d!text(style:text(this.names[row], unbounded), Point(30, 4), style:ink(State{}));
+	return d;
+}
+
+/// A million rows, of which a `gui$VirtualList` draws the visible rows alone.
+type Squares = struct {}
+
+Squares{} => init{}
+
+Int rowCount(this Squares) => Int(1000000);
+
+Drawn drawRow(this Squares, row Int, size Size, input Input) mut {
+	style DefaultStyle();
+	d Drawn();
+	if(math$rem(row, Int(2)) == 0) {
+		d!rect(Rect(0, 0, size), style.theme.surface);
+	}
+	d!text(style:text(String(row) + " squared is " + String(row * row), unbounded), Point(8, 3), style:ink(State{}));
+	return d;
+}
+
+List[Bool] stops(this Lists) => List([this.list.focused, this.tree.focused, this.date.focused, this.table.focused]);
+
+Unit focus(this Lists, stop Int) mut {
+	this.list.focused = stop == 1;
+	this.tree.focused = stop == 2;
+	this.date.focused = stop == 3;
+	this.table.focused = stop == 4;
+	return Unit();
+}
+
+Size size(this Lists, c Constraints) => c:fill();
+
+Drawn draw(this Lists, size Size, input Input) mut {
+	free Constraints = room(size);
+	names List[String] = List([String("ListBox"), String("Tree"), String("DatePicker"), String("Table"), String("Reorder"), String("VirtualList")]);
+	board Board = Board(size, names, List([
+		Size(free.max.width, this.list:size(free).height),
+		// The tree keeps this height when the user opens a row.
+		Size(free.max.width, 190),
+		this.date:size(free),
+		Size(free.max.width, this.table:size(free).height),
+		this.order:size(free),
+		Size(free.max.width, 190)
+	]));
+	at List[Rect] = board.spots;
+	d Drawn = board:captions();
+	d!add(at[1], this.list!draw(at[1]:size(), input:within(at[1])));
+	d!add(at[2], this.tree!draw(at[2]:size(), input:within(at[2])));
+	d!add(at[3], this.date!draw(at[3]:size(), input:within(at[3])));
+	d!add(at[4], this.table!draw(at[4]:size(), input:within(at[4])));
+	d!add(at[5], this.order!draw(at[5]:size(), input:within(at[5])));
+	d!add(at[6], this.numbers!draw(at[6]:size(), input:within(at[6])));
+	if(this.table.reordered) {
+		this.table.cells!sort(this.table.sortedBy, this.table.falling);
+	}
+	if(this.order.moved) {
+		this.order.rows!move(this.order.from, this.order.to);
+	}
+	return d;
+}

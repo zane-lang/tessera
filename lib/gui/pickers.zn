@@ -128,6 +128,15 @@ Unit setColor(this ColorPicker[S FieldStyle], color Color) mut {
 	return Unit();
 }
 
+/// Whether the field for the hexadecimal digits has the keyboard focus.
+Bool focused(this ColorPicker[S FieldStyle]) => this._field.focused;
+
+/// Gives the keyboard focus to the field for the hexadecimal digits, or takes it.
+Unit focus(this ColorPicker[S FieldStyle], focused Bool) mut {
+	this._field.focused = focused;
+	return Unit();
+}
+
 /// 200 logical pixels wide and as high as its parts, where the constraints
 /// allow it.
 Size size(this ColorPicker[S FieldStyle], c Constraints) => c:fit(Size(Px(Float(200)), Px(Float(130)) + this:_below()));

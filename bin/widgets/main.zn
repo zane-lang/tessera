@@ -1,0 +1,16 @@
+package widgets;
+
+import std.core$;
+import desktop$;
+import gui$;
+import widgetbook$;
+
+/// A window with the widgets of the package `gui`, drawn by the widget
+/// `widgetbook$WidgetBook`. The runner loads the image that the book shows, because
+/// an image belongs to the renderer that draws it.
+Unit?@primitives$String main(desktop Desktop) {
+	ran Unit = desktop!run(WidgetBook(desktop!load(sunset())), "Widgets", Size(960, 600)) ? reason {
+		abort @primitives$String(reason);
+	}
+	return ran;
+}

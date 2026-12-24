@@ -1,0 +1,32 @@
+package test;
+
+import std.core$;
+
+/// Records the checks that the test program runs. Each check prints `yes` or a
+/// report, and `finish` aborts when a check failed.
+type Checks = #struct {
+	_console Console;
+	_count Int;
+	_failures Int;
+}
+
+Checks(console &@capabilities$Console) => init{ _console = Console(console); _count = Int(0); _failures = Int(0); }
+
+Unit check(this Checks, ok Bool, what String) mut {
+	this._count = this._count + 1;
+	ran Bool = if(ok) {
+		this._console!print("yes");
+	}
+	ran:else() {
+		this._failures = this._failures + 1;
+		this._console!print("no: " + what);
+	}
+	return Unit();
+}
+
+Unit?@primitives$String finish(this Checks) {
+	if(0 < this._failures) {
+		abort @primitives$String(String(this._failures) + " of " + String(this._count) + " checks failed");
+	}
+	return Unit();
+}

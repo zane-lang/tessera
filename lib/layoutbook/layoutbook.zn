@@ -1,0 +1,36 @@
+package layoutbook;
+
+import std.core$;
+import gui$;
+
+/// Shows each layout of the package `layout`. The user picks a layout in the
+/// list, changes its gap and its alignment, and drags the divider to give the
+/// layout more or less space.
+type LayoutBook = struct {
+	split Split[Sidebar, Canvas, DefaultStyle];
+}
+
+LayoutBook() => init{ split = Split(Sidebar(), Canvas(), Float(0.26)); }
+
+/// Takes all the space that its parent offers.
+Size size(this LayoutBook, c Constraints) => c:fill();
+
+Drawn draw(this LayoutBook, size Size, input Input) mut {
+	this!focus(input:tab(this:stops()));
+	d Drawn();
+	d!rect(Rect(0, 0, size), Color.rgb(24, 26, 32));
+	d!add(Rect(0, 0, size), this.split!draw(size, input));
+	// The canvas follows the sidebar in the next frame, which the runner draws
+	// because the user's change altered this frame's picture.
+	this.split.second.shown = this.split.first:chosen();
+	this.split.second.gap = this.split.first:gapLength();
+	this.split.second.align = this.split.first:alignment();
+	return d;
+}
+
+/// Whether each control that Tab visits has the keyboard focus.
+List[Bool] stops(this LayoutBook) => this.split.first:stops();
+
+/// Gives the keyboard focus to control number `stop` of `stops`, and takes it
+/// from the others.
+Unit focus(this LayoutBook, stop Int) mut => this.split.first!focus(stop);

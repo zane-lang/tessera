@@ -1,0 +1,92 @@
+package chartbook;
+
+import std.core$;
+import gui$;
+import layout;
+
+/// Plots of the package `plot` on five pages, which the user picks with tabs.
+type ChartBook = struct {
+	tabs Tabs[DefaultStyle];
+	functions Functions;
+	live Live;
+	shares Shares;
+	samples Samples;
+	maps Maps;
+}
+
+ChartBook() => init{
+	tabs = Tabs(List([String("Functions"), String("Live data"), String("Shares"), String("Samples"), String("Maps")]), 1);
+	functions = Functions();
+	live = Live();
+	shares = Shares();
+	samples = Samples();
+	maps = Maps();
+}
+
+/// Takes all the space that its parent offers.
+Size size(this ChartBook, c Constraints) => c:fill();
+
+Drawn draw(this ChartBook, size Size, input Input) mut {
+	this!focus(input:tab(this:stops()));
+	rest Input = input:withoutTab();
+	content Rect = layout$Inset(16):layout$place(size, Size(0, 0));
+	column layout$Flex = layout$Flex.column(14, List([Float(0), Float(1)]), layout$Align.start);
+	parts List[Rect] = column:layout$place(content:size(), List([this.tabs:size(Constraints.loose(content:size())), Size(content.width, 0)]));
+	inner Input = rest:within(content);
+	inside Drawn();
+	inside!add(parts[1], this.tabs!draw(parts[1]:size(), inner:within(parts[1])));
+	inside!add(parts[2], this!_page(parts[2]:size(), inner:within(parts[2])));
+	d Drawn();
+	d!rect(Rect(0, 0, size), Color.rgb(24, 26, 32));
+	d!add(content, inside);
+	return d;
+}
+
+// The page of the chosen tab. The other pages receive no input and rest.
+Drawn _page(this ChartBook, size Size, input Input) mut {
+	page Int = this.tabs.chosen;
+	if(page == 1) {
+		return this.functions!draw(size, input);
+	}
+	if(page == 2) {
+		return this.live!draw(size, input);
+	}
+	if(page == 3) {
+		return this.shares!draw(size, input);
+	}
+	if(page == 4) {
+		return this.samples!draw(size, input);
+	}
+	return this.maps!draw(size, input);
+}
+
+/// Whether each control that Tab visits has the keyboard focus: the tabs, and
+/// then the controls of the open page.
+List[Bool] stops(this ChartBook) {
+	tabs List[Bool] = List([this.tabs.focused]);
+	if(this.tabs.chosen == 1) {
+		return tabs + this.functions:stops();
+	}
+	if(this.tabs.chosen == 2) {
+		return tabs + List([this.live.runs.focused]);
+	}
+	if(this.tabs.chosen == 3) {
+		return tabs + List([this.shares.stacked.focused]);
+	}
+	return tabs;
+}
+
+/// Gives the keyboard focus to control number `stop` of `stops`, and takes it
+/// from the others, also on the pages that are not open.
+Unit focus(this ChartBook, stop Int) mut {
+	this.tabs.focused = stop == 1;
+	open Int = this.tabs.chosen;
+	inner Int = Int(0);
+	if(open == 1) {
+		inner = stop - 1;
+	}
+	this.functions!focus(inner);
+	this.live.runs.focused = open == 2 and stop == 2;
+	this.shares.stacked.focused = open == 3 and stop == 2;
+	return Unit();
+}

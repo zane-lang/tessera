@@ -1,0 +1,15 @@
+package layouts;
+
+import std.core$;
+import desktop$;
+import gui$;
+import layoutbook$;
+
+/// A window that shows each layout of the package `layout`, drawn by the widget
+/// `layoutbook$LayoutBook`.
+Unit?@primitives$String main(desktop Desktop) {
+	ran Unit = desktop!run(LayoutBook(), "Layouts", Size(860, 560)) ? reason {
+		abort @primitives$String(reason);
+	}
+	return ran;
+}

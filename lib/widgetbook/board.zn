@@ -1,0 +1,44 @@
+package widgetbook;
+
+import std.core$;
+import gui$;
+import layout;
+
+/// The places of a page's widgets, in columns, each below the widget's name.
+type Board = struct {
+	names List[String];
+	// The rectangle of each widget.
+	spots List[Rect];
+}
+
+// The number of columns, the gaps between them, and the height of a widget's name.
+_columns layout$Masonry(3, 24);
+_caption Px(Float(24));
+
+/// The space that a page of the size `size` gives a widget: the width of a column,
+/// and any height.
+Constraints room(size Size) => Constraints.loose(Size(_columns:layout$columnWidth(size.width), unbounded));
+
+/// Places the widgets with the names `names` and the sizes `sizes` on a page of the
+/// size `size`.
+Board(size Size, names List[String], sizes List[Size]) {
+	cells List[Size] = sizes:map(Size(s Size) => Size(s.width, s.height + _caption));
+	places List[Rect] = _columns:layout$place(size, cells);
+	spots List[Rect] = List(Rect);
+	loop(sizes:size()) {
+		(i);
+		spots!push(Rect(places[i].x, places[i].y + _caption, sizes[i]));
+	}
+	return init{ names; spots; }
+}
+
+/// The names of the widgets.
+Drawn captions(this Board) {
+	style DefaultStyle();
+	d Drawn();
+	loop(this.spots:size()) {
+		(i);
+		d!text(style:text(this.names[i], unbounded), this.spots[i]:origin() + Point(0, ~22), style:ink(State{}):fade(Float(0.55)));
+	}
+	return d;
+}

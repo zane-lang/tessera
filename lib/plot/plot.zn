@@ -74,6 +74,8 @@ type Plot[S PlotStyle] = struct {
 	selected Bool;
 	// The x-range changed in this frame.
 	moved Bool;
+	// The user chose the x-range in this frame, or let it follow the data again.
+	_chose Bool;
 	// The pointer is over the plot area, and the x coordinate under it.
 	hovered Bool;
 	cursor Float;
@@ -123,6 +125,7 @@ Plot[S](series List[Series], style S PlotStyle) => init{
 	selection = Selection();
 	selected = Bool(false);
 	moved = Bool(false);
+	_chose = Bool(false);
 	hovered = Bool(false);
 	cursor = Float(0);
 	dragged = Int(0);
@@ -158,9 +161,11 @@ Size size(this Plot[S PlotStyle], c Constraints) => c:fit(Size(480, 300));
 /// Shows the same x-range as `other`, and a cursor at the same x coordinate. The
 /// range covers the data of both plots. A program with two linked plots calls
 /// `upper!follow(lower)` and `lower!follow(upper)` in each frame, after it draws
-/// both. The last plot that the user moved sets the range.
+/// both. The last plot that the user moved sets the range, also while new data
+/// moves the range of the other plot.
 Unit follow(this Plot[S PlotStyle], other Plot[T PlotStyle]) mut {
-	if(other.moved) {
+	keeps Bool = this._chose and ~other._chose;
+	if((other.moved or other._chose) and ~keeps) {
 		this.x.range = other.x.range;
 		this.x.fits = other.x.fits;
 	}
@@ -208,7 +213,9 @@ Bool _usesRight(this Plot[S PlotStyle]) {
 
 Drawn draw(this Plot[S PlotStyle], size Size, input Input) mut {
 	before Range = this.x.range;
+	fitted Bool = this.x.fits;
 	this!_react(size, input);
+	this._chose = ~(before == this.x.range) or ~(fitted == this.x.fits);
 	this!_fit(size);
 	this.moved = ~(before == this.x.range);
 	d Drawn();

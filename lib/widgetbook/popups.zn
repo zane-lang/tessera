@@ -1,0 +1,197 @@
+package widgetbook;
+
+import std.core$;
+import gui$;
+import layout;
+
+/// The widgets that show in front of the others. A button opens each of them.
+type Popups = struct {
+	bar MenuBar[DefaultStyle];
+	menuButton Button[DefaultStyle];
+	menu Menu[DefaultStyle];
+	popoverButton Button[DefaultStyle];
+	popover Popover[Slider[DefaultStyle], DefaultStyle];
+	dialogButton Button[DefaultStyle];
+	dialog Dialog[Question, DefaultStyle];
+	drawerButton Button[DefaultStyle];
+	drawer Drawer[Text[DefaultStyle], DefaultStyle];
+	toastButton Button[DefaultStyle];
+	toast Toast[DefaultStyle];
+	tipButton Button[DefaultStyle];
+	tip Tooltip[DefaultStyle];
+	context Menu[DefaultStyle];
+	// Where the user pressed the right button.
+	_corner Point;
+}
+
+Popups() => init{
+	bar = MenuBar(List([
+		BarMenu("File", List([MenuItem(1, "New", "Ctrl+N"), MenuItem(2, "Open", "Ctrl+O"), MenuItem("Recent", List([MenuItem(3, "Glass"), MenuItem(4, "Choir")]))])),
+		BarMenu("Edit", List([MenuItem(5, "Undo", "Ctrl+Z"), MenuItem(6, "Redo", "Ctrl+Y")])),
+		BarMenu("View", List([MenuItem(7, "Zoom in"), MenuItem(8, "Zoom out")]))
+	]));
+	menuButton = Button("Open a menu");
+	menu = Menu(List([MenuItem(1, "Duplicate"), MenuItem(2, "Rename"), MenuItem("Move to", List([MenuItem(3, "Top"), MenuItem(4, "Bottom")]))]));
+	popoverButton = Button("Open a popover");
+	popover = Popover(Slider(Float(0.5)));
+	dialogButton = Button("Open a dialog");
+	dialog = Dialog("Delete the file?", Question());
+	drawerButton = Button("Open a drawer");
+	drawer = Drawer(Text("A drawer slides in from an edge of the window. A press outside it closes it."), Edge.right, 240);
+	toastButton = Button("Show a message");
+	toast = Toast();
+	tipButton = Button("Rest the pointer here");
+	tip = Tooltip("A tooltip shows after the pointer rests on a widget.");
+	context = Menu(List([MenuItem(1, "Cut"), MenuItem(2, "Copy"), MenuItem(3, "Paste")]));
+	_corner = Point(0, 0);
+}
+
+/// The content of the dialog: a text and two buttons.
+type Question = struct {
+	text Text[DefaultStyle];
+	cancel Button[DefaultStyle];
+	delete Button[DefaultStyle];
+}
+
+Question() => init{ text = Text("The program cannot restore a deleted file."); cancel = Button("Cancel"); delete = Button("Delete"); }
+
+Size size(this Question, c Constraints) => c:fit(Size(300, 70));
+
+Drawn draw(this Question, size Size, input Input) mut {
+	stop Int = input:tab(List([this.cancel.focused, this.delete.focused]));
+	this.cancel.focused = stop == 1;
+	this.delete.focused = stop == 2;
+	free Constraints = Constraints.loose(size);
+	column layout$Flex = layout$Flex.column(10, List([Float(1)]));
+	parts List[Rect] = column:layout$place(size, List([Size(0, 0), Size(0, this.cancel:size(free).height)]));
+	row layout$Flex = layout$Flex.row(8, List([Float(1)]));
+	cells List[Rect] = row:layout$place(parts[2]:size(), List([Size(0, 0), this.cancel:size(free), this.delete:size(free)]));
+	inner Input = input:within(parts[2]);
+	buttons Drawn();
+	buttons!add(cells[2], this.cancel!draw(cells[2]:size(), inner:within(cells[2])));
+	buttons!add(cells[3], this.delete!draw(cells[3]:size(), inner:within(cells[3])));
+	d Drawn();
+	d!add(parts[1], this.text!draw(parts[1]:size(), input:within(parts[1])));
+	d!add(parts[2], buttons);
+	return d;
+}
+
+// Tab visits the slider in the open popover after the button that opens it.
+List[Bool] stops(this Popups) {
+	first List[Bool] = List([this.menuButton.focused, this.popoverButton.focused]);
+	if(this.popover.open) {
+		first!push(this.popover.content.focused);
+	}
+	return first + List([
+		this.dialogButton.focused,
+		this.drawerButton.focused,
+		this.toastButton.focused,
+		this.tipButton.focused
+	]);
+}
+
+Unit focus(this Popups, stop Int) mut {
+	this.menuButton.focused = stop == 1;
+	this.popoverButton.focused = stop == 2;
+	before Int = Int(2);
+	this.popover.content.focused = this.popover.open and stop == 3;
+	if(this.popover.open) {
+		before = Int(3);
+	}
+	this.dialogButton.focused = stop == before + 1;
+	this.drawerButton.focused = stop == before + 2;
+	this.toastButton.focused = stop == before + 3;
+	this.tipButton.focused = stop == before + 4;
+	return Unit();
+}
+
+Size size(this Popups, c Constraints) => c:fill();
+
+Drawn draw(this Popups, size Size, input Input) mut {
+	free Constraints = room(size);
+	names List[String] = List([
+		String("MenuBar"), String("Menu"), String("Popover"), String("Dialog"), String("Drawer"),
+		String("Toast"), String("Tooltip"), String("Menu, opened with the right button")
+	]);
+	board Board = Board(size, names, List([
+		this.bar:size(free), this.menuButton:size(free), this.popoverButton:size(free), this.dialogButton:size(free),
+		this.drawerButton:size(free), this.toastButton:size(free), this.tipButton:size(free), Size(free.max.width, 120)
+	]));
+	at List[Rect] = board.spots;
+	d Drawn = board:captions();
+	d!add(at[1], this.bar!draw(at[1]:size(), input:within(at[1])));
+	d!add(at[2], this.menuButton!draw(at[2]:size(), input:within(at[2])));
+	d!add(at[3], this.popoverButton!draw(at[3]:size(), input:within(at[3])));
+	d!add(at[4], this.dialogButton!draw(at[4]:size(), input:within(at[4])));
+	d!add(at[5], this.drawerButton!draw(at[5]:size(), input:within(at[5])));
+	d!add(at[6], this.toastButton!draw(at[6]:size(), input:within(at[6])));
+	d!add(at[7], this.tipButton!draw(at[7]:size(), input:within(at[7])));
+	d!box(at[8], DefaultStyle():group());
+	this!_open(at[8], input);
+
+	// The popups take rectangles of the page, so the page adds them at its own.
+	page Rect = Rect(0, 0, size);
+	d!add(page, this.menu!draw(at[2], input));
+	d!add(page, this.popover!draw(at[3], input));
+	left Bool = this.popover.content.focused and ~this.popover.open;
+	if(left) {
+		this.popover.content.focused = Bool(false);
+		// Escape returns the focus to the button. A press outside the popover does not,
+		// since the user may have pressed another control.
+		this.popoverButton.focused = this.popoverButton.focused or input:wentDown(KeyPress.escape);
+	}
+	d!add(page, this.dialog!draw(input));
+	d!add(page, this.drawer!draw(input));
+	d!add(page, this.tip!draw(at[7], input));
+	d!add(page, this.context!draw(Rect(this._corner, Size(0, 0)), input));
+	this!_answer();
+	d!add(page, this.toast!draw(input));
+	return d;
+}
+
+// Opens the popup of the button that the user clicked, or the context menu after a
+// press of the right button inside `area`.
+Unit _open(this Popups, area Rect, input Input) mut {
+	if(this.menuButton.clicked) {
+		this.menu.open = ~this.menu.open;
+	}
+	if(this.popoverButton.clicked) {
+		this.popover.open = ~this.popover.open;
+	}
+	if(this.dialogButton.clicked) {
+		this.dialog.open = Bool(true);
+	}
+	if(this.drawerButton.clicked) {
+		this.drawer.open = Bool(true);
+	}
+	if(this.toastButton.clicked) {
+		this.toast!show("The message disappears after 4 seconds");
+	}
+	if(input:pressedIn(area, MouseButton.right)) {
+		this._corner = input:pointer();
+		this.context.open = Bool(true);
+	}
+	return Unit();
+}
+
+// Closes the dialog after a click on one of its buttons, and reports what the user
+// chose.
+Unit _answer(this Popups) mut {
+	question Question = this.dialog.content;
+	if(this.dialog.open and (question.cancel.clicked or question.delete.clicked)) {
+		this.dialog.open = Bool(false);
+		if(question.delete.clicked) {
+			this.toast!show("Deleted the file");
+		}
+	}
+	if(0 < this.bar.chosen) {
+		this.toast!show("Menu bar: command " + String(this.bar.chosen));
+	}
+	if(0 < this.menu.chosen) {
+		this.toast!show("Menu: command " + String(this.menu.chosen));
+	}
+	if(0 < this.context.chosen) {
+		this.toast!show("Right button: command " + String(this.context.chosen));
+	}
+	return Unit();
+}
