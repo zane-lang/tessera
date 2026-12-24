@@ -716,13 +716,13 @@ Windows, the GPU and the clipboard are foreign capabilities ([`ffi.md`](https://
 
 ## 9. The `layout` package
 
-The `layout` package holds optional layout helpers. They are ordinary code that anyone can replace, and `gui` never imports `layout`. Each helper works on sizes (§4.4): it takes the container's size and the children's measured sizes, and returns one `gui$Rect` per child, as `layout$Row(8):place(size, sizes)` does. Each helper also has `measure(sizes)`, which returns the size that fits the children, so a container's `size` method and its `draw` method use one helper and agree.
+The `layout` package holds optional layout helpers. They are ordinary code that anyone can replace, and `gui` never imports `layout`. Each helper works on sizes (§4.4): it takes the container's size and the children's measured sizes, and returns one `gui$Rect` per child, as `layout$Row(8):place(size, sizes)` does. Each helper also has `measure(sizes)`, which returns the size that fits the children, so a container's `size` method and its `draw` method use one helper and agree. `Flex` takes a `List[layout$FlexItem]` in place of `sizes`, in both `place` and `measure`.
 
 | Helper | Placement |
 | --- | --- |
 | `Row(gap)`, `Row(gap, align)` | side by side at the measured widths |
 | `Column(gap)`, `Column(gap, align)` | one below the other at the measured heights |
-| `Flex.row(gap, grow)`, `Flex.column(gap, grow)`, each also with `align` | as a row or a column, with the leftover space shared by the weights in `grow` |
+| `Flex.row(gap)`, `Flex.column(gap)`, each also with `align` | as a row or a column. Each child is a `layout$FlexItem`: `layout$grow(size, weight)` takes a weighted part of the leftover space, and `layout$fixed(size)` keeps its measured size |
 | `Stack()`, `Stack(horizontal, vertical)` | on top of each other in the same space |
 | `Grid(columns, gap)` | in rows of equally wide cells, each row as tall as its tallest child |
 | `Tracks(columns, rows, gap)` | in cells that `layout$Cell(column, row)` names, and that may span several columns and rows. A `layout$Track` is `fixed`, as large as its `content`, or takes a weighted `share` of the leftover space |

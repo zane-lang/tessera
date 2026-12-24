@@ -58,14 +58,14 @@ Drawn draw(this TaskList, size Size, input Input) mut {
 	this!focus(input:tab(this:stops()));
 	free Constraints = Constraints.loose(size);
 	content Rect = layout$Inset(20):layout$place(size, Size(0, 0));
-	lines List[Size] = List([
-		Size(0, 24),
-		this.title:size(free),
-		this.filter:size(free),
-		Size(0, 0),
-		this.clear:size(free)
+	lines List[layout$FlexItem] = List([
+		layout$fixed(Size(0, 24)),
+		layout$fixed(this.title:size(free)),
+		layout$fixed(this.filter:size(free)),
+		layout$grow(Size(0, 0), 1.0),
+		layout$fixed(this.clear:size(free))
 	]);
-	column layout$Flex = layout$Flex.column(14, [0.0, 0.0, 0.0, 1.0, 0.0]);
+	column layout$Flex = layout$Flex.column(14);
 	parts List[Rect] = column:layout$place(content:size(), lines);
 	inner Input = input:within(content);
 
@@ -99,8 +99,9 @@ Unit focus(this TaskList, stop Int) mut {
 Drawn _header(this TaskList, size Size, input Input) mut {
 	heading TextRun = TextRun("Tasks", standardFont, 20);
 	caption TextRun = this:_style():text("Light theme", unbounded);
-	sizes List[Size] = List([heading.size, caption.size, this.light:size(Constraints.loose(size))]);
-	cells List[Rect] = layout$Flex.row(10, [1.0, 0.0, 0.0], layout$Align.center):layout$place(size, sizes);
+	light Size = this.light:size(Constraints.loose(size));
+	items List[layout$FlexItem] = List([layout$grow(heading.size, 1.0), layout$fixed(caption.size), layout$fixed(light)]);
+	cells List[Rect] = layout$Flex.row(10, layout$Align.center):layout$place(size, items);
 	before Bool = this.light.on;
 	toggle Drawn = this.light!draw(cells[3]:size(), input:within(cells[3]));
 	if(~(this.light.on == before)) {
@@ -117,8 +118,8 @@ Drawn _header(this TaskList, size Size, input Input) mut {
 // The field and the button that add a task. Enter in the field adds one too.
 Drawn _entry(this TaskList, size Size, input Input) mut {
 	free Constraints = Constraints.loose(size);
-	sizes List[Size] = List([this.title:size(free), this.add:size(free)]);
-	cells List[Rect] = layout$Flex.row(8, [1.0, 0.0]):layout$place(size, sizes);
+	items List[layout$FlexItem] = List([layout$grow(this.title:size(free), 1.0), layout$fixed(this.add:size(free))]);
+	cells List[Rect] = layout$Flex.row(8):layout$place(size, items);
 	field Drawn = this.title!draw(cells[1]:size(), input:within(cells[1]));
 	button Drawn = this.add!draw(cells[2]:size(), input:within(cells[2]));
 	entered Bool = this.title.focused and input:wentDown(KeyPress.enter);
@@ -173,8 +174,8 @@ Drawn _footer(this TaskList, size Size, input Input) mut {
 	this.clear.enabled = 0 < done;
 	free Constraints = Constraints.loose(size);
 	count TextRun = this:_style():text(String(done) + " of " + String(all) + " done", unbounded);
-	sizes List[Size] = List([count.size, this.done:size(free), this.clear:size(free)]);
-	cells List[Rect] = layout$Flex.row(12, [0.0, 1.0, 0.0], layout$Align.center):layout$place(size, sizes);
+	items List[layout$FlexItem] = List([layout$fixed(count.size), layout$grow(this.done:size(free), 1.0), layout$fixed(this.clear:size(free))]);
+	cells List[Rect] = layout$Flex.row(12, layout$Align.center):layout$place(size, items);
 	d Drawn();
 	d!text(count, cells[1]:origin(), this:_style():ink(State{}));
 	d!add(cells[2], this.done!draw(cells[2]:size(), input:within(cells[2])));

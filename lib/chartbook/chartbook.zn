@@ -30,8 +30,9 @@ Drawn draw(this ChartBook, size Size, input Input) mut {
 	this!focus(input:tab(this:stops()));
 	rest Input = input:withoutTab();
 	content Rect = layout$Inset(16):layout$place(size, Size(0, 0));
-	column layout$Flex = layout$Flex.column(14, [0.0, 1.0], layout$Align.start);
-	parts List[Rect] = column:layout$place(content:size(), [this.tabs:size(Constraints.loose(content:size())), Size(content.width, 0)]);
+	column layout$Flex = layout$Flex.column(14, layout$Align.start);
+	tabs Size = this.tabs:size(Constraints.loose(content:size()));
+	parts List[Rect] = column:layout$place(content:size(), [layout$fixed(tabs), layout$grow(Size(content.width, 0), 1.0)]);
 	inner Input = rest:within(content);
 	inside Drawn();
 	inside!add(parts[1], this.tabs!draw(parts[1]:size(), inner:within(parts[1])));

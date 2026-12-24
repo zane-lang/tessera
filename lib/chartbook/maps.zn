@@ -52,8 +52,13 @@ Size size(this Maps, c Constraints) => c:fill();
 
 Drawn draw(this Maps, size Size, input Input) mut {
 	free Constraints = Constraints.loose(size);
-	row layout$Flex = layout$Flex.row(10, [1.0, 0.0, 1.0, 0.0]);
-	parts List[Rect] = row:layout$place(size, [Size(0, 0), this.hillBar:size(free), Size(0, 0), this.waveBar:size(free)]);
+	row layout$Flex = layout$Flex.row(10);
+	parts List[Rect] = row:layout$place(size, [
+		layout$grow(Size(0, 0), 1.0),
+		layout$fixed(this.hillBar:size(free)),
+		layout$grow(Size(0, 0), 1.0),
+		layout$fixed(this.waveBar:size(free))
+	]);
 	d Drawn();
 	d!add(parts[1], this.hills!draw(parts[1]:size(), input:within(parts[1])));
 	this.hillBar!follow(this.hills, 1);

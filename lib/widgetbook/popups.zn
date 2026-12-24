@@ -62,10 +62,10 @@ Drawn draw(this Question, size Size, input Input) mut {
 	this.cancel.focused = stop == 1;
 	this.delete.focused = stop == 2;
 	free Constraints = Constraints.loose(size);
-	column layout$Flex = layout$Flex.column(10, [1.0]);
-	parts List[Rect] = column:layout$place(size, [Size(0, 0), Size(0, this.cancel:size(free).height)]);
-	row layout$Flex = layout$Flex.row(8, [1.0]);
-	cells List[Rect] = row:layout$place(parts[2]:size(), [Size(0, 0), this.cancel:size(free), this.delete:size(free)]);
+	column layout$Flex = layout$Flex.column(10);
+	parts List[Rect] = column:layout$place(size, [layout$grow(Size(0, 0), 1.0), layout$fixed(Size(0, this.cancel:size(free).height))]);
+	row layout$Flex = layout$Flex.row(8);
+	cells List[Rect] = row:layout$place(parts[2]:size(), [layout$grow(Size(0, 0), 1.0), layout$fixed(this.cancel:size(free)), layout$fixed(this.delete:size(free))]);
 	inner Input = input:within(parts[2]);
 	buttons Drawn();
 	buttons!add(cells[2], this.cancel!draw(cells[2]:size(), inner:within(cells[2])));

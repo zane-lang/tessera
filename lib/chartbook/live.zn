@@ -66,8 +66,8 @@ Drawn draw(this Live, size Size, input Input) mut {
 	style DefaultStyle();
 	free Constraints = Constraints.loose(size);
 	caption TextRun = style:text("Take samples", unbounded);
-	column layout$Flex = layout$Flex.column(12, [0.0, 1.0, 1.0]);
-	parts List[Rect] = column:layout$place(size, [this.runs:size(free), Size(0, 0), Size(0, 0)]);
+	column layout$Flex = layout$Flex.column(12);
+	parts List[Rect] = column:layout$place(size, [layout$fixed(this.runs:size(free)), layout$grow(Size(0, 0), 1.0), layout$grow(Size(0, 0), 1.0)]);
 	row layout$Row = layout$Row(10, layout$Align.center);
 	controls List[Rect] = row:layout$place(parts[1]:size(), [this.runs:size(free), caption.size]);
 

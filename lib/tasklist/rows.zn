@@ -17,10 +17,10 @@ Drawn draw(this Task, size Size, input Input) mut {
 	// The row leaves 4 logical pixels free below it, between it and the next.
 	card Rect = Rect(0, 0, size.width, size.height - 4);
 	free Constraints = Constraints.loose(card:size());
-	sizes List[Size] = List([Size(0, this.check:size(free).height), this.remove:size(free)]);
-	row layout$Flex = layout$Flex.row(8, [1.0, 0.0], layout$Align.center);
+	items List[layout$FlexItem] = List([layout$grow(Size(0, this.check:size(free).height), 1.0), layout$fixed(this.remove:size(free))]);
+	row layout$Flex = layout$Flex.row(8, layout$Align.center);
 	inside Rect = layout$Inset(Insets(12, 0)):layout$place(card:size(), card:size());
-	cells List[Rect] = row:layout$place(inside:size(), sizes);
+	cells List[Rect] = row:layout$place(inside:size(), items);
 	inner Input = input:within(inside);
 	check Drawn = this.check!draw(cells[1]:size(), inner:within(cells[1]));
 	opacity Float(1);
