@@ -1,0 +1,143 @@
+package widgetbook;
+
+import std.core$;
+import std.math;
+import gui$;
+
+/// The widgets that hold other widgets.
+type Containers = struct {
+	scroll Scroll[Text[DefaultStyle], DefaultStyle];
+	split Split[Text[DefaultStyle], Text[DefaultStyle], DefaultStyle];
+	collapse Collapse[Text[DefaultStyle], DefaultStyle];
+	accordion Accordion[Answers, DefaultStyle];
+	group Group[Slider[DefaultStyle], DefaultStyle];
+	toolbar Toolbar[Tools, DefaultStyle];
+	zoom Zoom[Squared];
+	pages Pages[Cards, DefaultStyle];
+}
+
+Containers() => init{
+	scroll = Scroll(Text("The wheel scrolls this text, and so does a drag of the bar at the right. The text is higher than its window, so the container draws a part of it.\n\nA container clips its content, so no line of the text reaches past the edge. A child that is as high as its window shows no bar, and leaves the wheel to the container around it."));
+	split = Split(Text("Drag the divider."), Text("A double-click puts it back."), Float(0.5));
+	collapse = Collapse("Collapse", Text("A press on the heading hides this text."), Bool(true));
+	accordion = Accordion(Answers{}, 1);
+	group = Group("Volume", Slider(Float(0.6)));
+	toolbar = Toolbar(Tools(), 6);
+	zoom = Zoom(Squared{});
+	pages = _cards();
+}
+
+Pages[Cards, DefaultStyle] _cards() {
+	pages Pages[Cards, DefaultStyle] = Pages(Cards{}, 1);
+	pages.arrows = Bool(true);
+	pages.dots = Bool(true);
+	return pages;
+}
+
+/// The sections of the accordion, a `gui$SectionSet`.
+type Answers = struct {}
+
+Answers{} => init{}
+
+Int sectionCount(this Answers) => Int(3);
+
+String sectionTitle(this Answers, section Int) =>
+	List([String("How many sections are open?"), String("Who measures a section?"), String("Who draws a section?")])[section];
+
+String _answer(section Int) =>
+	List([String("At most one."), String("The value that holds the sections, for the width that they get."), String("The same value, by the section's number.")])[section];
+
+Px sectionHeight(this Answers, section Int, width Px) => DefaultStyle():text(_answer(section), width).size.height + Px(Float(12));
+
+Drawn drawSection(this Answers, section Int, size Size, input Input) mut {
+	style DefaultStyle();
+	d Drawn();
+	d!text(style:text(_answer(section), size.width), Point(0, 4), style:ink(State{}):fade(Float(0.75)));
+	return d;
+}
+
+/// The buttons of the toolbar, a `gui$ToolSet`.
+type Tools = struct {
+	buttons List[Button[DefaultStyle]];
+}
+
+Tools() => init{ buttons = List([String("New"), String("Open"), String("Save"), String("Print"), String("Share"), String("Export")]):map(Button[DefaultStyle](name String) => Button(name)); }
+
+Int toolCount(this Tools) => this.buttons:size();
+Size toolSize(this Tools, tool Int) => this.buttons[tool]:size(Constraints.loose(Size(unbounded, unbounded)));
+Drawn drawTool(this Tools, tool Int, size Size, input Input) mut => this.buttons[tool]!draw(size, input);
+
+/// A chess board, which the user moves and zooms.
+type Squared = struct {}
+
+Squared{} => init{}
+
+Size size(this Squared, c Constraints) => c:fit(Size(240, 120));
+
+Drawn draw(this Squared, size Size, input Input) mut {
+	d Drawn();
+	d!rect(Rect(0, 0, size), Color.rgb(58, 64, 77));
+	loop(6) {
+		(row);
+		loop(12) {
+			(column);
+			if(math$rem(row + column, Int(2)) == 0) {
+				hue Float = Float(column) / 12.0;
+				d!rect(Rect(Px(Float(column - 1) * 20.0), Px(Float(row - 1) * 20.0), 20, 20), Hsv(hue, Float(0.5), Float(0.8)):color(Float(1)));
+			}
+		}
+	}
+	return d;
+}
+
+/// Three cards that the user leafs through, a `gui$PageSet`.
+type Cards = struct {}
+
+Cards{} => init{}
+
+Int pageCount(this Cards) => Int(3);
+
+Drawn drawPage(this Cards, page Int, size Size, input Input) mut {
+	text TextRun = TextRun("Page " + String(page), standardFont, 18);
+	d Drawn();
+	d!box(Rect(0, 0, size), Box{
+		fill = Paint(Hsv(Float(page) * 0.3, Float(0.45), Float(0.45)):color(Float(1)));
+		radii = Radii(8);
+	});
+	d!text(text, Point((size.width - text.size.width) / Float(2), (size.height - text.size.height) / Float(2)), Color.rgb(255, 255, 255));
+	return d;
+}
+
+List[Bool] stops(this Containers) => List([this.collapse.focused, this.group.content.focused]);
+
+Unit focus(this Containers, stop Int) mut {
+	this.collapse.focused = stop == 1;
+	this.group.content.focused = stop == 2;
+	return Unit();
+}
+
+Size size(this Containers, c Constraints) => c:fill();
+
+Drawn draw(this Containers, size Size, input Input) mut {
+	free Constraints = room(size);
+	width Px = free.max.width;
+	names List[String] = List([
+		String("Scroll"), String("Split"), String("Pages"), String("Zoom, moved with a drag and the wheel"),
+		String("Toolbar"), String("Group"), String("Accordion"), String("Collapse")
+	]);
+	board Board = Board(size, names, List([
+		Size(width, 110), Size(width, 80), Size(width, 110), Size(width, 120),
+		Size(width, this.toolbar:size(free).height), this.group:size(free), this.accordion:size(free), this.collapse:size(free)
+	]));
+	at List[Rect] = board.spots;
+	d Drawn = board:captions();
+	d!add(at[1], this.scroll!draw(at[1]:size(), input:within(at[1])));
+	d!add(at[2], this.split!draw(at[2]:size(), input:within(at[2])));
+	d!add(at[3], this.pages!draw(at[3]:size(), input:within(at[3])));
+	d!add(at[4], this.zoom!draw(at[4]:size(), input:within(at[4])));
+	d!add(at[5], this.toolbar!draw(at[5]:size(), input:within(at[5])));
+	d!add(at[6], this.group!draw(at[6]:size(), input:within(at[6])));
+	d!add(at[7], this.accordion!draw(at[7]:size(), input:within(at[7])));
+	d!add(at[8], this.collapse!draw(at[8]:size(), input:within(at[8])));
+	return d;
+}

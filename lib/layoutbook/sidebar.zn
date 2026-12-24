@@ -1,0 +1,73 @@
+package layoutbook;
+
+import std.core$;
+import gui$;
+import layout;
+
+/// The list of layouts, and the settings that the chosen layout takes. A setting
+/// that the layout does not take is off.
+type Sidebar = struct {
+	list ListBox[DefaultStyle];
+	gap Enabled[Slider[DefaultStyle]];
+	align Enabled[Radio[DefaultStyle]];
+}
+
+Sidebar() => init{
+	list = ListBox(entries():map(String(e Entry) => e.name), 1);
+	gap = Enabled(Slider(Float(0.3)), Bool(true));
+	align = Enabled(Radio(List([String("Start"), String("Center"), String("End"), String("Stretch")]), 1), Bool(true));
+}
+
+Entry chosen(this Sidebar) => entries()[this.list:chosen()];
+
+/// The gap that the slider stands for, from 0 to 40 logical pixels.
+Px gapLength(this Sidebar) => Px(this.gap.content.value * 40.0);
+
+layout$Align alignment(this Sidebar) =>
+	List([layout$Align.start, layout$Align.center, layout$Align.end, layout$Align.stretch])[this.align.content.chosen];
+
+/// Whether each control has the keyboard focus. A setting that is off is left out.
+List[Bool] stops(this Sidebar) {
+	stops List[Bool] = List([this.list.focused]);
+	if(this.gap.enabled) {
+		stops!push(this.gap.content.focused);
+	}
+	if(this.align.enabled) {
+		stops!push(this.align.content.focused);
+	}
+	return stops;
+}
+
+Unit focus(this Sidebar, stop Int) mut {
+	this.list.focused = stop == 1;
+	this.gap.content.focused = this.gap.enabled and stop == 2;
+	last Int = this:stops():size();
+	this.align.content.focused = this.align.enabled and stop == last;
+	return Unit();
+}
+
+Size size(this Sidebar, c Constraints) => c:fill();
+
+Drawn draw(this Sidebar, size Size, input Input) mut {
+	style DefaultStyle();
+	content Rect = layout$Inset(16):layout$place(size, Size(0, 0));
+	free Constraints = Constraints.loose(content:size());
+	gapTitle TextRun = style:text("Gap: " + decimal(this:gapLength().value, 0), unbounded);
+	alignTitle TextRun = style:text("Alignment", unbounded);
+	sizes List[Size] = List([Size(0, 0), gapTitle.size, this.gap:size(free), alignTitle.size, this.align:size(free)]);
+	column layout$Flex = layout$Flex.column(10, List([Float(1)]));
+	parts List[Rect] = column:layout$place(content:size(), sizes);
+	inner Input = input:within(content);
+
+	page Drawn();
+	page!add(parts[1], this.list!draw(parts[1]:size(), inner:within(parts[1])));
+	this.gap.enabled = this:chosen().gaps;
+	this.align.enabled = this:chosen().aligns;
+	page!text(gapTitle, parts[2]:origin(), style:ink(State{}));
+	page!add(parts[3], this.gap!draw(parts[3]:size(), inner:within(parts[3])));
+	page!text(alignTitle, parts[4]:origin(), style:ink(State{}));
+	page!add(parts[5], this.align!draw(parts[5]:size(), inner:within(parts[5])));
+	d Drawn();
+	d!add(content, page);
+	return d;
+}

@@ -1,0 +1,112 @@
+package widgetbook;
+
+import std.core$;
+import gui$;
+import layout;
+
+/// The widgets of the package `gui` on five pages, which the user picks with
+/// tabs. A `Pages` slides from one page to the next.
+type WidgetBook = struct {
+	tabs Tabs[DefaultStyle];
+	pages Pages[Sheets, DefaultStyle];
+}
+
+/// `picture` is the image that the page of displays shows, from the renderer that
+/// draws the book.
+WidgetBook(picture Image) => init{
+	tabs = Tabs(List([String("Controls"), String("Lists"), String("Display"), String("Containers"), String("Popups")]), 1);
+	pages = Pages(Sheets(picture), 1);
+}
+
+/// Takes all the space that its parent offers.
+Size size(this WidgetBook, c Constraints) => c:fill();
+
+Drawn draw(this WidgetBook, size Size, input Input) mut {
+	this!focus(input:tab(this:stops()));
+	rest Input = input:withoutTab();
+	content Rect = layout$Inset(20):layout$place(size, Size(0, 0));
+	column layout$Flex = layout$Flex.column(18, List([Float(0), Float(1)]), layout$Align.start);
+	parts List[Rect] = column:layout$place(content:size(), List([this.tabs:size(Constraints.loose(content:size())), Size(content.width, 0)]));
+	inner Input = rest:within(content);
+	inside Drawn();
+	inside!add(parts[1], this.tabs!draw(parts[1]:size(), inner:within(parts[1])));
+	this.pages.page = this.tabs.chosen;
+	inside!add(parts[2], this.pages!draw(parts[2]:size(), inner:within(parts[2])));
+	d Drawn();
+	d!rect(Rect(0, 0, size), Color.rgb(24, 26, 32));
+	d!add(content, inside);
+	return d;
+}
+
+/// Whether each control that Tab visits has the keyboard focus: the tabs, and
+/// then the controls of the open page.
+List[Bool] stops(this WidgetBook) => List([this.tabs.focused]) + this.pages.content:stops(this.tabs.chosen);
+
+/// Gives the keyboard focus to control number `stop` of `stops`, and takes it
+/// from the others.
+Unit focus(this WidgetBook, stop Int) mut {
+	this.tabs.focused = stop == 1;
+	return this.pages.content!focus(this.tabs.chosen, stop - 1);
+}
+
+/// The pages. The methods `pageCount` and `drawPage` make the type a
+/// `gui$PageSet`.
+type Sheets = struct {
+	controls Controls;
+	lists Lists;
+	displays Displays;
+	containers Containers;
+	popups Popups;
+}
+
+Sheets(picture Image) => init{ controls = Controls(); lists = Lists(); displays = Displays(picture); containers = Containers(); popups = Popups(); }
+
+Int pageCount(this Sheets) => Int(5);
+
+Drawn drawPage(this Sheets, page Int, size Size, input Input) mut {
+	if(page == 1) {
+		return this.controls!draw(size, input);
+	}
+	if(page == 2) {
+		return this.lists!draw(size, input);
+	}
+	if(page == 3) {
+		return this.displays!draw(size, input);
+	}
+	if(page == 4) {
+		return this.containers!draw(size, input);
+	}
+	return this.popups!draw(size, input);
+}
+
+List[Bool] stops(this Sheets, page Int) {
+	if(page == 1) {
+		return this.controls:stops();
+	}
+	if(page == 2) {
+		return this.lists:stops();
+	}
+	if(page == 4) {
+		return this.containers:stops();
+	}
+	if(page == 5) {
+		return this.popups:stops();
+	}
+	return List(Bool);
+}
+
+Unit focus(this Sheets, page Int, stop Int) mut {
+	if(page == 1) {
+		return this.controls!focus(stop);
+	}
+	if(page == 2) {
+		return this.lists!focus(stop);
+	}
+	if(page == 4) {
+		return this.containers!focus(stop);
+	}
+	if(page == 5) {
+		return this.popups!focus(stop);
+	}
+	return Unit();
+}

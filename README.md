@@ -12,7 +12,21 @@ The user adds tasks, checks them off, filters them and switches between a dark a
 zane run tasks
 ```
 
-The app lies in the same project as the library, so it imports `gui$`. A program in a project of its own imports `tessera.gui$`, as in [Running an app in a window](#running-an-app-in-a-window), which starts from a smaller app.
+Three more apps show what the library holds. `zane run` starts each of them by its name:
+
+| App | Shows | Source |
+| --- | --- | --- |
+| `widgets` | Every group of widgets in the package `gui`, on five pages | [`lib/widgetbook`](lib/widgetbook) |
+| `layouts` | Each layout of the package `layout`, with a gap, an alignment and a space that the user changes | [`lib/layoutbook`](lib/layoutbook) |
+| `charts` | Plots of functions, live data, shares, samples and heatmaps, on five pages | [`lib/chartbook`](lib/chartbook) |
+
+<a href="lib/widgetbook"><img src="docs/widgets.png" width="720" alt="A window with controls: buttons, a slider, text fields, a colour picker and others"></a>
+
+<a href="lib/layoutbook"><img src="docs/layouts.png" width="720" alt="A window with a list of layouts beside six numbered tiles, which the layout Tracks places"></a>
+
+<a href="lib/chartbook"><img src="docs/charts.png" width="720" alt="A window with a damped wave, a measurement with error bars and a plot with logarithmic axes"></a>
+
+The apps lie in the same project as the library, so they import `gui$`. A program in a project of its own imports `tessera.gui$`, as in [Running an app in a window](#running-an-app-in-a-window), which starts from a smaller app.
 
 ## Packages
 
@@ -169,7 +183,7 @@ fall.x.title = String("time (s)");
 fall.y.title = String("height (m)");
 ```
 
-A program draws the plot as every other widget, with `d!add(place, fall!draw(place:size(), input:within(place)))`. A drag moves the view, the wheel zooms, and a double-click shows all the data. `Plot.function(f, range)` makes a plot of one function, and `fall:png(size, scale)` gives the bytes of a PNG file. [`docs/widgets.md`](docs/widgets.md#7-tessera-plots) lists the kinds of series, the axes and the interactions.
+A program draws the plot as every other widget, with `d!add(place, fall!draw(place:size(), input:within(place)))`. A drag moves the view, the wheel zooms, and a double-click shows all the data. `Plot.function(f, range)` makes a plot of one function, and `fall:png(size, scale)` gives the bytes of a PNG file. The app `charts` shows more plots, and [`docs/widgets.md`](docs/widgets.md#7-tessera-plots) lists the kinds of series, the axes and the interactions.
 
 ## Building and testing
 
@@ -190,7 +204,7 @@ A build for another architecture needs that architecture's X11 files, and a C co
 
 [`templates/app`](templates/app) is a project of its own whose manifest names this checkout as `../..`, so `zane build` in that directory builds the template with tessera's current code. When a change here moves `std` or the compiler to another version, change the template's `zane.coda` and `zane-lock.coda` too, because tessera and the template must use the same version.
 
-The test package `test/desktop` draws scenes on the GPU and compares them with the CPU renderer's pixels. The test package `test/embedded` embeds views in the windows of an X11 host that it plays, so it runs on Linux alone. The test package `test/layout` checks the rectangles the layouts compute. The test package `test/gui` draws scenes with the CPU renderer and compares each image with a PNG file in `test/gui/golden/`. The test package `test/plot` does the same for plots, with the images in `test/plot/golden/`, and checks their ticks, statistics and interactions. A check fails when a channel of any pixel differs by more than 2. A failing check writes the image it drew as `NAME.actual.png` beside the golden image. When the golden image is missing, the check writes it from the run and fails, so a person looks at every new image before it becomes the reference.
+The test package `test/desktop` draws scenes on the GPU and compares them with the CPU renderer's pixels. The test package `test/embedded` embeds views in the windows of an X11 host that it plays, so it runs on Linux alone. The test package `test/layout` checks the rectangles the layouts compute. The test package `test/gui` draws scenes with the CPU renderer and compares each image with a PNG file in `test/gui/golden/`. The test package `test/plot` does the same for plots, with the images in `test/plot/golden/`, and checks their ticks, statistics and interactions. The test package `test/examples` draws each page of the apps `widgets`, `layouts` and `charts`, and uses some of their controls. A check fails when a channel of any pixel differs by more than 2. A failing check writes the image it drew as `NAME.actual.png` beside the golden image. When the golden image is missing, the check writes it from the run and fails, so a person looks at every new image before it becomes the reference.
 
 A widget with state is a value `struct` with a `size` method and a `draw` method, and a widget without state may be a plain function:
 

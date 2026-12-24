@@ -1,0 +1,154 @@
+package widgetbook;
+
+import std.core$;
+import std.math;
+import gui$;
+import layout;
+
+/// The widgets that show something and hold no value.
+type Displays = struct {
+	text Text[DefaultStyle];
+	rich RichText[Ink];
+	picture Picture;
+	path Breadcrumb[DefaultStyle];
+	known Progress[DefaultStyle];
+	unknown Progress[DefaultStyle];
+	spinner Spinner[DefaultStyle];
+}
+
+Displays(picture Image) => init{
+	text = Text("A text wraps to the space that it gets. Its style gives the font, the size and the colour, and it may stand at the left, in the middle or at the right.");
+	rich = RichText(List([
+		Span("Rich text joins ", Ink(Color.rgb(236, 239, 244), 13)),
+		Span("large words", Ink(Color.rgb(250, 190, 90), 20)),
+		Span(", ", Ink(Color.rgb(236, 239, 244), 13)),
+		Span("colours", Ink(Color.rgb(240, 120, 150), 13)),
+		Span(" and ", Ink(Color.rgb(236, 239, 244), 13)),
+		Span("links", Ink(Color.rgb(86, 156, 255), 13), 1),
+		Span(" that the user clicks.", Ink(Color.rgb(236, 239, 244), 13))
+	]));
+	picture = Picture(picture, Fit.cover);
+	path = Breadcrumb(List([String("Home"), String("Pictures"), String("Sunset")]));
+	known = Progress(Float(0.65));
+	unknown = _unknown();
+	spinner = Spinner();
+}
+
+Progress[DefaultStyle] _unknown() {
+	bar Progress[DefaultStyle] = Progress(Float(0));
+	bar.known = Bool(false);
+	return bar;
+}
+
+/// A style of the package's own for a part of a `gui$RichText`: a colour and a font
+/// size. Its methods make it a `gui$LinkStyle`.
+type Ink = struct {
+	color Color;
+	fontSize Px;
+}
+
+Ink(color Color, fontSize Px) => init{ color; fontSize; }
+
+TextRun text(this Ink, text String, width Px) => TextRun(text, standardFont, this.fontSize, width);
+Color ink(this Ink, state State) => this.color;
+Color link(this Ink, state State) => this.color;
+
+Size size(this Displays, c Constraints) => c:fill();
+
+Drawn draw(this Displays, size Size, input Input) mut {
+	free Constraints = room(size);
+	width Px = free.max.width;
+	names List[String] = List([
+		String("Text"), String("RichText"), String("Picture"), String("Icon"),
+		String("Badge"), String("Breadcrumb"), String("Progress, for a known fraction"),
+		String("Progress, for an unknown fraction"), String("Spinner"), String("Divider")
+	]);
+	board Board = Board(size, names, List([
+		this.text:size(free), this.rich:size(free), Size(width, 180), Size(width, 64),
+		Size(width, 22), this.path:size(free), Size(width, 6),
+		Size(width, 6), this.spinner:size(free), Size(width, 1)
+	]));
+	at List[Rect] = board.spots;
+	d Drawn = board:captions();
+	d!add(at[1], this.text!draw(at[1]:size(), input:within(at[1])));
+	d!add(at[2], this.rich!draw(at[2]:size(), input:within(at[2])));
+	d!add(at[3], this.picture!draw(at[3]:size(), input:within(at[3])));
+	d!add(at[4], _icons(at[4]:size(), input:within(at[4])));
+	d!add(at[5], _badges(at[5]:size(), input:within(at[5])));
+	d!add(at[6], this.path!draw(at[6]:size(), input:within(at[6])));
+	d!add(at[7], this.known!draw(at[7]:size(), input:within(at[7])));
+	d!add(at[8], this.unknown!draw(at[8]:size(), input:within(at[8])));
+	d!add(at[9], this.spinner!draw(at[9]:size(), input:within(at[9])));
+	line Divider[DefaultStyle] = Divider();
+	d!add(at[10], line!draw(at[10]:size(), input:within(at[10])));
+	return d;
+}
+
+// Every symbol, in lines that wrap.
+Drawn _icons(size Size, input Input) {
+	symbols List[Symbol] = List([
+		Symbol.check, Symbol.cross, Symbol.plus, Symbol.minus, Symbol.up, Symbol.down, Symbol.left,
+		Symbol.right, Symbol.menu, Symbol.more, Symbol.search, Symbol.play, Symbol.pause, Symbol.stop
+	]);
+	places List[Rect] = layout$Wrap(16):layout$place(size, List(symbols:size(), Size(20, 20)));
+	d Drawn();
+	loop(symbols:size()) {
+		(i);
+		icon Icon[DefaultStyle] = Icon(symbols[i]);
+		d!add(places[i], icon!draw(places[i]:size(), input:within(places[i])));
+	}
+	return d;
+}
+
+// A row of badges.
+Drawn _badges(size Size, input Input) {
+	badges List[Badge[DefaultStyle]] = List([Badge("3"), Badge("New"), Badge("99+")]);
+	places List[Rect] = layout$Row(8):layout$place(size, badges:map(Size(b Badge[DefaultStyle]) => b:size(Constraints.loose(Size(200, 40)))));
+	d Drawn();
+	loop(badges:size()) {
+		(i);
+		badge Badge[DefaultStyle] = badges[i];
+		d!add(places[i], badge!draw(places[i]:size(), input:within(places[i])));
+	}
+	return d;
+}
+
+/// The pixels of the picture: a sun over the sea at dusk.
+Pixels sunset() {
+	width Int = Int(320);
+	height Int = Int(200);
+	bytes List[U8] = List(U8);
+	loop(height) {
+		(row);
+		loop(width) {
+			(column);
+			color Color = _sunsetAt(Float(column) / Float(width), Float(row) / Float(height));
+			in(List([color.red, color.green, color.blue, Float(1)])) {
+				(channel);
+				level Float = math$max(Float(0), math$min(Float(1), channel));
+				bytes!push(U8.wrap(Int.truncate(level * 255.0)));
+			}
+		}
+	}
+	return Pixels(width, height, bytes);
+}
+
+// The colour at a place whose coordinates run from 0 to 1.
+Color _sunsetAt(x Float, y Float) {
+	// Below the horizon, the sea mirrors the sky.
+	horizon Float = Float(0.65);
+	sky Float = y / horizon;
+	shade Float = Float(1);
+	if(horizon < y) {
+		sky = (1.0 - y) / (1.0 - horizon);
+		shade = 0.6 + 0.12 * math$sin(y * y * 260.0);
+	}
+	across Float = (x - 0.5) * 1.6;
+	down Float = (sky - 0.72) * horizon;
+	distance Float = math$sqrt(across * across + down * down);
+	glow Float = math$exp(~distance * 5.0);
+	if(distance < 0.09) {
+		glow = Float(1.4);
+	}
+	return Color((0.22 + 0.6 * sky + glow * 0.5) * shade, (0.14 + 0.24 * sky + glow * 0.5) * shade, (0.36 + 0.06 * sky + glow * 0.1) * shade, Float(1));
+}

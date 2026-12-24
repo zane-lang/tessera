@@ -1,6 +1,6 @@
 # Widget plan
 
-This file lists the widgets and layouts planned for tessera and for [`clap`](https://github.com/zane-lang/clap). It is a working list: research adds rows, and a decision moves a row or changes its stage. [`design.md`](design.md) records how the parts that exist work.
+This file lists the widgets and layouts planned for tessera and for [`clap`](https://github.com/zane-lang/clap). It is a working list: research adds rows, and a decision moves a row or changes its stage. [`design.md`](design.md) records how the parts that exist work, and the apps `widgets`, `layouts` and `charts` of the [README](../README.md) show them.
 
 ## 1. How the widgets are divided
 

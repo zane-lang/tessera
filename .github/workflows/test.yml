@@ -58,10 +58,10 @@ jobs:
         run: |
           xvfb-run --auto-servernum zane test
           zane cache list | grep "^C archive"
-      # `zane test` builds the test packages alone, so the example application
-      # needs a build of its own.
-      - name: Build the example application
-        run: zane build tasks
+      # `zane test` builds the test packages alone, so the example applications
+      # need builds of their own.
+      - name: Build the example applications
+        run: for app in bin/*/; do zane build "$(basename "$app")" || exit 1; done
       # The template that `zane new` copies builds against this checkout.
       - name: Build the template
         run: zane build

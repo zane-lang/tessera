@@ -1,0 +1,65 @@
+package chartbook;
+
+import std.core$;
+import std.math;
+import gui$;
+import layout;
+import plot$;
+
+/// Two heatmaps with their colour bars: amounts in the colours of the style, and
+/// values on both sides of 0 in diverging colours.
+type Maps = struct {
+	hills Plot[ChartStyle];
+	hillBar ColorBar[ChartStyle];
+	waves Plot[ChartStyle];
+	waveBar ColorBar[ChartStyle];
+}
+
+Maps() => init{
+	hills = _map("Two hills", Series.heatmap(_grid(Float(x Float, y Float) => _hill(x - 0.8, y - 0.5) + 0.7 * _hill(x + 0.9, y + 0.6)), _side, _span, _span));
+	hillBar = ColorBar(ColorMap.dark, Range(Float(0), Float(1)));
+	waves = _map("Two waves", Series.heatmap(_grid(Float(x Float, y Float) => math$sin(x * 3.0) + math$cos(y * 2.5 + x)), _side, _span, _span):mapped(ColorMap.diverging):centered(Float(0)));
+	waveBar = ColorBar(ColorMap.diverging, Range(~Float(1), Float(1)));
+}
+
+// The number of columns and rows, and the values of x and y that they cover.
+_side Int(48);
+_span Range(~Float(2), Float(2));
+
+Float _hill(x Float, y Float) => math$exp(~(x * x + y * y) * 2.0);
+
+// The values of `f` in the middle of each cell, row by row from the lowest row.
+List[Float] _grid(f [Float|Float, Float]) {
+	out List[Float] = List(Float);
+	step Float = _span:span() / Float(_side);
+	loop(_side) {
+		(row);
+		loop(_side) {
+			(column);
+			out!push(f(_span.from + step * (Float(column) - 0.5), _span.from + step * (Float(row) - 0.5)));
+		}
+	}
+	return out;
+}
+
+Plot[ChartStyle] _map(title String, series Series) {
+	plot Plot[ChartStyle] = Plot(List([series]));
+	plot.title = title;
+	return plot;
+}
+
+Size size(this Maps, c Constraints) => c:fill();
+
+Drawn draw(this Maps, size Size, input Input) mut {
+	free Constraints = Constraints.loose(size);
+	row layout$Flex = layout$Flex.row(10, List([Float(1), Float(0), Float(1), Float(0)]));
+	parts List[Rect] = row:layout$place(size, List([Size(0, 0), this.hillBar:size(free), Size(0, 0), this.waveBar:size(free)]));
+	d Drawn();
+	d!add(parts[1], this.hills!draw(parts[1]:size(), input:within(parts[1])));
+	this.hillBar!follow(this.hills, 1);
+	d!add(parts[2], this.hillBar!draw(parts[2]:size(), input:within(parts[2])));
+	d!add(parts[3], this.waves!draw(parts[3]:size(), input:within(parts[3])));
+	this.waveBar!follow(this.waves, 1);
+	d!add(parts[4], this.waveBar!draw(parts[4]:size(), input:within(parts[4])));
+	return d;
+}

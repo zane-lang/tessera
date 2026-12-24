@@ -1,0 +1,152 @@
+package widgetbook;
+
+import std.core$;
+import gui$;
+
+/// The controls that hold a value.
+type Controls = struct {
+	button Button[DefaultStyle];
+	off Enabled[Button[DefaultStyle]];
+	toggle Toggle[DefaultStyle];
+	checkbox Checkbox[DefaultStyle];
+	radio Radio[DefaultStyle];
+	segments Segments[DefaultStyle];
+	slider Slider[DefaultStyle];
+	range RangeSlider[DefaultStyle];
+	number NumberField[DefaultStyle];
+	select Select[DefaultStyle];
+	combo Combo[DefaultStyle];
+	field TextField[DefaultStyle];
+	area TextArea[DefaultStyle];
+	color ColorPicker[DefaultStyle];
+	link Link[DefaultStyle];
+	files FileDrop[DefaultStyle];
+	// How often the user clicked the button.
+	_clicks Int;
+}
+
+Controls() => init{
+	button = Button("Click me");
+	off = Enabled(Button("Reset the count"), Bool(false));
+	toggle = Toggle(Bool(true));
+	checkbox = Checkbox("Snap to the grid", Bool(true));
+	radio = Radio(List([String("Small"), String("Medium"), String("Large")]), 2);
+	segments = Segments(List([String("Day"), String("Week"), String("Month")]), 2);
+	slider = Slider(Float(0.4));
+	range = RangeSlider(Float(0.25), Float(0.7));
+	number = _number();
+	select = Select(_fruit(), 1);
+	combo = Combo("", _fruit());
+	field = TextField("One line of text");
+	area = TextArea("Several lines of text.\nEnter starts a new line, and a long line wraps at the edge.");
+	color = ColorPicker(Color.rgb(86, 156, 255));
+	link = Link("Set the slider to its middle");
+	files = FileDrop("Drop images here, or click", List([String(".png"), String(".jpg")]));
+	_clicks = Int(0);
+}
+
+NumberField[DefaultStyle] _number() {
+	field NumberField[DefaultStyle] = NumberField(Float(12), Float(0), Float(100), Float(1), 0);
+	field.unit = String(" mm");
+	return field;
+}
+
+List[String] _fruit() => List([String("Apple"), String("Apricot"), String("Banana"), String("Cherry"), String("Grape"), String("Peach")]);
+
+/// Whether each control has the keyboard focus. The button that `off` holds comes
+/// last, and only while it is on.
+List[Bool] stops(this Controls) {
+	stops List[Bool] = List([
+		this.button.focused,
+		this.toggle.focused,
+		this.checkbox.focused,
+		this.radio.focused,
+		this.segments.focused,
+		this.slider.focused,
+		this.number.focused,
+		this.select.focused,
+		this.combo:focused(),
+		this.field.focused,
+		this.area.focused,
+		this.link.focused
+	]);
+	if(this.off.enabled) {
+		stops!push(this.off.content.focused);
+	}
+	return stops;
+}
+
+Unit focus(this Controls, stop Int) mut {
+	this.button.focused = stop == 1;
+	this.toggle.focused = stop == 2;
+	this.checkbox.focused = stop == 3;
+	this.radio.focused = stop == 4;
+	this.segments.focused = stop == 5;
+	this.slider.focused = stop == 6;
+	this.number.focused = stop == 7;
+	this.select.focused = stop == 8;
+	this.combo!focus(stop == 9);
+	this.field.focused = stop == 10;
+	this.area.focused = stop == 11;
+	this.link.focused = stop == 12;
+	this.off.content.focused = this.off.enabled and stop == 13;
+	return Unit();
+}
+
+Size size(this Controls, c Constraints) => c:fill();
+
+Drawn draw(this Controls, size Size, input Input) mut {
+	free Constraints = room(size);
+	names List[String] = List([
+		String("Button"), String("Enabled"), String("Toggle"), String("Checkbox"),
+		String("Radio"), String("Segments"), String("Slider"), String("RangeSlider"),
+		String("NumberField"), String("Select"), String("Combo"), String("TextField"),
+		String("TextArea"), String("ColorPicker"), String("Link"), String("FileDrop")
+	]);
+	board Board = Board(size, names, List([
+		this.button:size(free), this.off:size(free), this.toggle:size(free), this.checkbox:size(free),
+		this.radio:size(free), this.segments:size(free), this.slider:size(free), this.range:size(free),
+		this.number:size(free), this.select:size(free), this.combo:size(free), this.field:size(free),
+		this.area:size(free), this.color:size(free), this.link:size(free), this.files:size(free)
+	]));
+	at List[Rect] = board.spots;
+	d Drawn = board:captions();
+	d!add(at[1], this.button!draw(at[1]:size(), input:within(at[1])));
+	d!add(at[2], this.off!draw(at[2]:size(), input:within(at[2])));
+	d!add(at[3], this.toggle!draw(at[3]:size(), input:within(at[3])));
+	d!add(at[4], this.checkbox!draw(at[4]:size(), input:within(at[4])));
+	d!add(at[5], this.radio!draw(at[5]:size(), input:within(at[5])));
+	d!add(at[6], this.segments!draw(at[6]:size(), input:within(at[6])));
+	d!add(at[7], this.slider!draw(at[7]:size(), input:within(at[7])));
+	d!add(at[8], this.range!draw(at[8]:size(), input:within(at[8])));
+	d!add(at[9], this.number!draw(at[9]:size(), input:within(at[9])));
+	d!add(at[10], this.select!draw(at[10]:size(), input:within(at[10])));
+	d!add(at[11], this.combo!draw(at[11]:size(), input:within(at[11])));
+	d!add(at[12], this.field!draw(at[12]:size(), input:within(at[12])));
+	d!add(at[13], this.area!draw(at[13]:size(), input:within(at[13])));
+	d!add(at[14], this.color!draw(at[14]:size(), input:within(at[14])));
+	d!add(at[15], this.link!draw(at[15]:size(), input:within(at[15])));
+	d!add(at[16], this.files!draw(at[16]:size(), input:within(at[16])));
+	this!_react();
+	return d;
+}
+
+// The effects of the button, the link and the picked files.
+Unit _react(this Controls) mut {
+	if(this.button.clicked) {
+		this._clicks = this._clicks + 1;
+		this.button.caption = "Clicks: " + String(this._clicks);
+	}
+	if(this.off.enabled and this.off.content.clicked) {
+		this._clicks = Int(0);
+		this.button.caption = String("Click me");
+	}
+	this.off.enabled = 0 < this._clicks;
+	if(this.link.clicked) {
+		this.slider.value = Float(0.5);
+	}
+	if(0 < this.files.files:size()) {
+		this.files.caption = "Files: " + String(this.files.files:size());
+	}
+	return Unit();
+}

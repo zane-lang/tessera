@@ -1,0 +1,15 @@
+package charts;
+
+import std.core$;
+import desktop$;
+import gui$;
+import chartbook$;
+
+/// A window with plots of the package `plot`, drawn by the widget
+/// `chartbook$ChartBook`.
+Unit?@primitives$String main(desktop Desktop) {
+	ran Unit = desktop!run(ChartBook(), "Charts", Size(960, 640)) ? reason {
+		abort @primitives$String(reason);
+	}
+	return ran;
+}

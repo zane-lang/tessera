@@ -1,0 +1,110 @@
+package chartbook;
+
+import std.core$;
+import std.math;
+import gui$;
+import layout;
+import plot$;
+
+/// Points that scatter around two centres. The user selects a range of them with a
+/// drag, and the histogram and the box plot show the selected points alone.
+type Samples = struct {
+	cloud Plot[ChartStyle];
+	histogram Plot[ChartStyle];
+	boxes Plot[ChartStyle];
+	_xs List[Float];
+	_ys List[Float];
+}
+
+Samples() {
+	first List[Float] = _normal(400, 7);
+	second List[Float] = _normal(400, 99);
+	xs List[Float] = List(Float);
+	ys List[Float] = List(Float);
+	loop(first:size()) {
+		(i);
+		// Every third point belongs to the smaller group at the upper right.
+		if(math$rem(i, Int(3)) == 0) {
+			xs!push(3.5 + first[i] * 0.6);
+			ys!push(2.5 + second[i] * 0.5);
+		}
+		if(~(math$rem(i, Int(3)) == 0)) {
+			xs!push(first[i]);
+			ys!push(first[i] * 0.5 + second[i] * 0.7);
+		}
+	}
+	cloud Plot[ChartStyle] = Plot(List([Series.points(xs, ys):scattered()]));
+	cloud.title = String("Drag over the points to select some");
+	cloud.x.title = String("length");
+	cloud.y.title = String("weight");
+	cloud.selecting = Selecting.range;
+	return init{ cloud; histogram = _histogram(xs); boxes = _boxes(xs, ys); _xs = xs; _ys = ys; }
+}
+
+// Numbers around 0 with a normal distribution, the same in every run.
+List[Float] _normal(count Int, seed Int) {
+	out List[Float] = List(Float);
+	state Int = seed;
+	loop(count) {
+		// The sum of twelve even random numbers is close to a normal distribution.
+		sum Float = ~Float(6);
+		loop(12) {
+			state = math$mod(state * 16807, Int(2147483647));
+			sum = sum + Float(state) / 2147483647.0;
+		}
+		out!push(sum);
+	}
+	return out;
+}
+
+Plot[ChartStyle] _histogram(xs List[Float]) {
+	plot Plot[ChartStyle] = Plot(List([Series.histogram(xs)]));
+	plot.title = String(xs:size()) + " lengths";
+	return plot;
+}
+
+Plot[ChartStyle] _boxes(xs List[Float], ys List[Float]) {
+	plot Plot[ChartStyle] = Plot(List([Series.boxes(List([xs, ys]))]));
+	plot.title = String("Medians and quartiles");
+	plot.x = Axis.categories("", List([String("length"), String("weight")]));
+	return plot;
+}
+
+Size size(this Samples, c Constraints) => c:fill();
+
+Drawn draw(this Samples, size Size, input Input) mut {
+	columns List[layout$Track] = List([layout$Track.share(Float(3)), layout$Track.share(Float(2))]);
+	rows List[layout$Track] = List([layout$Track.share(Float(1)), layout$Track.share(Float(1))]);
+	cells List[layout$Cell] = List([layout$Cell(1, 1, 1, 2), layout$Cell(2, 1), layout$Cell(2, 2)]);
+	parts List[Rect] = layout$Tracks(columns, rows, 12):layout$place(size, cells, List(3, Size(0, 0)));
+	d Drawn();
+	d!add(parts[1], this.cloud!draw(parts[1]:size(), input:within(parts[1])));
+	selected Bool = this.cloud.selected;
+	if(selected) {
+		this!_select();
+	}
+	d!add(parts[2], this.histogram!draw(parts[2]:size(), input:within(parts[2])));
+	d!add(parts[3], this.boxes!draw(parts[3]:size(), input:within(parts[3])));
+	return d;
+}
+
+// Shows the selected points in the other two plots, or all points when the
+// selection holds none.
+Unit _select(this Samples) mut {
+	xs List[Float] = List(Float);
+	ys List[Float] = List(Float);
+	loop(this._xs:size()) {
+		(i);
+		if(this.cloud.selection.active and this.cloud.selection.x:contains(this._xs[i])) {
+			xs!push(this._xs[i]);
+			ys!push(this._ys[i]);
+		}
+	}
+	if(xs:isEmpty()) {
+		xs = this._xs;
+		ys = this._ys;
+	}
+	this.histogram = _histogram(xs);
+	this.boxes = _boxes(xs, ys);
+	return Unit();
+}

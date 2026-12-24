@@ -1,0 +1,101 @@
+package chartbook;
+
+import std.core$;
+import std.math;
+import gui$;
+import layout;
+import plot$;
+
+/// Two plots that take 60 new samples in each second. They share their x-range
+/// and the cursor, so a drag in one plot moves both.
+type Live = struct {
+	runs Toggle[DefaultStyle];
+	signal Plot[ChartStyle];
+	load Plot[ChartStyle];
+	// The number of samples so far, and the time for which samples are missing.
+	_count Int;
+	_due Float;
+}
+
+// The samples that the plots show at the start, and those that they keep.
+_visible Int(600);
+_kept Int(6000);
+
+Live() => init{
+	runs = Toggle(Bool(true));
+	signal = _signal();
+	load = _load();
+	_count = _visible;
+	_due = Float(0);
+}
+
+Plot[ChartStyle] _signal() {
+	values List[Float] = table(_visible, Float(i Float) => _signalAt(i));
+	plot Plot[ChartStyle] = Plot(List([_recent(values):named("signal")]));
+	plot.title = String("Signal");
+	plot.x.recent = Float(10);
+	plot.y = Axis.linear("volts", Range(~Float(2), Float(2)));
+	return plot;
+}
+
+Plot[ChartStyle] _load() {
+	values List[Float] = table(_visible, Float(i Float) => _loadAt(i));
+	plot Plot[ChartStyle] = Plot(List([_recent(values):named("load"):filledTo(Float(0))]));
+	plot.title = String("Load");
+	plot.x = Axis.linear("time (s)");
+	plot.x.recent = Float(10);
+	plot.y = Axis.linear("percent", Range(Float(0), Float(100)));
+	plot.annotations = List([Annotation.rows(Range(Float(80), Float(100)), "too high")]);
+	return plot;
+}
+
+// Samples that lie 1/60 of a second apart. The series drops its oldest samples.
+Series _recent(values List[Float]) {
+	series Series = Series.samples(values, Float(1) / 60.0, Float(values:size()) / 60.0);
+	series.keep = _kept;
+	return series;
+}
+
+// The two signals at the sample number `i`.
+Float _signalAt(i Float) => math$sin(i / 12.0) + 0.6 * math$sin(i / 31.0) * math$sin(i / 3.1);
+Float _loadAt(i Float) => 52.0 + 26.0 * math$sin(i / 90.0) + 9.0 * math$sin(i / 17.0) + 4.0 * math$sin(i / 2.3);
+
+Size size(this Live, c Constraints) => c:fill();
+
+Drawn draw(this Live, size Size, input Input) mut {
+	style DefaultStyle();
+	free Constraints = Constraints.loose(size);
+	caption TextRun = style:text("Take samples", unbounded);
+	column layout$Flex = layout$Flex.column(12, List([Float(0), Float(1), Float(1)]));
+	parts List[Rect] = column:layout$place(size, List([this.runs:size(free), Size(0, 0), Size(0, 0)]));
+	row layout$Row = layout$Row(10, layout$Align.center);
+	controls List[Rect] = row:layout$place(parts[1]:size(), List([this.runs:size(free), caption.size]));
+
+	bar Drawn();
+	bar!add(controls[1], this.runs!draw(controls[1]:size(), input:within(parts[1]):within(controls[1])));
+	bar!text(caption, controls[2]:origin(), style:ink(State{}));
+	runs Bool = this.runs.on;
+	if(runs) {
+		this!_take(input:delta());
+	}
+	d Drawn();
+	d!add(parts[1], bar);
+	d!add(parts[2], this.signal!draw(parts[2]:size(), input:within(parts[2])));
+	d!add(parts[3], this.load!draw(parts[3]:size(), input:within(parts[3])));
+	this.signal!follow(this.load);
+	this.load!follow(this.signal);
+	return d;
+}
+
+// Adds the samples of the last `seconds`.
+Unit _take(this Live, seconds Float) mut {
+	this._due = this._due + seconds * 60.0;
+	fresh Int = Int.truncate(this._due);
+	this._due = this._due - Float(fresh);
+	loop(fresh) {
+		this._count = this._count + 1;
+		this.signal.series[1]!push(_signalAt(Float(this._count)));
+		this.load.series[1]!push(_loadAt(Float(this._count)));
+	}
+	return Unit();
+}

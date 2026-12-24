@@ -1,0 +1,96 @@
+package chartbook;
+
+import std.core$;
+import gui$;
+import layout;
+import plot$;
+
+/// Bars for categories, a ring of shares, and a table whose rows end with a small
+/// plot each.
+type Shares = struct {
+	stacked Checkbox[DefaultStyle];
+	bars Plot[ChartStyle];
+	ring Pie[ChartStyle];
+	trends List[Trend];
+}
+
+/// A row of the table: a name, and its values over the last months.
+type Trend = struct {
+	name String;
+	line Sparkline[ChartStyle];
+}
+
+Trend(name String, values List[Float], bars Bool) {
+	line Sparkline[ChartStyle] = Sparkline(values);
+	line.bars = bars;
+	return init{ name; line; }
+}
+
+Shares() => init{
+	stacked = Checkbox("Stack the bars", Bool(true));
+	bars = _bars();
+	ring = _ring();
+	trends = List([
+		Trend("North", List([Float(3), Float(4), Float(4), Float(6), Float(5), Float(7), Float(9)]), Bool(false)),
+		Trend("South", List([Float(8), Float(7), Float(7), Float(5), Float(6), Float(4), Float(4)]), Bool(false)),
+		Trend("East", List([Float(2), ~Float(1), Float(3), ~Float(2), Float(1), Float(4), Float(2)]), Bool(true))
+	]);
+}
+
+Plot[ChartStyle] _bars() {
+	plot Plot[ChartStyle] = Plot(List([
+		Series.bars(List([Float(31), Float(42), Float(38), Float(55)])):named("North"),
+		Series.bars(List([Float(24), Float(20), Float(33), Float(28)])):named("South"),
+		Series.bars(List([Float(12), Float(18), Float(9), Float(21)])):named("East")
+	]));
+	plot.title = String("Sales by quarter");
+	plot.x = Axis.categories("", List([String("Q1"), String("Q2"), String("Q3"), String("Q4")]));
+	return plot;
+}
+
+Pie[ChartStyle] _ring() {
+	ring Pie[ChartStyle] = Pie(List([Slice("Rent", Float(900)), Slice("Food", Float(420)), Slice("Travel", Float(130)), Slice("Other", Float(75))]));
+	ring.hole = Float(0.6);
+	return ring;
+}
+
+Size size(this Shares, c Constraints) => c:fill();
+
+Drawn draw(this Shares, size Size, input Input) mut {
+	free Constraints = Constraints.loose(size);
+	columns List[layout$Track] = List([layout$Track.share(Float(3)), layout$Track.share(Float(2))]);
+	rows List[layout$Track] = List([layout$Track.content(Unit()), layout$Track.share(Float(1)), layout$Track.share(Float(1))]);
+	cells List[layout$Cell] = List([layout$Cell(1, 1), layout$Cell(1, 2, 1, 2), layout$Cell(2, 2), layout$Cell(2, 3)]);
+	sizes List[Size] = List([Size(0, this.stacked:size(free).height), Size(0, 0), Size(0, 0), Size(0, 0)]);
+	parts List[Rect] = layout$Tracks(columns, rows, 12):layout$place(size, cells, sizes);
+	d Drawn();
+	d!add(parts[1], this.stacked!draw(parts[1]:size(), input:within(parts[1])));
+	this.bars.stacked = this.stacked.on;
+	d!add(parts[2], this.bars!draw(parts[2]:size(), input:within(parts[2])));
+	d!add(parts[3], this.ring!draw(parts[3]:size(), input:within(parts[3])));
+	d!add(parts[4], this!_table(parts[4]:size(), input:within(parts[4])));
+	return d;
+}
+
+Drawn _table(this Shares, size Size, input Input) mut {
+	style ChartStyle();
+	box Box = style:chart();
+	inside Rect = box:inner(size);
+	rows List[Rect] = layout$Grid(1, 6):layout$place(inside:size(), List(this.trends:size(), Size(0, 32)));
+	lines Drawn();
+	loop(rows:size()) {
+		(i);
+		row Rect = rows[i];
+		name TextRun = style:text(this.trends[i].name, unbounded);
+		line layout$Flex = layout$Flex.row(12, List([Float(0), Float(1)]), layout$Align.center);
+		cells List[Rect] = line:layout$place(row:size(), List([Size(60, name.size.height), Size(0, 28)]));
+		content Drawn();
+		content!text(name, cells[1]:origin(), style:ink(State{}));
+		content!add(cells[2], this.trends[i].line!draw(cells[2]:size(), input:within(inside):within(row):within(cells[2])));
+		lines!add(row, content);
+	}
+	d Drawn();
+	d!box(Rect(0, 0, size), box);
+	d!add(inside, lines);
+	return d;
+}
