@@ -76,22 +76,32 @@ Drawn draw(this Question, size Size, input Input) mut {
 	return d;
 }
 
-List[Bool] stops(this Popups) => List([
-	this.menuButton.focused,
-	this.popoverButton.focused,
-	this.dialogButton.focused,
-	this.drawerButton.focused,
-	this.toastButton.focused,
-	this.tipButton.focused
-]);
+// Tab visits the slider in the open popover after the button that opens it.
+List[Bool] stops(this Popups) {
+	first List[Bool] = List([this.menuButton.focused, this.popoverButton.focused]);
+	if(this.popover.open) {
+		first!push(this.popover.content.focused);
+	}
+	return first + List([
+		this.dialogButton.focused,
+		this.drawerButton.focused,
+		this.toastButton.focused,
+		this.tipButton.focused
+	]);
+}
 
 Unit focus(this Popups, stop Int) mut {
 	this.menuButton.focused = stop == 1;
 	this.popoverButton.focused = stop == 2;
-	this.dialogButton.focused = stop == 3;
-	this.drawerButton.focused = stop == 4;
-	this.toastButton.focused = stop == 5;
-	this.tipButton.focused = stop == 6;
+	before Int = Int(2);
+	this.popover.content.focused = this.popover.open and stop == 3;
+	if(this.popover.open) {
+		before = Int(3);
+	}
+	this.dialogButton.focused = stop == before + 1;
+	this.drawerButton.focused = stop == before + 2;
+	this.toastButton.focused = stop == before + 3;
+	this.tipButton.focused = stop == before + 4;
 	return Unit();
 }
 

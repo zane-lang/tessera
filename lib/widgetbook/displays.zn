@@ -64,7 +64,7 @@ Drawn draw(this Displays, size Size, input Input) mut {
 		String("Progress, for an unknown fraction"), String("Spinner"), String("Divider")
 	]);
 	board Board = Board(size, names, List([
-		this.text:size(free), this.rich:size(free), Size(width, 180), Size(width, 64),
+		this.text:size(free), this.rich:size(free), Size(width, 180), Size(width, layout$Wrap(16):layout$measure(width, _iconSizes()).height),
 		Size(width, 22), this.path:size(free), Size(width, 6),
 		Size(width, 6), this.spinner:size(free), Size(width, 1)
 	]));
@@ -84,13 +84,17 @@ Drawn draw(this Displays, size Size, input Input) mut {
 	return d;
 }
 
+List[Symbol] _symbols() => List([
+	Symbol.check, Symbol.cross, Symbol.plus, Symbol.minus, Symbol.up, Symbol.down, Symbol.left,
+	Symbol.right, Symbol.menu, Symbol.more, Symbol.search, Symbol.play, Symbol.pause, Symbol.stop
+]);
+
+List[Size] _iconSizes() => List(_symbols():size(), Size(20, 20));
+
 // Every symbol, in lines that wrap.
 Drawn _icons(size Size, input Input) {
-	symbols List[Symbol] = List([
-		Symbol.check, Symbol.cross, Symbol.plus, Symbol.minus, Symbol.up, Symbol.down, Symbol.left,
-		Symbol.right, Symbol.menu, Symbol.more, Symbol.search, Symbol.play, Symbol.pause, Symbol.stop
-	]);
-	places List[Rect] = layout$Wrap(16):layout$place(size, List(symbols:size(), Size(20, 20)));
+	symbols List[Symbol] = _symbols();
+	places List[Rect] = layout$Wrap(16):layout$place(size, _iconSizes());
 	d Drawn();
 	loop(symbols:size()) {
 		(i);

@@ -12,6 +12,7 @@ Unit?@primitives$String main(console @capabilities$Console) {
 	checks!widgetPages();
 	checks!lists();
 	checks!popups();
+	checks!popover();
 	checks!layouts();
 	checks!chartPages();
 	checks!parameters();
@@ -90,7 +91,6 @@ Unit widgetPages(this Checks) mut {
 	book!widgetbook$draw(window(), tab());
 	left Bool = book.pages.content.controls.button.focused;
 	book!widgetbook$draw(window(), click(gui$Point(130, 34)));
-	book!widgetbook$draw(window(), still());
 	this!check(left and ~book.pages.content.controls.button.focused, "a control loses the focus when its page closes");
 	return Unit();
 }
@@ -126,6 +126,29 @@ Unit popups(this Checks) mut {
 		time = time + 0.1;
 	}
 	this!check(~page.dialog.open and page.toast:gui$count() == 1, "the button in the dialog closes it and shows a message");
+	return Unit();
+}
+
+// The keys reach the slider in the popover.
+Unit popover(this Checks) mut {
+	book widgetbook$WidgetBook = widgets(Int(5));
+	session gui$Session();
+	time Float = Float(1);
+	// The tabs, the button of the menu, the button of the popover, and the slider.
+	keys List[Int] = List([gui$KeyPress.tab, gui$KeyPress.tab, gui$KeyPress.tab, gui$KeyPress.enter, gui$KeyPress.home, gui$KeyPress.tab, gui$KeyPress.right]);
+	in(keys) {
+		(code);
+		session!gui$shown(book!widgetbook$draw(window(), session!gui$input(List([gui$Event.key(gui$KeyPress(code, Bool(true)))]), window(), time)));
+		time = time + 0.1;
+	}
+	page widgetbook$Popups = book.pages.content.popups;
+	this!check(page.popover.open and page.popover.content.focused and Float(0.5) < page.popover.content.value, "tab and an arrow key move the slider in the popover");
+	in(List([gui$KeyPress.escape, gui$KeyPress.home])) {
+		(code);
+		session!gui$shown(book!widgetbook$draw(window(), session!gui$input(List([gui$Event.key(gui$KeyPress(code, Bool(true)))]), window(), time)));
+		time = time + 0.1;
+	}
+	this!check(~book.pages.content.popups.popover.open and ~book.pages.content.popups.popover.content.focused, "the slider loses the focus when the popover closes");
 	return Unit();
 }
 

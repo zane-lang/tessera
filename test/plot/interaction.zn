@@ -97,6 +97,35 @@ Unit legends(this Checks) mut {
 	return Unit();
 }
 
+// Whether the drag of one of two linked plots sets both ranges while both get data.
+Bool _keepsDrag(onUpper Bool) {
+	upper Plot[ChartStyle] = _growing();
+	lower Plot[ChartStyle] = _growing();
+	events List[gui$Input] = List([still(), still(), pressAt(gui$Point(200, 150), Int(1)), moveTo(gui$Point(200, 150), gui$Point(260, 150)), releaseAt(gui$Point(260, 150)), still()]);
+	in(events) {
+		(now);
+		upper.series[1]!push(Float(1));
+		lower.series[1]!push(Float(1));
+		above gui$Input = still();
+		below gui$Input = now;
+		if(onUpper) {
+			above = now;
+			below = still();
+		}
+		upper!draw(frame(), above);
+		lower!draw(frame(), below);
+		upper!follow(lower);
+		lower!follow(upper);
+	}
+	return ~upper.x.fits and ~lower.x.fits and upper.x.range == lower.x.range;
+}
+
+Plot[ChartStyle] _growing() {
+	plot Plot[ChartStyle] = Plot(List([Series.samples(List(Int(20), Float(0)), Float(1), Float(20))]));
+	plot.x.recent = Float(10);
+	return plot;
+}
+
 Unit links(this Checks) mut {
 	a Plot[ChartStyle] = ramp();
 	b Plot[ChartStyle] = Plot(List([Series.points(List([Float(5), Float(20)]), List([Float(0), Float(1)]))]));
@@ -116,6 +145,10 @@ Unit links(this Checks) mut {
 	a!draw(frame(), hover(gui$Point(200, 150)));
 	b!follow(a);
 	this!golden("linked-cursor", b!seen(still()));
+
+	// New data moves the range of the other plot in the frame of the user's drag.
+	this!check(_keepsDrag(Bool(true)), "the upper plot keeps a drag while data arrives");
+	this!check(_keepsDrag(Bool(false)), "the lower plot keeps a drag while data arrives");
 	return Unit();
 }
 
