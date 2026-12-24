@@ -145,10 +145,8 @@ Plot[S](series List[Series], style S PlotStyle) => init{
 	_shares = Bool(false);
 	_shared = Float(0);
 }
-Plot[S](series @concepts$Array[Series, n @concepts$Int], style S PlotStyle) => Plot(List(series), style);
 
 Plot[ChartStyle](series List[Series]) => Plot(series, ChartStyle());
-Plot[ChartStyle](series @concepts$Array[Series, n @concepts$Int]) => Plot(List(series));
 
 /// The graph of one function over the x-range `x`.
 Plot[ChartStyle].function(f [Float|Float], x Range) {

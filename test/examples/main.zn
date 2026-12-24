@@ -27,7 +27,6 @@ Unit?@primitives$String main(console @capabilities$Console) {
 gui$Size window() => gui$Size(960, 640);
 
 gui$Input frame(events List[gui$Event]) => gui$Input(gui$Point(~10, ~10), events, 1.0, 0.1);
-gui$Input frame(events @concepts$Array[gui$Event, n @concepts$Int]) => frame(List(events));
 gui$Input still() => frame(List(gui$Event));
 gui$Input tab() => frame([gui$Event.key(gui$KeyPress(gui$KeyPress.tab, true))]);
 

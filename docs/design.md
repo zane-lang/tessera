@@ -172,7 +172,7 @@ Px +(left @concepts$Int, right Px) => Px(left) + right;
 
 An operator converts no operand ([`operators.md`](https://github.com/zane-lang/spec/blob/main/spec/operators.md) §2.7), so `gui` declares overloads of `+`, `==` and `<` that take a literal on either side, and of `*` and `/` that take a float literal for the `Float`. A widget therefore writes `size.width - 8` and `size.height / 2.0`.
 
-A public verb that takes a `List` whose elements a program often writes out also has an overload for an array literal: `Radio(["Sine", "Saw"], 1)`. The overload builds the list, and each element converts to the list's element type.
+A verb that takes a `List` also accepts an array literal, because `core` converts one to a list implicitly: `Radio(["Sine", "Saw"], 1)`. The conversion does not reach a list whose element type is a type parameter, so `RichText` declares an overload that takes the literal.
 
 | Verb | Result | Use |
 | --- | --- | --- |

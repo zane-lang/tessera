@@ -22,7 +22,6 @@ Path(points List[Point]) {
 	}
 	return init{ figures; }
 }
-Path(points @concepts$Array[Point, n @concepts$Int]) => Path(List(points));
 
 /// Starts a figure at `p`.
 Unit moveTo(this Path, p Point) mut {

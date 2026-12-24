@@ -26,9 +26,7 @@ type ListBox[S ListStyle] = struct {
 }
 
 ListBox[S](rows List[String], chosen Int, style S ListStyle) => init{ rows; selected = _only(rows:size(), chosen); several = Bool(false); style; focused = Bool(false); changed = Bool(false); opened = Int(0); _bar = ScrollBar(style, true); _at = chosen; _from = chosen; }
-ListBox[S](rows @concepts$Array[String, n @concepts$Int], chosen Int, style S ListStyle) => ListBox(List(rows), chosen, style);
 ListBox[DefaultStyle](rows List[String], chosen Int) => ListBox(rows, chosen, DefaultStyle());
-ListBox[DefaultStyle](rows @concepts$Array[String, n @concepts$Int], chosen Int) => ListBox(List(rows), chosen);
 
 // `count` entries of which only the number `chosen` is true.
 List[Bool] _only(count Int, chosen Int) {
@@ -251,9 +249,7 @@ type Select[S SelectStyle] = struct {
 }
 
 Select[S](options List[String], chosen Int, style S SelectStyle) => init{ options; chosen; style; focused = Bool(false); changed = Bool(false); open = Bool(false); _choices = _Choices(style); }
-Select[S](options @concepts$Array[String, n @concepts$Int], chosen Int, style S SelectStyle) => Select(List(options), chosen, style);
 Select[DefaultStyle](options List[String], chosen Int) => Select(options, chosen, DefaultStyle());
-Select[DefaultStyle](options @concepts$Array[String, n @concepts$Int], chosen Int) => Select(List(options), chosen);
 
 /// As wide as the widest option with an arrow.
 Size size(this Select[S SelectStyle], c Constraints) {
@@ -431,9 +427,7 @@ type Combo[S ComboStyle] = struct {
 }
 
 Combo[S](text String, options List[String], style S ComboStyle) => init{ options; style; changed = Bool(false); _field = TextField(text, style); _open = Bool(false); _choices = _Choices(style); }
-Combo[S](text String, options @concepts$Array[String, n @concepts$Int], style S ComboStyle) => Combo(text, List(options), style);
 Combo[DefaultStyle](text String, options List[String]) => Combo(text, options, DefaultStyle());
-Combo[DefaultStyle](text String, options @concepts$Array[String, n @concepts$Int]) => Combo(text, List(options));
 
 String text(this Combo[S ComboStyle]) => this._field.text;
 Bool focused(this Combo[S ComboStyle]) => this._field.focused;

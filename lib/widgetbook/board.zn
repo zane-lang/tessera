@@ -19,10 +19,9 @@ _caption Px(24);
 /// and any height.
 Constraints room(size Size) => Constraints.loose(Size(_columns:layout$columnWidth(size.width), unbounded));
 
-/// Places the widgets with the names `names` and the sizes `measured` on a page of the
+/// Places the widgets with the names `names` and the sizes `sizes` on a page of the
 /// size `size`.
-Board(size Size, names List[String], measured @concepts$Array[Size, n @concepts$Int]) {
-	sizes List[Size] = List(measured);
+Board(size Size, names List[String], sizes List[Size]) {
 	cells List[Size] = sizes:map(Size(s Size) => Size(s.width, s.height + _caption));
 	places List[Rect] = _columns:layout$place(size, cells);
 	spots List[Rect] = List(Rect);

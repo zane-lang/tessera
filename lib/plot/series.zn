@@ -199,7 +199,6 @@ Series.points(xs List[Float], ys List[Float]) {
 	count Int = math$min(xs:size(), ys:size());
 	return Series._made(_Kind.curve, xs:slice(1, count), ys:slice(1, count));
 }
-Series.points(xs @concepts$Array[Float, n @concepts$Int], ys @concepts$Array[Float, m @concepts$Int]) => Series.points(List(xs), List(ys));
 
 /// The same series from a list of points.
 Series.points(points List[Datum]) {
@@ -212,7 +211,6 @@ Series.points(points List[Datum]) {
 	}
 	return Series._made(_Kind.curve, xs, ys);
 }
-Series.points(points @concepts$Array[Datum, n @concepts$Int]) => Series.points(List(points));
 
 /// Values at even distances: the first at `from` and the last at `to`.
 Series.samples(values List[Float], from Float, to Float) {
@@ -222,11 +220,9 @@ Series.samples(values List[Float], from Float, to Float) {
 	series._step = (to - from) / Float(math$max(values:size() - 1, 1));
 	return series;
 }
-Series.samples(values @concepts$Array[Float, n @concepts$Int], from Float, to Float) => Series.samples(List(values), from, to);
 
 /// Values at the whole numbers from 1.
 Series.samples(values List[Float]) => Series.samples(values, 1.0, Float(values:size()));
-Series.samples(values @concepts$Array[Float, n @concepts$Int]) => Series.samples(List(values));
 
 /// The graph of `f`. The plot calls `f` for about four values in each pixel column
 /// of the range in view, so the graph stays sharp when the user zooms in. A result
@@ -249,7 +245,6 @@ Series.function(f [Float|Float, List[Float]], parameters List[Float]) {
 	series._parameters = parameters;
 	return series;
 }
-Series.function(f [Float|Float, List[Float]], parameters @concepts$Array[Float, n @concepts$Int]) => Series.function(f, List(parameters));
 
 /// Other parameters for a series of `Series.function`.
 Unit setParameters(this Series, parameters List[Float]) mut {
@@ -257,7 +252,6 @@ Unit setParameters(this Series, parameters List[Float]) mut {
 	this._version = this._version + 1;
 	return Unit();
 }
-Unit setParameters(this Series, parameters @concepts$Array[Float, n @concepts$Int]) mut => this!setParameters(List(parameters));
 
 /// Bars from 0 to each value, at 1, 2, 3 and so on, as an axis of categories
 /// places its names.
@@ -266,7 +260,6 @@ Series.bars(values List[Float]) {
 	series._kind = _Kind.bars;
 	return series;
 }
-Series.bars(values @concepts$Array[Float, n @concepts$Int]) => Series.bars(List(values));
 
 /// Bars from 0 to each value of `values`, at the x coordinates `xs`.
 Series.bars(xs List[Float], values List[Float]) {
@@ -285,7 +278,6 @@ Series.bars(xs List[Float], values List[Float]) {
 	}
 	return series;
 }
-Series.bars(xs @concepts$Array[Float, n @concepts$Int], values @concepts$Array[Float, m @concepts$Int]) => Series.bars(List(xs), List(values));
 
 /// The number of values in each of `bins` equal intervals between the lowest and
 /// the highest value.
@@ -317,18 +309,15 @@ Series.histogram(values List[Float], bins Int) {
 	series._touching = Bool(true);
 	return series;
 }
-Series.histogram(values @concepts$Array[Float, n @concepts$Int], bins Int) => Series.histogram(List(values), bins);
 
 /// A histogram whose number of intervals grows with the number of values: the
 /// binary logarithm of that number, plus one (Sturges' rule).
 Series.histogram(values List[Float]) =>
 	Series.histogram(values, Int.truncate(math$ceil(math$log(math$max(Float(values:size()), 1.0)) / math$log(2.0))) + 1);
-Series.histogram(values @concepts$Array[Float, n @concepts$Int]) => Series.histogram(List(values));
 
 /// The space between the values `lows` and `highs` at each x coordinate, as for the
 /// uncertainty of a line.
 Series.band(xs List[Float], lows List[Float], highs List[Float]) => Series._between(_Kind.band, xs, lows, highs, highs);
-Series.band(xs @concepts$Array[Float, n @concepts$Int], lows @concepts$Array[Float, m @concepts$Int], highs @concepts$Array[Float, k @concepts$Int]) => Series.band(List(xs), List(lows), List(highs));
 
 /// The points of `xs` and `ys`, each with a line from its value in `lows` to its
 /// value in `highs`.
@@ -338,7 +327,6 @@ Series.errors(xs List[Float], ys List[Float], lows List[Float], highs List[Float
 	series.width = Px(1.5);
 	return series;
 }
-Series.errors(xs @concepts$Array[Float, n @concepts$Int], ys @concepts$Array[Float, m @concepts$Int], lows @concepts$Array[Float, k @concepts$Int], highs @concepts$Array[Float, j @concepts$Int]) => Series.errors(List(xs), List(ys), List(lows), List(highs));
 
 /// The points of `xs` and `ys`, each with a line that reaches the value in `errors`
 /// above and below it.
@@ -352,7 +340,6 @@ Series.errors(xs List[Float], ys List[Float], errors List[Float]) {
 	}
 	return Series.errors(xs, ys, lows, highs);
 }
-Series.errors(xs @concepts$Array[Float, n @concepts$Int], ys @concepts$Array[Float, m @concepts$Int], errors @concepts$Array[Float, k @concepts$Int]) => Series.errors(List(xs), List(ys), List(errors));
 
 Series._between(drawn _Kind, xs List[Float], lows List[Float], highs List[Float], ys List[Float]) {
 	count Int = math$min(math$min(xs:size(), ys:size()), math$min(lows:size(), highs:size()));
@@ -370,7 +357,6 @@ Series.heatmap(values List[Float], columns Int) {
 	rows Int = (values:size() + across - 1) / across;
 	return Series.heatmap(values, columns, Range(0.5, Float(across) + 0.5), Range(0.5, Float(math$max(rows, 1)) + 0.5));
 }
-Series.heatmap(values @concepts$Array[Float, n @concepts$Int], columns Int) => Series.heatmap(List(values), columns);
 
 /// The same grid over the rectangle of the ranges `x` and `y`.
 Series.heatmap(values List[Float], columns Int, x Range, y Range) {
@@ -383,7 +369,6 @@ Series.heatmap(values List[Float], columns Int, x Range, y Range) {
 	series._step = y.from;
 	return series;
 }
-Series.heatmap(values @concepts$Array[Float, n @concepts$Int], columns Int, x Range, y Range) => Series.heatmap(List(values), columns, x, y);
 
 /// One box for each group of values, at the whole numbers from 1. A box runs from the
 /// first to the third quartile, with a line at the median. The thin lines reach the
@@ -423,7 +408,6 @@ Series.boxes(groups List[List[Float]]) {
 	}
 	return series;
 }
-Series.boxes(groups @concepts$Array[List[Float], n @concepts$Int]) => Series.boxes(List(groups));
 
 /// The series with the name `name`, which the legend and the readout show.
 Series named(this Series, name String) {

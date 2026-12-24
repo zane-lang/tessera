@@ -17,9 +17,7 @@ type Tabs[S TabStyle] = struct {
 }
 
 Tabs[S](captions List[String], chosen Int, style S TabStyle) => init{ captions; chosen; style; changed = Bool(false); focused = Bool(false); }
-Tabs[S](captions @concepts$Array[String, n @concepts$Int], chosen Int, style S TabStyle) => Tabs(List(captions), chosen, style);
 Tabs[DefaultStyle](captions List[String], chosen Int) => Tabs(captions, chosen, DefaultStyle());
-Tabs[DefaultStyle](captions @concepts$Array[String, n @concepts$Int], chosen Int) => Tabs(List(captions), chosen);
 
 /// The captions side by side, each as wide as its text.
 Size size(this Tabs[S TabStyle], c Constraints) {

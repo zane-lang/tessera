@@ -90,7 +90,6 @@ Input input(this Session, events List[Event], window Size, time Float) mut {
 	this._timed = Bool(true);
 	return input;
 }
-Input input(this Session, events @concepts$Array[Event, n @concepts$Int], window Size, time Float) mut => this!input(List(events), window, time);
 
 // The delta of a frame that begins `gap` seconds after the previous frame.
 Float _passed(this Session, gap Float) {

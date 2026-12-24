@@ -107,7 +107,6 @@ type Dropped = struct {
 }
 
 Dropped(at Point, files List[String]) => init{ at; files; }
-Dropped(at Point, files @concepts$Array[String, n @concepts$Int]) => Dropped(at, List(files));
 
 /// The events of one frame, the pointer's position and the frame's time
 /// (design §5). Every position is in the coordinates of the widget that
@@ -161,7 +160,6 @@ _Popup(rect Rect, modal Bool, opened Float) => init{ rect; modal; opened; }
 /// inputs with a `Session`.
 Input(pointer Point, events List[Event], time Float, delta Float) =>
 	Input._shown(pointer, events, time, delta, Modifiers{}, Size(unbounded, unbounded), List(_Popup));
-Input(pointer Point, events @concepts$Array[Event, n @concepts$Int], time Float, delta Float) => Input(pointer, List(events), time, delta);
 
 // The input of the widgets beneath every popup of `popups`.
 Input._shown(pointer Point, events List[Event], time Float, delta Float, modifiers Modifiers, window Size, popups List[_Popup]) {
@@ -522,7 +520,6 @@ Int tab(this Input, focused List[Bool]) {
 	}
 	return now;
 }
-Int tab(this Input, focused @concepts$Array[Bool, n @concepts$Int]) => this:tab(List(focused));
 
 Int _tabbed(k KeyPress, now Int, count Int) {
 	if(~k.down or ~(k.code == KeyPress.tab) or count == 0) {

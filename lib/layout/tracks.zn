@@ -36,14 +36,12 @@ type Tracks = struct {
 }
 
 Tracks(columns List[Track], rows List[Track], gap gui$Px) => init{ columns; rows; gap; }
-Tracks(columns @concepts$Array[Track, n @concepts$Int], rows @concepts$Array[Track, m @concepts$Int], gap gui$Px) => Tracks(List(columns), List(rows), gap);
 
 /// The size that fits children of `sizes` in the cells `cells`.
 gui$Size measure(this Tracks, cells List[Cell], sizes List[gui$Size]) => gui$Size(
 	_sum(_extents(this.columns, this.gap, _spans(cells, sizes, false)), this.gap),
 	_sum(_extents(this.rows, this.gap, _spans(cells, sizes, true)), this.gap)
 );
-gui$Size measure(this Tracks, cells @concepts$Array[Cell, n @concepts$Int], sizes @concepts$Array[gui$Size, m @concepts$Int]) => this:measure(List(cells), List(sizes));
 
 /// One rectangle per child, which fills its cells, in a container of the size
 /// `size`. A child whose cell lies outside the grid gets an empty rectangle.
@@ -59,7 +57,6 @@ List[gui$Rect] place(this Tracks, size gui$Size, cells List[Cell], sizes List[gu
 	}
 	return rects;
 }
-List[gui$Rect] place(this Tracks, size gui$Size, cells @concepts$Array[Cell, n @concepts$Int], sizes @concepts$Array[gui$Size, m @concepts$Int]) => this:place(size, List(cells), List(sizes));
 
 // A child on one axis: its tracks and its extent.
 type _Need = struct {
@@ -212,7 +209,6 @@ type Dock = struct {
 }
 
 Dock(edges List[gui$Edge], gap gui$Px) => init{ edges; gap; }
-Dock(edges @concepts$Array[gui$Edge, n @concepts$Int], gap gui$Px) => Dock(List(edges), gap);
 
 /// The size that fits children of `sizes`: one for each edge, and then the
 /// child in the middle.
@@ -238,7 +234,6 @@ gui$Size measure(this Dock, sizes List[gui$Size]) {
 	}
 	return total;
 }
-gui$Size measure(this Dock, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:measure(List(sizes));
 
 /// One rectangle per child, in a container of the size `size`: those at the
 /// edges, and then the child in the middle, if `sizes` holds one. A child at an
@@ -273,4 +268,3 @@ List[gui$Rect] place(this Dock, size gui$Size, sizes List[gui$Size]) {
 	}
 	return rects;
 }
-List[gui$Rect] place(this Dock, size gui$Size, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:place(size, List(sizes));

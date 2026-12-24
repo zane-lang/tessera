@@ -320,7 +320,6 @@ MenuItem(id Int, caption String) => init{ id; caption; hint = String(""); enable
 MenuItem(id Int, caption String, hint String) => init{ id; caption; hint; enabled = Bool(true); on = Bool(false); divided = Bool(false); items = List(MenuItem); }
 /// A command that opens the submenu `items`.
 MenuItem(caption String, items List[MenuItem]) => init{ id = Int(0); caption; hint = String(""); enabled = Bool(true); on = Bool(false); divided = Bool(false); items; }
-MenuItem(caption String, items @concepts$Array[MenuItem, n @concepts$Int]) => MenuItem(caption, List(items));
 
 /// A list of commands with submenus, attached to a rectangle, or to a point for
 /// a context menu. The arrow keys, Enter and Escape work while it is open.
@@ -338,9 +337,7 @@ type Menu[S RowStyle] = struct {
 }
 
 Menu[S](items List[MenuItem], style S RowStyle) => init{ items; open = Bool(false); style; chosen = Int(0); _path = List(Int); _overlays = List(Overlay); _turn = Int(0); }
-Menu[S](items @concepts$Array[MenuItem, n @concepts$Int], style S RowStyle) => Menu(List(items), style);
 Menu[DefaultStyle](items List[MenuItem]) => Menu(items, DefaultStyle());
-Menu[DefaultStyle](items @concepts$Array[MenuItem, n @concepts$Int]) => Menu(List(items));
 
 /// Draws the menu next to `anchor`, a rectangle in the coordinates of `input`,
 /// or one without a size for a context menu. The parent adds the drawing at its
@@ -637,7 +634,6 @@ type BarMenu = struct {
 }
 
 BarMenu(title String, items List[MenuItem]) => init{ title; items; }
-BarMenu(title String, items @concepts$Array[MenuItem, n @concepts$Int]) => BarMenu(title, List(items));
 
 /// A row of menus at the top of a window. While one is open, the pointer opens
 /// the menu whose title it moves to, and the left and right keys change the
@@ -653,9 +649,7 @@ type MenuBar[S RowStyle] = struct {
 }
 
 MenuBar[S](menus List[BarMenu], style S RowStyle) => init{ menus; style; chosen = Int(0); _open = Int(0); _menu = Menu(List(MenuItem), style); }
-MenuBar[S](menus @concepts$Array[BarMenu, n @concepts$Int], style S RowStyle) => MenuBar(List(menus), style);
 MenuBar[DefaultStyle](menus List[BarMenu]) => MenuBar(menus, DefaultStyle());
-MenuBar[DefaultStyle](menus @concepts$Array[BarMenu, n @concepts$Int]) => MenuBar(List(menus));
 
 /// The titles side by side.
 Size size(this MenuBar[S RowStyle], c Constraints) {

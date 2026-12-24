@@ -79,7 +79,7 @@ type TaskRows = struct {
 	_marked Int;
 }
 
-TaskRows(tasks @concepts$Array[Task, n @concepts$Int]) => init{ tasks = List(tasks); _shown = List(Int); _marked = Int(0); }
+TaskRows(tasks List[Task]) => init{ tasks; _shown = List(Int); _marked = Int(0); }
 
 Int rowCount(this TaskRows) => this._shown:size();
 

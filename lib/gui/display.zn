@@ -404,8 +404,7 @@ Point at(this _Pen, x Float, y Float) => this.origin + Point(this.unit * x, this
 Rect box(this _Pen, x Float, y Float, width Float, height Float) => Rect(this:at(x, y), Size(this.unit * width, this.unit * height));
 
 // The points whose x and y alternate in `places`.
-List[Point] points(this _Pen, values @concepts$Array[Float, n @concepts$Int]) {
-	places List[Float] = List(values);
+List[Point] points(this _Pen, places List[Float]) {
 	points List[Point] = List(Point);
 	loop(places:size() / 2) {
 		(i);

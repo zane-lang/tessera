@@ -31,9 +31,7 @@ type Tree[S ListStyle] = struct {
 }
 
 Tree[S](rows List[TreeRow], chosen Int, style S ListStyle) => init{ rows; chosen; style; focused = Bool(false); changed = Bool(false); opened = Int(0); _bar = ScrollBar(style, true); }
-Tree[S](rows @concepts$Array[TreeRow, n @concepts$Int], chosen Int, style S ListStyle) => Tree(List(rows), chosen, style);
 Tree[DefaultStyle](rows List[TreeRow], chosen Int) => Tree(rows, chosen, DefaultStyle());
-Tree[DefaultStyle](rows @concepts$Array[TreeRow, n @concepts$Int], chosen Int) => Tree(List(rows), chosen);
 
 /// Whether rows are nested in the row number `row`.
 Bool hasRows(this Tree[S ListStyle], row Int) {
@@ -232,9 +230,7 @@ type Table[C CellSet, S ListStyle] = struct {
 }
 
 Table[C, S](cells C CellSet, columns List[TableColumn], style S ListStyle) => init{ cells; columns; chosen = Int(0); style; focused = Bool(false); changed = Bool(false); opened = Int(0); sortedBy = Int(0); falling = Bool(false); reordered = Bool(false); _bar = ScrollBar(style, true); _sizing = Int(0); _resize = Draggable(); }
-Table[C, S](cells C CellSet, columns @concepts$Array[TableColumn, n @concepts$Int], style S ListStyle) => Table(cells, List(columns), style);
 Table[C, DefaultStyle](cells C CellSet, columns List[TableColumn]) => Table(cells, columns, DefaultStyle());
-Table[C, DefaultStyle](cells C CellSet, columns @concepts$Array[TableColumn, n @concepts$Int]) => Table(cells, List(columns));
 
 /// The width of the columns, and the height of the headings and all rows.
 Size size(this Table[C CellSet, S ListStyle], c Constraints) {

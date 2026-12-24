@@ -76,9 +76,7 @@ type Radio[S CheckStyle] = struct {
 }
 
 Radio[S](options List[String], chosen Int, style S CheckStyle) => init{ options; chosen; style; changed = Bool(false); focused = Bool(false); }
-Radio[S](options @concepts$Array[String, n @concepts$Int], chosen Int, style S CheckStyle) => Radio(List(options), chosen, style);
 Radio[DefaultStyle](options List[String], chosen Int) => Radio(options, chosen, DefaultStyle());
-Radio[DefaultStyle](options @concepts$Array[String, n @concepts$Int], chosen Int) => Radio(List(options), chosen);
 
 Px _optionGap() => Px(8);
 
@@ -369,9 +367,7 @@ type Segments[S TabStyle] = struct {
 }
 
 Segments[S](options List[String], chosen Int, style S TabStyle) => init{ options; chosen; style; changed = Bool(false); focused = Bool(false); }
-Segments[S](options @concepts$Array[String, n @concepts$Int], chosen Int, style S TabStyle) => Segments(List(options), chosen, style);
 Segments[DefaultStyle](options List[String], chosen Int) => Segments(options, chosen, DefaultStyle());
-Segments[DefaultStyle](options @concepts$Array[String, n @concepts$Int], chosen Int) => Segments(List(options), chosen);
 
 /// As wide as the widest caption for each segment.
 Size size(this Segments[S TabStyle], c Constraints) {
@@ -457,9 +453,7 @@ type Breadcrumb[S LinkStyle] = struct {
 }
 
 Breadcrumb[S](pages List[String], style S LinkStyle) => init{ pages; style; clicked = Int(0); _links = _Links(); }
-Breadcrumb[S](pages @concepts$Array[String, n @concepts$Int], style S LinkStyle) => Breadcrumb(List(pages), style);
 Breadcrumb[DefaultStyle](pages List[String]) => Breadcrumb(pages, DefaultStyle());
-Breadcrumb[DefaultStyle](pages @concepts$Array[String, n @concepts$Int]) => Breadcrumb(List(pages));
 
 Size size(this Breadcrumb[S LinkStyle], c Constraints) {
 	total Size = Size(0, 0);
@@ -545,9 +539,7 @@ type FileDrop[S FieldStyle] = struct {
 }
 
 FileDrop[S](caption String, endings List[String], style S FieldStyle) => init{ caption; style; endings; files = List(String); dialog = FileDialog(); _click = Clickable(); }
-FileDrop[S](caption String, endings @concepts$Array[String, n @concepts$Int], style S FieldStyle) => FileDrop(caption, List(endings), style);
 FileDrop[DefaultStyle](caption String, endings List[String]) => FileDrop(caption, endings, DefaultStyle());
-FileDrop[DefaultStyle](caption String, endings @concepts$Array[String, n @concepts$Int]) => FileDrop(caption, List(endings));
 
 /// 240 by 80 logical pixels, where the constraints allow it.
 Size size(this FileDrop[S FieldStyle], c Constraints) => c:fit(Size(240, 80));

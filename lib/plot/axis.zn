@@ -81,7 +81,6 @@ Axis.categories(title String, names List[String]) {
 	axis.grid = Bool(false);
 	return axis;
 }
-Axis.categories(title String, names @concepts$Array[String, n @concepts$Int]) => Axis.categories(title, List(names));
 
 /// Sets the range, which then no longer follows the data.
 Unit show(this Axis, range Range) mut {

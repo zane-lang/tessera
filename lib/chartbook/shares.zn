@@ -20,8 +20,8 @@ type Trend = struct {
 	line Sparkline[ChartStyle];
 }
 
-Trend(name String, values @concepts$Array[Float, n @concepts$Int], bars Bool) {
-	line Sparkline[ChartStyle] = Sparkline(List(values));
+Trend(name String, values List[Float], bars Bool) {
+	line Sparkline[ChartStyle] = Sparkline(values);
 	line.bars = bars;
 	return init{ name; line; }
 }

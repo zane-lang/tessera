@@ -67,9 +67,7 @@ type Sparkline[S PlotStyle] = struct {
 }
 
 Sparkline[S](values List[Float], style S PlotStyle) => init{ values; bars = Bool(false); range = Range.empty; style; }
-Sparkline[S](values @concepts$Array[Float, n @concepts$Int], style S PlotStyle) => Sparkline(List(values), style);
 Sparkline[ChartStyle](values List[Float]) => Sparkline(values, ChartStyle());
-Sparkline[ChartStyle](values @concepts$Array[Float, n @concepts$Int]) => Sparkline(List(values));
 
 /// 96 by 24 logical pixels, where the constraints allow it.
 Size size(this Sparkline[S PlotStyle], c Constraints) => c:fit(Size(96, 24));
@@ -191,9 +189,7 @@ type Pie[S PlotStyle] = struct {
 }
 
 Pie[S](slices List[Slice], style S PlotStyle) => init{ slices; hole = Float(0); legend = Bool(true); hovered = Int(0); pressed = Bool(false); style; }
-Pie[S](slices @concepts$Array[Slice, n @concepts$Int], style S PlotStyle) => Pie(List(slices), style);
 Pie[ChartStyle](slices List[Slice]) => Pie(slices, ChartStyle());
-Pie[ChartStyle](slices @concepts$Array[Slice, n @concepts$Int]) => Pie(List(slices));
 
 /// 320 by 200 logical pixels, where the constraints allow it.
 Size size(this Pie[S PlotStyle], c Constraints) => c:fit(Size(320, 200));

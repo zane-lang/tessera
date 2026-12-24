@@ -6,7 +6,7 @@ import gui;
 // Checks of several events in one frame, and of widgets that lose their input
 // during a press.
 
-gui$Input frameOf(events @concepts$Array[gui$Event, n @concepts$Int]) => gui$Input(gui$Point(0, 0), events, 0.0, 0.0);
+gui$Input frameOf(events List[gui$Event]) => gui$Input(gui$Point(0, 0), events, 0.0, 0.0);
 gui$Event press(x Int, y Int) => gui$Event.press(gui$Click(gui$Point(gui$Px(Float(x)), gui$Px(Float(y))), gui$MouseButton.left));
 gui$Event letGo(x Int, y Int) => gui$Event.release(gui$Click(gui$Point(gui$Px(Float(x)), gui$Px(Float(y))), gui$MouseButton.left));
 gui$Event dragTo(x Int, y Int) => gui$Event.motion(gui$Point(gui$Px(Float(x)), gui$Px(Float(y))));

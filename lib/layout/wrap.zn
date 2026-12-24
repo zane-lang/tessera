@@ -30,7 +30,6 @@ gui$Size measure(this Wrap, width gui$Px, sizes List[gui$Size]) {
 	}
 	return total;
 }
-gui$Size measure(this Wrap, width gui$Px, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:measure(width, List(sizes));
 
 /// One rectangle per child, in a container of the size `size`.
 List[gui$Rect] place(this Wrap, size gui$Size, sizes List[gui$Size]) {
@@ -47,7 +46,6 @@ List[gui$Rect] place(this Wrap, size gui$Size, sizes List[gui$Size]) {
 	}
 	return rects;
 }
-List[gui$Rect] place(this Wrap, size gui$Size, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:place(size, List(sizes));
 
 // The children `first` to `last` on one line, its top and its height.
 type _Line = struct {
@@ -112,7 +110,6 @@ gui$Size measure(this Masonry, sizes List[gui$Size]) {
 	}
 	return gui$Size(width, height);
 }
-gui$Size measure(this Masonry, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:measure(List(sizes));
 
 /// The width of a column in a container of the width `width`, with which a
 /// parent measures children whose height depends on their width.
@@ -146,7 +143,6 @@ List[gui$Rect] place(this Masonry, size gui$Size, sizes List[gui$Size]) {
 	}
 	return rects;
 }
-List[gui$Rect] place(this Masonry, size gui$Size, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:place(size, List(sizes));
 
 /// Children on a circle, as for the labels around a knob. The first child lies
 /// at the angle `start` and the last one at `start + sweep`, both in radians;
@@ -170,7 +166,6 @@ gui$Size measure(this Radial, sizes List[gui$Size]) {
 	}
 	return gui$Size(this.radius * 2.0 + width, this.radius * 2.0 + height);
 }
-gui$Size measure(this Radial, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:measure(List(sizes));
 
 /// One rectangle per child, whose middle lies on the circle around the middle
 /// of a container of the size `size`.
@@ -191,4 +186,3 @@ List[gui$Rect] place(this Radial, size gui$Size, sizes List[gui$Size]) {
 	}
 	return rects;
 }
-List[gui$Rect] place(this Radial, size gui$Size, sizes @concepts$Array[gui$Size, n @concepts$Int]) => this:place(size, List(sizes));
