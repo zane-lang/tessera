@@ -1,0 +1,221 @@
+package gui;
+
+import std.core$;
+
+/// One child whose size the user changes with a drag of its edges. Each of the
+/// fields `left`, `top`, `right` and `bottom` turns on the drag of one edge, and
+/// the corner between two such edges changes both lengths. A double-click on an
+/// edge or a corner restores the lengths that the widget started with.
+///
+/// The widget changes its size and not its position, which the parent sets. The
+/// program therefore turns on the edge that moves when the size changes: `right`
+/// for a panel at the left of a window, and `left` for a panel at its right.
+type Resizable[W Widget, S LineStyle] = struct {
+	content W;
+	style S;
+	// The size that the user chose. The parent's constraints may leave less, and
+	// `chosen` stays for the time when they allow it again.
+	chosen Size;
+	// The least and the largest size that the user can choose.
+	least Size;
+	most Size;
+	// The edges that the user can drag.
+	left Bool;
+	top Bool;
+	right Bool;
+	bottom Bool;
+	changed Bool;
+	_start Size;
+	_drag Draggable;
+	// Which edges the drag moves on each axis: ~1 for the left or the top edge, 1
+	// for the right or the bottom edge, and 0 for none.
+	_across Int;
+	_down Int;
+	// The size that the pointer's position gives, also past the limits.
+	_exact Size;
+}
+
+/// A child of the size `chosen`, of which no edge moves yet.
+Resizable[W, S](content W Widget, chosen Size, style S LineStyle) => init{ content; style; chosen; least = Size(32, 32); most = Size(unbounded, unbounded); left = Bool(false); top = Bool(false); right = Bool(false); bottom = Bool(false); changed = Bool(false); _start = chosen; _drag = Draggable(); _across = Int(0); _down = Int(0); _exact = chosen; }
+Resizable[W, DefaultStyle](content W Widget, chosen Size) => Resizable(content, chosen, DefaultStyle());
+
+/// The chosen size within the limits.
+Size size(this Resizable[W Widget, S LineStyle], c Constraints) => c:fit(this:_limited(this.chosen));
+
+Drawn draw(this Resizable[W Widget, S LineStyle], size Size, input Input) mut {
+	grips List[_Grip] = this:_grips(size);
+	pressed Rect = Rect(0, 0, 0, 0);
+	in(grips) {
+		(grip);
+		if(input:pressedIn(grip.rect)) {
+			pressed = grip.rect;
+			this._across = grip.across;
+			this._down = grip.down;
+		}
+	}
+	// The drag counts from the corner that stays in its place. When the left
+	// edge moves, the widget's own origin moves with it.
+	corner Point = Point(0, 0);
+	if(this._across < 0) {
+		corner.x = size.width;
+	}
+	if(this._down < 0) {
+		corner.y = size.height;
+	}
+	this._drag!update(Rect(pressed:origin() + ~corner, pressed:size()), input:within(Rect(corner, size)));
+	before Size = this.chosen;
+	this!_resize(size);
+	this.changed = ~(this.chosen.width == before.width and this.chosen.height == before.height);
+
+	inner Rect = this:_inner(size);
+	rest Input = input;
+	in(grips) {
+		(grip);
+		rest = rest:outside(grip.rect);
+	}
+	d Drawn();
+	d!add(inner, this.content!draw(inner:size(), rest:inside(inner):within(inner)));
+	line Color = this.style:line();
+	if(this.left) {
+		d!rect(Rect(0, 0, 1, size.height), line);
+	}
+	if(this.top) {
+		d!rect(Rect(0, 0, size.width, 1), line);
+	}
+	if(this.right) {
+		d!rect(Rect(size.width - 1, 0, 1, size.height), line);
+	}
+	if(this.bottom) {
+		d!rect(Rect(0, size.height - 1, size.width, 1), line);
+	}
+	in(grips) {
+		(grip);
+		d!cursor(grip.rect, _gripCursor(grip.across, grip.down));
+	}
+	if(this._drag.dragging) {
+		d!cursor(input:window(), _gripCursor(this._across, this._down));
+	}
+	return d;
+}
+
+// Changes the chosen lengths by the motion of the drag. `size` is the size
+// that shows, from which a drag starts.
+Unit _resize(this Resizable[W Widget, S LineStyle], size Size) mut {
+	if(this._drag.started) {
+		this._exact = size;
+	}
+	moved Point = this._drag.moved;
+	reset Bool = this._drag.started and this._drag.count == 2;
+	exact Size = this._exact;
+	if(~(this._across == 0)) {
+		exact.width = exact.width + moved.x * Float(this._across);
+		if(reset) {
+			exact.width = this._start.width;
+		}
+		if(reset or ~(moved.x == 0)) {
+			this.chosen.width = this:_limited(exact).width;
+		}
+	}
+	if(~(this._down == 0)) {
+		exact.height = exact.height + moved.y * Float(this._down);
+		if(reset) {
+			exact.height = this._start.height;
+		}
+		if(reset or ~(moved.y == 0)) {
+			this.chosen.height = this:_limited(exact).height;
+		}
+	}
+	this._exact = exact;
+	return Unit();
+}
+
+Size _limited(this Resizable[W Widget, S LineStyle], s Size) => Size(
+	_larger(this.least.width, _smaller(s.width, this.most.width)),
+	_larger(this.least.height, _smaller(s.height, this.most.height))
+);
+
+// The space inside the lines along the edges that the user can drag.
+Rect _inner(this Resizable[W Widget, S LineStyle], size Size) {
+	r Rect = Rect(0, 0, size);
+	if(this.left) {
+		r.x = Px(1);
+		r.width = r.width - 1;
+	}
+	if(this.top) {
+		r.y = Px(1);
+		r.height = r.height - 1;
+	}
+	if(this.right) {
+		r.width = r.width - 1;
+	}
+	if(this.bottom) {
+		r.height = r.height - 1;
+	}
+	return Rect(r:origin(), _larger(0, r.width), _larger(0, r.height));
+}
+
+// An area that takes a drag, and the edges that the drag moves.
+type _Grip = struct {
+	rect Rect;
+	across Int;
+	down Int;
+}
+
+_Grip(rect Rect, across Int, down Int) => init{ rect; across; down; }
+
+// The areas along the edges, and after them those in the corners, which lie
+// above them.
+List[_Grip] _grips(this Resizable[W Widget, S LineStyle], size Size) {
+	columns List[Int] = _sides(this.left, this.right);
+	rows List[Int] = _sides(this.top, this.bottom);
+	grips List[_Grip] = List(_Grip);
+	in(columns) {
+		(across);
+		grips!push(_Grip(Rect(_gripStart(across, size.width, 6), 0, 6, size.height), across, 0));
+	}
+	in(rows) {
+		(down);
+		grips!push(_Grip(Rect(0, _gripStart(down, size.height, 6), size.width, 6), 0, down));
+	}
+	in(columns) {
+		(across);
+		in(rows) {
+			(down);
+			corner Point = Point(_gripStart(across, size.width, 14), _gripStart(down, size.height, 14));
+			grips!push(_Grip(Rect(corner, 14, 14), across, down));
+		}
+	}
+	return grips;
+}
+
+List[Int] _sides(first Bool, last Bool) {
+	sides List[Int] = List(Int);
+	if(first) {
+		sides!push(~1);
+	}
+	if(last) {
+		sides!push(1);
+	}
+	return sides;
+}
+
+// Where an area of the length `reach` starts at the side `side` of `extent`.
+Px _gripStart(side Int, extent Px, reach Px) {
+	if(side < 0) {
+		return Px(0);
+	}
+	return extent - reach;
+}
+
+Cursor _gripCursor(across Int, down Int) {
+	if(down == 0) {
+		return Cursor.leftRight;
+	}
+	if(across == 0) {
+		return Cursor.upDown;
+	}
+	if(across == down) {
+		return Cursor.upLeftDownRight;
+	}
+	return Cursor.upRightDownLeft;
+}

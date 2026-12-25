@@ -69,7 +69,7 @@ type _Pointing = struct {
 _Pointing(rect Rect, shape Cursor) => init{ rect; shape; }
 
 /// The shape of the mouse pointer.
-type Cursor = enum [ arrow, text, cross, hand, forbidden, leftRight, upDown, allWays ];
+type Cursor = enum [ arrow, text, cross, hand, forbidden, leftRight, upDown, allWays, upLeftDownRight, upRightDownLeft ];
 
 Cursor.number Int {
 	arrow = 0;
@@ -80,6 +80,8 @@ Cursor.number Int {
 	leftRight = 5;
 	upDown = 6;
 	allWays = 7;
+	upLeftDownRight = 8;
+	upRightDownLeft = 9;
 }
 
 Bool ==(left Cursor, right Cursor) => left.number == right.number;

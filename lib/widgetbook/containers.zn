@@ -3,11 +3,14 @@ package widgetbook;
 import std.core$;
 import std.math;
 import gui$;
+import layout;
 
 /// The widgets that hold other widgets.
 type Containers = struct {
 	scroll Scroll[Text[DefaultStyle], DefaultStyle];
 	split Split[Text[DefaultStyle], Text[DefaultStyle], DefaultStyle];
+	panels Panels;
+	note Resizable[Text[DefaultStyle], DefaultStyle];
 	collapse Collapse[Text[DefaultStyle], DefaultStyle];
 	accordion Accordion[Answers, DefaultStyle];
 	group Group[Slider[DefaultStyle], DefaultStyle];
@@ -19,6 +22,8 @@ type Containers = struct {
 Containers() => init{
 	scroll = Scroll(Text("The wheel scrolls this text, and so does a drag of the bar at the right. The text is higher than its window, so the container draws a part of it.\n\nA container clips its content, so no line of the text reaches past the edge. A child that is as high as its window shows no bar, and leaves the wheel to the container around it."));
 	split = Split(Text("Drag the divider."), Text("A double-click puts it back."), 0.5);
+	panels = Panels();
+	note = _note();
 	collapse = Collapse("Collapse", Text("A press on the heading hides this text."), true);
 	accordion = Accordion(Answers{}, 1);
 	group = Group("Volume", Slider(0.6));
@@ -32,6 +37,48 @@ Pages[Cards, DefaultStyle] _cards() {
 	pages.arrows = Bool(true);
 	pages.dots = Bool(true);
 	return pages;
+}
+
+Resizable[Text[DefaultStyle], DefaultStyle] _note() {
+	note Resizable[Text[DefaultStyle], DefaultStyle] = Resizable(Text("Drag the corner."), Size(130, 50));
+	note.right = Bool(true);
+	note.bottom = Bool(true);
+	note.most = Size(unbounded, 80);
+	return note;
+}
+
+/// Two panels that the user resizes, with a text between them that takes the
+/// space they leave.
+type Panels = struct {
+	first Resizable[Text[DefaultStyle], DefaultStyle];
+	middle Text[DefaultStyle];
+	last Resizable[Text[DefaultStyle], DefaultStyle];
+}
+
+Panels() {
+	first Resizable[Text[DefaultStyle], DefaultStyle] = Resizable(Text("Drag my right edge."), Size(80, 60));
+	first.right = Bool(true);
+	last Resizable[Text[DefaultStyle], DefaultStyle] = Resizable(Text("Drag my left edge."), Size(80, 60));
+	last.left = Bool(true);
+	return init{ first; middle = Text("This text takes the space between the panels."); last; }
+}
+
+/// The whole space, or nothing on an unbounded axis.
+Size size(this Panels, c Constraints) => c:fill();
+
+/// `Flex` shrinks no child, so each panel is measured with the width that the
+/// others leave, and a drag stops there.
+Drawn draw(this Panels, size Size, input Input) mut {
+	least Px = Px(60);
+	free Px = size.width - 16 - least;
+	first Size = this.first:size(Constraints.loose(Size(free - this.last.least.width, size.height)));
+	last Size = this.last:size(Constraints.loose(Size(free - first.width, size.height)));
+	at List[Rect] = layout$Flex.row(8):layout$place(size, [layout$fixed(first), layout$grow(Size(least, 0), 1.0), layout$fixed(last)]);
+	d Drawn();
+	d!add(at[1], this.first!draw(at[1]:size(), input:within(at[1])));
+	d!add(at[2], this.middle!draw(at[2]:size(), input:within(at[2])));
+	d!add(at[3], this.last!draw(at[3]:size(), input:within(at[3])));
+	return d;
 }
 
 /// The sections of the accordion, a `gui$SectionSet`.
@@ -123,11 +170,13 @@ Drawn draw(this Containers, size Size, input Input) mut {
 	width Px = free.max.width;
 	names List[String] = List([
 		"Scroll", "Split", "Pages", "Zoom, moved with a drag and the wheel",
-		"Toolbar", "Group", "Accordion", "Collapse"
+		"Toolbar", "Group", "Accordion", "Collapse",
+		"Resizable, in a row", "Resizable, at the corner"
 	], String);
 	board Board = Board(size, names, [
 		Size(width, 110), Size(width, 80), Size(width, 110), Size(width, 120),
-		Size(width, this.toolbar:size(free).height), this.group:size(free), this.accordion:size(free), this.collapse:size(free)
+		Size(width, this.toolbar:size(free).height), this.group:size(free), this.accordion:size(free), this.collapse:size(free),
+		Size(width, 60), this.note:size(free)
 	]);
 	at List[Rect] = board.spots;
 	d Drawn = board:captions();
@@ -139,5 +188,7 @@ Drawn draw(this Containers, size Size, input Input) mut {
 	d!add(at[6], this.group!draw(at[6]:size(), input:within(at[6])));
 	d!add(at[7], this.accordion!draw(at[7]:size(), input:within(at[7])));
 	d!add(at[8], this.collapse!draw(at[8]:size(), input:within(at[8])));
+	d!add(at[9], this.panels!draw(at[9]:size(), input:within(at[9])));
+	d!add(at[10], this.note!draw(at[10]:size(), input:within(at[10])));
 	return d;
 }

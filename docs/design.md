@@ -451,7 +451,7 @@ A widget's look comes from its style, a value that the widget holds in its publi
 | `gui$RowStyle` | those of `TextStyle`, `row(state)`, the box of a row, and `popup()`, the box of a popup | `Menu`, `MenuBar`, `Toolbar`, `Collapse`, `Accordion`, `DatePicker` |
 | `gui$PanelStyle` | those of `TextStyle`, `popup()`, `note()` and `panel()`, the boxes of a popup, of a small panel and of a large one, and `dim()`, the colour over the app behind a dialog | `Popover`, `Dialog`, `Drawer`, `Tooltip`, `Toast` |
 | `gui$LinkStyle`, `gui$BadgeStyle`, `gui$GroupStyle` | those of `TextStyle`, and `link(state)`, `badge()` with `badgeInk()`, or `group()` | `Link`, `RichText`, `Breadcrumb`; `Badge`; `Group` |
-| `gui$LineStyle` | `line()`, the colour of a thin line | `Divider`, `Split`, `Reorder` |
+| `gui$LineStyle` | `line()`, the colour of a thin line | `Divider`, `Split`, `Resizable`, `Reorder` |
 
 Four kinds join others: `ListStyle` is `RowStyle and TrackStyle`, for `ListBox`, `Tree` and `Table`; `SelectStyle` is `ButtonStyle and ListStyle`; `ComboStyle` is `FieldStyle and ListStyle`; and `AreaStyle` is `FieldStyle and TrackStyle`, for `TextArea`.
 

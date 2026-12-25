@@ -47,7 +47,7 @@ The design divides the library into five packages:
 | Controls | `Button`, `Toggle`, `Checkbox`, `Radio`, `Segments`, `Slider`, `RangeSlider`, `Select`, `Combo`, `NumberField`, `TextField`, `TextArea`, `ColorPicker`, `DatePicker`, `Link`, `FileDrop`, `FileDialog` |
 | Lists | `ListBox`, `VirtualList`, `Tree`, `Table`, `Reorder` |
 | Text and display | `Text`, `RichText`, `Icon`, `Picture`, `Divider`, `Progress`, `Spinner`, `Badge`, `Breadcrumb` |
-| Containers | `Scroll`, `ScrollBar`, `Pages`, `Tabs`, `Split`, `Collapse`, `Accordion`, `Group`, `Toolbar`, `Zoom`, `Enabled`, and the decoration `Box` |
+| Containers | `Scroll`, `ScrollBar`, `Pages`, `Tabs`, `Split`, `Resizable`, `Collapse`, `Accordion`, `Group`, `Toolbar`, `Zoom`, `Enabled`, and the decoration `Box` |
 | Popups | `Popover`, `Dialog`, `Drawer`, `Tooltip`, `Toast`, `Menu`, `MenuBar` |
 | Plots | `Plot`, `ColorBar`, `Sparkline`, `Pie` |
 | Layouts | `Row`, `Column`, `Flex`, `Stack`, `Grid`, `Tracks`, `Wrap`, `Dock`, `Masonry`, `Radial`, `Inset`, `Place`, `Aspect`, `Limit` |

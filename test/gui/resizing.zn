@@ -1,0 +1,177 @@
+package test;
+
+import std.core$;
+import gui;
+import layout;
+
+// A child that fills its space and counts the presses on it.
+type Pad = struct {
+	presses Int;
+}
+
+Pad() => init{ presses = Int(0); }
+
+gui$Size size(this Pad, c gui$Constraints) => c:gui$fill();
+
+gui$Drawn draw(this Pad, size gui$Size, input gui$Input) mut {
+	r gui$Rect = gui$Rect(0, 0, size);
+	if(input:gui$pressedIn(r)) {
+		this.presses = this.presses + 1;
+	}
+	d gui$Drawn();
+	d!gui$rect(r, accent());
+	return d;
+}
+
+gui$Resizable[Pad, gui$DefaultStyle] resizable(width Int, height Int) => gui$Resizable(Pad(), gui$Size(gui$Px(Float(width)), gui$Px(Float(height))));
+
+// A panel at each side of a row, with a child between them that takes the rest.
+type Desk = struct {
+	first gui$Resizable[Pad, gui$DefaultStyle];
+	last gui$Resizable[Pad, gui$DefaultStyle];
+	at List[gui$Rect];
+}
+
+Desk() {
+	first gui$Resizable[Pad, gui$DefaultStyle] = resizable(100, 50);
+	first.right = Bool(true);
+	last gui$Resizable[Pad, gui$DefaultStyle] = resizable(100, 50);
+	last.left = Bool(true);
+	return init{ first; last; at = List(gui$Rect); }
+}
+
+gui$Size size(this Desk, c gui$Constraints) => c:gui$fill();
+
+gui$Drawn draw(this Desk, size gui$Size, input gui$Input) mut {
+	// The middle keeps 50, and the gaps take 20.
+	first gui$Size = this.first:gui$size(gui$Constraints.loose(gui$Size(size.width - 70 - this.last.least.width, size.height)));
+	last gui$Size = this.last:gui$size(gui$Constraints.loose(gui$Size(size.width - 70 - first.width, size.height)));
+	at List[gui$Rect] = layout$Flex.row(10):layout$place(size, [layout$fixed(first), layout$grow(gui$Size(50, 0), 1.0), layout$fixed(last)]);
+	this.at = at;
+	d gui$Drawn();
+	d!gui$add(at[1], this.first!gui$draw(at[1]:gui$size(), input:gui$within(at[1])));
+	d!gui$add(at[3], this.last!gui$draw(at[3]:gui$size(), input:gui$within(at[3])));
+	return d;
+}
+
+Unit resizing(this Checks) mut {
+	size gui$Size(100, 60);
+	free gui$Constraints = gui$Constraints.loose(gui$Size(400, 400));
+
+	one gui$Resizable[Pad, gui$DefaultStyle] = resizable(100, 60);
+	one!gui$draw(size, frameOf([press(98, 30), dragTo(150, 30), letGo(150, 30)]));
+	this!check(one.chosen.width == 100 and ~one.changed and one.content.presses == 1, "an edge that is off takes no drag");
+	one.right = Bool(true);
+	one!gui$draw(size, frameOf([press(98, 30), dragTo(118, 45), letGo(118, 45)]));
+	this!check(one.chosen.width == 120 and one.chosen.height == 60 and one.changed, "the right edge changes the width alone");
+	this!check(one.content.presses == 1, "a press on the edge does not reach the child");
+	one!gui$draw(gui$Size(120, 60), frameOf([dragTo(200, 30)]));
+	this!check(one.chosen.width == 120 and ~one.changed, "the size stays after the release");
+	one!gui$draw(gui$Size(120, 60), frameOf([press(50, 30), letGo(50, 30)]));
+	this!check(one.content.presses == 2, "a press inside reaches the child");
+
+	low gui$Resizable[Pad, gui$DefaultStyle] = resizable(100, 60);
+	low.bottom = Bool(true);
+	low!gui$draw(size, frameOf([press(50, 58), dragTo(70, 78), letGo(70, 78)]));
+	this!check(low.chosen.height == 80 and low.chosen.width == 100, "the bottom edge changes the height alone");
+
+	both gui$Resizable[Pad, gui$DefaultStyle] = resizable(100, 60);
+	both.right = Bool(true);
+	both.bottom = Bool(true);
+	both!gui$draw(size, frameOf([press(90, 50), dragTo(110, 80), letGo(110, 80)]));
+	this!check(both.chosen.width == 120 and both.chosen.height == 90, "the corner changes both lengths");
+	both!gui$draw(gui$Size(120, 90), frameOf([press(118, 30), dragTo(128, 50), letGo(128, 50)]));
+	this!check(both.chosen.width == 130 and both.chosen.height == 90, "an edge away from the corner changes one length");
+	twice gui$Click = gui$Click(gui$Point(125, 85), gui$MouseButton.left, 2);
+	both!gui$draw(gui$Size(130, 90), frameOf([gui$Event.press(twice), letGo(125, 85)]));
+	this!check(both.chosen.width == 100 and both.chosen.height == 60 and both.changed, "a double-click puts the first size back");
+
+	// The limits, with a pointer that goes past them and comes back.
+	both.least = gui$Size(80, 40);
+	both.most = gui$Size(150, 70);
+	both!gui$draw(size, frameOf([press(95, 55), dragTo(295, 255)]));
+	this!check(both.chosen.width == 150 and both.chosen.height == 70, "the size stops at the largest one");
+	both!gui$draw(gui$Size(150, 70), frameOf([dragTo(155, 75)]));
+	this!check(both.chosen.width == 150, "the edge waits for the pointer to come back");
+	both!gui$draw(gui$Size(150, 70), frameOf([dragTo(135, 60)]));
+	this!check(both.chosen.width == 140 and both.chosen.height == 65, "the edge follows the pointer again");
+	both!gui$draw(gui$Size(140, 65), frameOf([dragTo(~100, ~100), letGo(~100, ~100)]));
+	this!check(both.chosen.width == 80 and both.chosen.height == 40, "the size stops at the least one");
+
+	// The parent leaves less than the chosen size for a while.
+	kept gui$Resizable[Pad, gui$DefaultStyle] = resizable(100, 60);
+	kept.right = Bool(true);
+	tight gui$Size = kept:gui$size(gui$Constraints.loose(gui$Size(70, 400)));
+	kept!gui$draw(tight, frameOf([press(68, 30), letGo(68, 30)]));
+	this!check(tight.width == 70 and kept:gui$size(free).width == 100, "the chosen size comes back with the space, also after a click");
+
+	// The left edge moves the widget's origin, so the pointer stands still in
+	// the widget's coordinates while both move at the same speed.
+	back gui$Resizable[Pad, gui$DefaultStyle] = resizable(100, 60);
+	back.left = Bool(true);
+	back.top = Bool(true);
+	back!gui$draw(size, frameOf([press(2, 40), dragTo(~8, 40)]));
+	this!check(back.chosen.width == 110 and back.chosen.height == 60, "the left edge grows to the left");
+	back!gui$draw(gui$Size(110, 60), frameOf(List(gui$Event)));
+	this!check(back.chosen.width == 110, "a pointer at rest changes nothing");
+	back!gui$draw(gui$Size(110, 60), frameOf([dragTo(~8, 40)]));
+	this!check(back.chosen.width == 120, "the left edge follows a steady pointer");
+	back!gui$draw(gui$Size(120, 60), frameOf([letGo(2, 40)]));
+	back!gui$draw(gui$Size(120, 60), frameOf([press(5, 5), dragTo(15, ~5), letGo(15, ~5)]));
+	this!check(back.chosen.width == 110 and back.chosen.height == 70, "the top left corner moves away from the bottom right one");
+
+	this!gripCursors();
+	this!resizedRow();
+
+	scene gui$Size(120, 80);
+	edged gui$Resizable[Pad, gui$DefaultStyle] = resizable(100, 60);
+	edged.right = Bool(true);
+	edged.bottom = Bool(true);
+	d gui$Drawn = backdrop(scene);
+	d!gui$add(gui$Rect(10, 10, size), edged!gui$draw(size, idle()));
+	this!golden("resizable", render(d, scene));
+	return Unit();
+}
+
+// The pointer's shape at (x, y) over a widget with the edges that `r` turns on.
+gui$Cursor shapeAt(r gui$Resizable[Pad, gui$DefaultStyle], x Int, y Int) {
+	size gui$Size(100, 60);
+	session gui$Session();
+	input gui$Input = session!gui$input([dragTo(x, y)], size, 0.0);
+	copy gui$Resizable[Pad, gui$DefaultStyle] = r;
+	return session!gui$shown(copy!gui$draw(size, input)).cursor;
+}
+
+Unit gripCursors(this Checks) mut {
+	r gui$Resizable[Pad, gui$DefaultStyle] = resizable(100, 60);
+	r.left = Bool(true);
+	r.right = Bool(true);
+	r.top = Bool(true);
+	r.bottom = Bool(true);
+	this!check(shapeAt(r, 2, 30) == gui$Cursor.leftRight and shapeAt(r, 98, 30) == gui$Cursor.leftRight, "the left and right edges show their pointer");
+	this!check(shapeAt(r, 50, 2) == gui$Cursor.upDown and shapeAt(r, 50, 58) == gui$Cursor.upDown, "the top and bottom edges show their pointer");
+	this!check(shapeAt(r, 2, 2) == gui$Cursor.upLeftDownRight and shapeAt(r, 98, 58) == gui$Cursor.upLeftDownRight, "two corners show the falling diagonal");
+	this!check(shapeAt(r, 98, 2) == gui$Cursor.upRightDownLeft and shapeAt(r, 2, 58) == gui$Cursor.upRightDownLeft, "two corners show the rising diagonal");
+	this!check(shapeAt(r, 50, 30) == gui$Cursor.arrow, "the middle keeps the arrow");
+	return Unit();
+}
+
+Unit resizedRow(this Checks) mut {
+	size gui$Size(400, 50);
+	desk Desk();
+	desk!draw(size, idle());
+	this!check(desk.at[2].x == 110 and desk.at[2].width == 180, "the middle takes the space between the panels");
+	desk!draw(size, frameOf([press(98, 20), dragTo(128, 20)]));
+	desk!draw(size, idle());
+	this!check(desk.at[1].width == 130 and desk.at[2].x == 140 and desk.at[2].width == 150 and desk.at[3].x == 300, "the row follows a panel in the next frame");
+	desk!draw(size, frameOf([dragTo(398, 20), letGo(398, 20)]));
+	desk!draw(size, idle());
+	this!check(desk.at[2].width == 50 and desk.at[3].x + desk.at[3].width == 400, "a panel stops where the others need the space");
+	desk = Desk();
+	desk!draw(size, frameOf([press(302, 20), dragTo(282, 20)]));
+	desk!draw(size, frameOf([dragTo(262, 20)]));
+	desk!draw(size, frameOf([dragTo(242, 20), letGo(242, 20)]));
+	desk!draw(size, idle());
+	this!check(desk.at[3].x == 240 and desk.at[3].width == 160, "the left edge of the right panel stays under the pointer");
+	return Unit();
+}
