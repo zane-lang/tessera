@@ -28,6 +28,7 @@ Unit?@primitives$String main(console @capabilities$Console, files @capabilities$
 	checks!displays();
 	checks!controls();
 	checks!containers();
+	checks!resizing();
 	checks!overlays();
 	checks!choices();
 	checks!editing();

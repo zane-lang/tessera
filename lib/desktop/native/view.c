@@ -239,7 +239,8 @@ void tessera_view_poll(tessera_view *v) {
 void tessera_view_respond(tessera_view *v, int32_t cursor, bool copied, zane_bytes text, bool paste) {
   /* The numbers of `Cursor`. */
   static const PuglCursor shapes[] = {PUGL_CURSOR_ARROW, PUGL_CURSOR_CARET,      PUGL_CURSOR_CROSSHAIR, PUGL_CURSOR_HAND,
-                                      PUGL_CURSOR_NO,    PUGL_CURSOR_LEFT_RIGHT, PUGL_CURSOR_UP_DOWN,   PUGL_CURSOR_ALL_SCROLL};
+                                      PUGL_CURSOR_NO,    PUGL_CURSOR_LEFT_RIGHT, PUGL_CURSOR_UP_DOWN,   PUGL_CURSOR_ALL_SCROLL,
+                                      PUGL_CURSOR_UP_LEFT_DOWN_RIGHT, PUGL_CURSOR_UP_RIGHT_DOWN_LEFT};
   if (v->view == NULL) return;
   if (cursor != v->cursor && cursor >= 0 && (size_t)cursor < sizeof shapes / sizeof *shapes) {
     puglSetCursor(v->view, shapes[cursor]);

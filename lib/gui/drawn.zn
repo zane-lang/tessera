@@ -64,12 +64,14 @@ _Over(child _Child, modal Bool, opened Float) => init{ child; modal; opened; }
 type _Pointing = struct {
 	rect Rect;
 	shape Cursor;
+	// Whether the shape holds everywhere, during a drag.
+	held Bool;
 }
 
-_Pointing(rect Rect, shape Cursor) => init{ rect; shape; }
+_Pointing(rect Rect, shape Cursor, held Bool) => init{ rect; shape; held; }
 
 /// The shape of the mouse pointer.
-type Cursor = enum [ arrow, text, cross, hand, forbidden, leftRight, upDown, allWays ];
+type Cursor = enum [ arrow, text, cross, hand, forbidden, leftRight, upDown, allWays, upLeftDownRight, upRightDownLeft ];
 
 Cursor.number Int {
 	arrow = 0;
@@ -80,6 +82,8 @@ Cursor.number Int {
 	leftRight = 5;
 	upDown = 6;
 	allWays = 7;
+	upLeftDownRight = 8;
+	upRightDownLeft = 9;
 }
 
 Bool ==(left Cursor, right Cursor) => left.number == right.number;
@@ -458,7 +462,14 @@ Unit _over(this Drawn, r Rect, child Drawn, modal Bool, opacity Float, opened Fl
 /// wins over its parent's when the parent sets its own before it adds the
 /// child.
 Unit cursor(this Drawn, r Rect, shape Cursor) mut {
-	this._items!push(_Item.pointing(_Pointing(r, shape)));
+	this._items!push(_Item.pointing(_Pointing(r, shape, false)));
+	return Unit();
+}
+
+/// Gives the pointer the shape `shape` wherever it is, also outside the widget
+/// and over other widgets. A widget calls it in each frame of a drag.
+Unit cursor(this Drawn, shape Cursor) mut {
+	this._items!push(_Item.pointing(_Pointing(Rect(0, 0, 0, 0), shape, true)));
 	return Unit();
 }
 

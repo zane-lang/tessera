@@ -399,7 +399,7 @@ Drawn _headings(this Table[C CellSet, S ListStyle], size Size, input Input) mut 
 		this._sizing = Int(0);
 	}
 	if(0 < this._sizing) {
-		d!cursor(input:window(), Cursor.leftRight);
+		d!cursor(Cursor.leftRight);
 	}
 	return d;
 }
@@ -504,7 +504,7 @@ Drawn draw(this Reorder[P RowSet, S LineStyle], size Size, input Input) mut {
 		r Rect = Rect(0, height * Float(row - 1) + by, size.width, height);
 		d!add(r, held, 0.8);
 		d!rect(Rect(0, y - 1, size.width, 2), this.style:line());
-		d!cursor(input:window(), Cursor.upDown);
+		d!cursor(Cursor.upDown);
 	}
 	return d;
 }
