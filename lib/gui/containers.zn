@@ -231,7 +231,7 @@ Drawn draw(this Split[A Widget, B Widget, S LineStyle], size Size, input Input) 
 	d!rect(line, this.style:line());
 	d!cursor(bar, shape);
 	if(this._drag.dragging) {
-		d!cursor(input:window(), shape);
+		d!cursor(shape);
 	}
 	return d;
 }

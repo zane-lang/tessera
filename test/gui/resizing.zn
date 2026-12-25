@@ -153,6 +153,30 @@ Unit gripCursors(this Checks) mut {
 	this!check(shapeAt(r, 2, 2) == gui$Cursor.upLeftDownRight and shapeAt(r, 98, 58) == gui$Cursor.upLeftDownRight, "two corners show the falling diagonal");
 	this!check(shapeAt(r, 98, 2) == gui$Cursor.upRightDownLeft and shapeAt(r, 2, 58) == gui$Cursor.upRightDownLeft, "two corners show the rising diagonal");
 	this!check(shapeAt(r, 50, 30) == gui$Cursor.arrow, "the middle keeps the arrow");
+
+	// A drag past the widget's largest size, over a sibling with its own shape.
+	size gui$Size(300, 60);
+	place gui$Rect(0, 0, 100, 60);
+	dragged gui$Resizable[Pad, gui$DefaultStyle] = resizable(100, 60);
+	dragged.right = Bool(true);
+	dragged.most = gui$Size(100, 60);
+	session gui$Session();
+	d gui$Drawn();
+	d!gui$add(place, dragged!gui$draw(gui$Size(100, 60), session!gui$input([dragTo(98, 30), press(98, 30), dragTo(200, 30)], size, 0.0)));
+	d!gui$cursor(gui$Rect(100, 0, 200, 60), gui$Cursor.text);
+	this!check(session!gui$shown(d).cursor == gui$Cursor.leftRight, "a drag keeps its pointer outside the widget");
+	d = gui$Drawn();
+	d!gui$add(place, dragged!gui$draw(gui$Size(100, 60), session!gui$input([letGo(200, 30)], size, 0.0)));
+	d!gui$cursor(gui$Rect(100, 0, 200, 60), gui$Cursor.text);
+	this!check(session!gui$shown(d).cursor == gui$Cursor.text, "the release gives the pointer back");
+
+	// A widget smaller than its corner takes no press beside it.
+	small gui$Resizable[Pad, gui$DefaultStyle] = resizable(4, 4);
+	small.right = Bool(true);
+	small.bottom = Bool(true);
+	small.least = gui$Size(0, 0);
+	small!gui$draw(gui$Size(4, 4), frameOf([press(~2, 2), dragTo(20, 20), letGo(20, 20)]));
+	this!check(small.chosen.width == 4 and small.chosen.height == 4, "a press beside a small widget starts no drag");
 	return Unit();
 }
 

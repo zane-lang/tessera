@@ -131,6 +131,9 @@ Requests shown(this Session, d Drawn) mut {
 	found _Survey(this._pointer);
 	found!_walk(d, _Place.window(1.0));
 	found!_popupsFrom(1);
+	if(found.dragged) {
+		found.asked.cursor = found.shape;
+	}
 	popups List[_Popup] = List(_Popup);
 	in(found.popups) {
 		(popup);
@@ -206,9 +209,12 @@ type _Survey = struct {
 	pointer Point;
 	popups List[_Placed];
 	asked Requests;
+	// Whether a widget holds the pointer in a drag, and the shape it gives it.
+	dragged Bool;
+	shape Cursor;
 }
 
-_Survey(pointer Point) => init{ pointer; popups = List(_Placed); asked = Requests(); }
+_Survey(pointer Point) => init{ pointer; popups = List(_Placed); asked = Requests(); dragged = Bool(false); shape = Cursor.arrow; }
 
 Unit _walk(this _Survey, d Drawn, at _Place) mut {
 	in(d._items) {
@@ -223,6 +229,11 @@ Unit _walk(this _Survey, d Drawn, at _Place) mut {
 				return Unit();
 			}
 			p pointing {
+				if(p.held) {
+					this.dragged = Bool(true);
+					this.shape = p.shape;
+					return Unit();
+				}
 				local Point = (this.pointer + ~Point(Px(at.x), Px(at.y))) / at.scale;
 				if(p.rect:contains(local) and at:_shows(this.pointer)) {
 					this.asked.cursor = p.shape;

@@ -93,7 +93,7 @@ Drawn draw(this Resizable[W Widget, S LineStyle], size Size, input Input) mut {
 		d!cursor(grip.rect, _gripCursor(grip.across, grip.down));
 	}
 	if(this._drag.dragging) {
-		d!cursor(input:window(), _gripCursor(this._across, this._down));
+		d!cursor(_gripCursor(this._across, this._down));
 	}
 	return d;
 }
@@ -171,18 +171,18 @@ List[_Grip] _grips(this Resizable[W Widget, S LineStyle], size Size) {
 	grips List[_Grip] = List(_Grip);
 	in(columns) {
 		(across);
-		grips!push(_Grip(Rect(_gripStart(across, size.width, 6), 0, 6, size.height), across, 0));
+		grips!push(_Grip(Rect(_gripStart(across, size.width, 6), 0, _smaller(6, size.width), size.height), across, 0));
 	}
 	in(rows) {
 		(down);
-		grips!push(_Grip(Rect(0, _gripStart(down, size.height, 6), size.width, 6), 0, down));
+		grips!push(_Grip(Rect(0, _gripStart(down, size.height, 6), size.width, _smaller(6, size.height)), 0, down));
 	}
 	in(columns) {
 		(across);
 		in(rows) {
 			(down);
 			corner Point = Point(_gripStart(across, size.width, 14), _gripStart(down, size.height, 14));
-			grips!push(_Grip(Rect(corner, 14, 14), across, down));
+			grips!push(_Grip(Rect(corner, _smaller(14, size.width), _smaller(14, size.height)), across, down));
 		}
 	}
 	return grips;
@@ -204,7 +204,7 @@ Px _gripStart(side Int, extent Px, reach Px) {
 	if(side < 0) {
 		return Px(0);
 	}
-	return extent - reach;
+	return _larger(0, extent - reach);
 }
 
 Cursor _gripCursor(across Int, down Int) {

@@ -306,6 +306,7 @@ A widget sends the runner a request through its drawing, the only output of `dra
 | Command | Request |
 | --- | --- |
 | `d!cursor(r, shape)` | the pointer's shape while it is over `r`, such as `gui$Cursor.text`; the last command in the drawing that covers the pointer wins |
+| `d!cursor(shape)` | the pointer's shape everywhere in the window, for a widget that the user drags |
 | `d!copy(text)` | the clipboard holds `text` |
 | `d!paste()` | the clipboard's text arrives in a later frame, as the event `paste` |
 | `d!askForFiles(query)` | the system's file dialog opens, and its answer arrives in a later frame, as the event `picked` (§5.8) |
