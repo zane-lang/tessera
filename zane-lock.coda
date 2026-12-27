@@ -2,5 +2,5 @@ zane-commit 08ca35783d34c5397dd4fa73ca593022460c97af
 
 resolutions [
     key  url                               commit
-    std  https://github.com/zane-lang/std  fe7530f96d34bf4bfbeaa9f53b7aaa18a1cb9896
+    std  https://github.com/zane-lang/std  f4481498d98a2b0bbddc6b580119589d168b85b5
 ]
