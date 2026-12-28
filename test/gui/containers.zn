@@ -134,6 +134,12 @@ Unit containers(this Checks) mut {
 	stacked!gui$draw(tall, clickFrame(gui$Point(20, 91), true));
 	this!check(stacked.second.pressed == 1 and stacked.first.pressed == 0, "the second child of a split along y lies below the first");
 
+	sideways gui$ScrollBar[gui$DefaultStyle] = gui$ScrollBar(gui$Axis.x);
+	this!check(sameSize(sideways:gui$size(gui$Constraints.loose(gui$Size(100, 60))), gui$Size(100, 10)), "a scroll bar along x is as wide as its space");
+	sideways!gui$measure(100, 200);
+	sideways!gui$draw(gui$Size(100, 10), dragFrame(gui$Point(20, 5), gui$Point(45, 5)));
+	this!check(sideways.offset == 50, "a drag along x moves a scroll bar along x");
+
 	tabs gui$Tabs[gui$DefaultStyle] = gui$Tabs(["Main", "Envelope", "FX"], 2);
 	ts gui$Size = tabs:gui$size(gui$Constraints.loose(size));
 	d = put(d, 8, 204, ts, tabs!gui$draw(ts, idle()));

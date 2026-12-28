@@ -204,7 +204,7 @@ type Constraints = struct { min Size; max Size; }
 | `Divider` | the line | `x` |
 | `layout$Flex` | the children | `Flex.row` is `x`, `Flex.column` is `y` |
 
-For example, `gui$Split(list, details, 0.5, gui$Axis.y)` puts `details` below `list`.
+For example, `gui$Split(list, details, 0.5, gui$Axis.y)` puts `details` below `list`. A `Divider` between two such areas runs across the direction in which they follow each other, so it takes `gui$Axis.x`, and a `Divider` in a row takes `gui$Axis.y`.
 
 `gui$Rect` offers `size`, `origin`, `contains(p gui$Point)` and `inset(by Px)`. `gui$Constraints` offers:
 
