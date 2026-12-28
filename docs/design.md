@@ -366,7 +366,7 @@ Drawn draw(this Lamp, size Size, input Input) mut {
 
 `d!follow(glide)` requests the next frame while the value moves. The two calls are separate because a `mut` method writes its subject alone ([`effects.md`](https://github.com/zane-lang/spec/blob/main/spec/effects.md) §4.2). `Pages`, `Collapse`, `Accordion`, `Dialog` and `Drawer` use a `Glide`.
 
-`gui$Transition` is a number that moves to each new goal in a set time, along an **easing function**. A `Glide` needs more time for a longer way, and a `Transition` takes the same time for every way. A widget uses both in the same manner:
+`gui$Transition` is a number that moves to each new goal in a set time, along an **easing function**. A `Glide` takes twice the time for twice the distance, and a `Transition` takes the same time for every distance. A widget uses both in the same manner:
 
 ```zane
 type Meter = struct {
@@ -401,7 +401,7 @@ These widgets of `gui` move when their state changes, whether the user or the pr
 | Widget | Move | Seconds |
 | --- | --- | --- |
 | `Toggle`, `Checkbox`, `Radio` | the thumb slides, the mark fades and the dot grows | 0.15 |
-| `Tabs`, `Segments` | the box of the chosen caption slides to the next one | 0.2 |
+| `Tabs`, `Segments` | the box behind the chosen caption slides to the newly chosen caption | 0.2 |
 | `Button`, `Select`, the thumb of a `ScrollBar` | the look under the pointer fades in and out; a press shows at once | 0.1 |
 | `Enabled` | the child fades between faint and full | 0.15 |
 | `Progress` | the bar grows or shrinks to `value` | 0.3 |
