@@ -12,7 +12,8 @@ type ScrollBar[S TrackStyle] = struct {
 	// The visible length of the content, and its whole length.
 	view Px;
 	content Px;
-	vertical Bool;
+	// The direction in which the thumb moves.
+	axis Axis;
 	style S;
 	_drag Draggable;
 	_exact Px;
@@ -23,8 +24,9 @@ type ScrollBar[S TrackStyle] = struct {
 	_to Px;
 }
 
-ScrollBar[S](style S TrackStyle, vertical Bool) => init{ offset = Px(0); view = Px(0); content = Px(0); vertical; style; _drag = Draggable(); _exact = Px(0); _waits = Bool(false); _from = Px(0); _to = Px(0); }
-ScrollBar[DefaultStyle]() => ScrollBar(DefaultStyle(), true);
+ScrollBar[S](axis Axis, style S TrackStyle) => init{ offset = Px(0); view = Px(0); content = Px(0); axis; style; _drag = Draggable(); _exact = Px(0); _waits = Bool(false); _from = Px(0); _to = Px(0); }
+ScrollBar[DefaultStyle]() => ScrollBar(Axis.y);
+ScrollBar[DefaultStyle](axis Axis) => ScrollBar(axis, DefaultStyle());
 
 /// Whether the content's length exceeds the view's.
 Bool overflows(this ScrollBar[S TrackStyle]) => this.view < this.content;
@@ -70,7 +72,7 @@ Unit reveal(this ScrollBar[S TrackStyle], from Px, to Px) mut {
 
 /// 10 logical pixels wide, and as long as the space.
 Size size(this ScrollBar[S TrackStyle], c Constraints) {
-	if(this.vertical) {
+	if(this.axis == Axis.y) {
 		return c:fit(Size(10, c:fill().height));
 	}
 	return c:fit(Size(c:fill().width, 10));
@@ -88,7 +90,7 @@ Drawn draw(this ScrollBar[S TrackStyle], size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
 	extent Px = size.width;
 	across Px = size.height;
-	if(this.vertical) {
+	if(this.axis == Axis.y) {
 		extent = size.height;
 		across = size.width;
 	}
@@ -98,7 +100,7 @@ Drawn draw(this ScrollBar[S TrackStyle], size Size, input Input) mut {
 	this._drag!update(r, input);
 	at Px = this._drag.at.x - this._drag.moved.x;
 	moved Px = this._drag.moved.x;
-	if(this.vertical) {
+	if(this.axis == Axis.y) {
 		at = this._drag.at.y - this._drag.moved.y;
 		moved = this._drag.moved.y;
 	}
@@ -123,7 +125,7 @@ Drawn draw(this ScrollBar[S TrackStyle], size Size, input Input) mut {
 	state State{ hovered = input:over(r); held = this._drag.dragging; }
 	width Px = _larger(0, across - 4);
 	shown Rect = Rect(start, 2, thumb, width);
-	if(this.vertical) {
+	if(this.axis == Axis.y) {
 		shown = Rect(2, start, width, thumb);
 	}
 	opacity Float(0.45);
@@ -146,7 +148,7 @@ type Scroll[W Widget, S TrackStyle] = struct {
 }
 
 /// A window that scrolls up and down, whose child is as wide as the window.
-Scroll[W, S](content W Widget, style S TrackStyle) => init{ content; horizontal = Bool(false); vertical = Bool(true); _across = ScrollBar(style, false); _down = ScrollBar(style, true); }
+Scroll[W, S](content W Widget, style S TrackStyle) => init{ content; horizontal = Bool(false); vertical = Bool(true); _across = ScrollBar(Axis.x, style); _down = ScrollBar(Axis.y, style); }
 Scroll[W, DefaultStyle](content W Widget) => Scroll(content, DefaultStyle());
 
 /// How far the child has scrolled.
@@ -230,7 +232,7 @@ type VirtualList[P RowSet, S TrackStyle] = struct {
 	bar ScrollBar[S];
 }
 
-VirtualList[P, S](rows P RowSet, rowHeight Px, style S TrackStyle) => init{ rows; rowHeight; bar = ScrollBar(style, true); }
+VirtualList[P, S](rows P RowSet, rowHeight Px, style S TrackStyle) => init{ rows; rowHeight; bar = ScrollBar(Axis.y, style); }
 VirtualList[P, DefaultStyle](rows P RowSet, rowHeight Px) => VirtualList(rows, rowHeight, DefaultStyle());
 
 /// Scrolls by the least distance that shows the row number `row`.

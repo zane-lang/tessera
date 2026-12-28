@@ -47,6 +47,10 @@ Unit displays(this Checks) mut {
 
 	line gui$Divider[gui$DefaultStyle] = gui$Divider();
 	d = put(d, 8, 124, gui$Size(244, 9), line!gui$draw(gui$Size(244, 9), idle()));
+	room = gui$Constraints.loose(gui$Size(50, 40));
+	this!check(sameSize(line:gui$size(room), gui$Size(50, 1)), "a divider runs along x");
+	upright gui$Divider[gui$DefaultStyle] = gui$Divider(gui$Axis.y);
+	this!check(sameSize(upright:gui$size(room), gui$Size(1, 40)), "a divider along y is as tall as its space");
 	half gui$Progress[gui$DefaultStyle] = gui$Progress(0.4);
 	d = put(d, 8, 140, gui$Size(110, 6), half!gui$draw(gui$Size(110, 6), idle()));
 	half.known = Bool(false);

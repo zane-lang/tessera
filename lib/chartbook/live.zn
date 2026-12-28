@@ -34,7 +34,7 @@ Plot[ChartStyle] _signal() {
 	plot Plot[ChartStyle] = Plot([_recent(values):named("signal")]);
 	plot.title = String("Signal");
 	plot.x.recent = Float(10);
-	plot.y = Axis.linear("volts", Range(~2.0, 2.0));
+	plot.y = PlotAxis.linear("volts", Range(~2.0, 2.0));
 	return plot;
 }
 
@@ -42,9 +42,9 @@ Plot[ChartStyle] _load() {
 	values List[Float] = table(_visible, Float(i Float) => _loadAt(i));
 	plot Plot[ChartStyle] = Plot([_recent(values):named("load"):filledTo(0.0)]);
 	plot.title = String("Load");
-	plot.x = Axis.linear("time (s)");
+	plot.x = PlotAxis.linear("time (s)");
 	plot.x.recent = Float(10);
-	plot.y = Axis.linear("percent", Range(0.0, 100.0));
+	plot.y = PlotAxis.linear("percent", Range(0.0, 100.0));
 	plot.annotations = List([Annotation.rows(Range(80.0, 100.0), "too high")]);
 	return plot;
 }

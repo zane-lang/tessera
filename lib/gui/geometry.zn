@@ -68,6 +68,18 @@ Point /(left Point, right Float) => Point(left.x / right, left.y / right);
 Point *(left Point, right @concepts$Float) => left * Float(right);
 Point /(left Point, right @concepts$Float) => left / Float(right);
 
+/// One of the two directions of the screen: `x` from left to right, or `y` from
+/// top to bottom. A widget's or a layout's `axis` is the direction in which its
+/// content runs.
+type Axis = enum [ x, y ];
+
+Axis._number Int {
+	x = 1;
+	y = 2;
+}
+
+Bool ==(left Axis, right Axis) => left._number == right._number;
+
 /// A side of a rectangle.
 type Edge = enum [ left, top, right, bottom ];
 

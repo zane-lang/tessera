@@ -53,10 +53,10 @@ Bool ==(left _Mode, right _Mode) => left.number == right.number;
 /// `right.range`.
 type Plot[S PlotStyle] = struct {
 	title String;
-	x Axis;
-	y Axis;
+	x PlotAxis;
+	y PlotAxis;
 	// The y-axis of the series whose `right` is true. It shows while there is one.
-	right Axis;
+	right PlotAxis;
 	series List[Series];
 	annotations List[Annotation];
 	// Whether two or more named series show their names above the plot area.
@@ -112,9 +112,9 @@ _Name(number Int, rect Rect) => init{ number; rect; }
 
 Plot[S](series List[Series], style S PlotStyle) => init{
 	title = String("");
-	x = Axis.linear("");
-	y = Axis.linear("");
-	right = Axis.linear("");
+	x = PlotAxis.linear("");
+	y = PlotAxis.linear("");
+	right = PlotAxis.linear("");
 	series;
 	annotations = List(Annotation);
 	legend = Bool(true);
@@ -188,7 +188,7 @@ String png(this Plot[S PlotStyle], size Size, scale Float, renderer CpuRenderer)
 	return renderer:render(drawn, size, scale):png();
 }
 
-Axis _axisOf(this Plot[S PlotStyle], onRight Bool) {
+PlotAxis _axisOf(this Plot[S PlotStyle], onRight Bool) {
 	if(onRight) {
 		return this.right;
 	}
@@ -232,7 +232,7 @@ Drawn draw(this Plot[S PlotStyle], size Size, input Input) mut {
 	}
 	loop(this.series:size()) {
 		(i);
-		axis Axis = this:_axisOf(this.series[i].right);
+		axis PlotAxis = this:_axisOf(this.series[i].right);
 		this.series[i]!_layOut(this.x, axis, field:size());
 	}
 	d!add(Rect(0, 0, size), this:_axes(sides, inner));
@@ -308,7 +308,7 @@ Bool _stands(this Plot[S PlotStyle], onRight Bool) {
 }
 
 // Puts the end of the range at 0 when the data ends there and stands on it.
-Unit _ground(this Axis, data Range, stands Bool) mut {
+Unit _ground(this PlotAxis, data Range, stands Bool) mut {
 	if(~this.fits or ~stands or this:_positive()) {
 		return Unit();
 	}
@@ -609,7 +609,7 @@ Drawn _content(this Plot[S PlotStyle], size Size) {
 	loop(this.series:size()) {
 		(i);
 		guard(~this.series[i].shown);
-		y Axis = this:_axisOf(this.series[i].right);
+		y PlotAxis = this:_axisOf(this.series[i].right);
 		color Color = this:_colorOf(i);
 		dense Bool = this.series[i]:_isDense(this.x, size) and ~this.stacked;
 		if(~(this.series[i]._kind == _Kind.bars) or dense) {
@@ -683,7 +683,7 @@ Float _orElse(v Float, other Float) {
 }
 
 // The coloured range of an annotation.
-Unit _ground(this Drawn, a Annotation, x Axis, y Axis, size Size, color Color) mut {
+Unit _ground(this Drawn, a Annotation, x PlotAxis, y PlotAxis, size Size, color Color) mut {
 	if(~(a.at == a.at) or ~(a.to == a.to)) {
 		return Unit();
 	}
@@ -704,7 +704,7 @@ Unit _ground(this Drawn, a Annotation, x Axis, y Axis, size Size, color Color) m
 }
 
 // The line or the dot of an annotation.
-Unit _line(this Drawn, a Annotation, x Axis, y Axis, size Size, color Color) mut {
+Unit _line(this Drawn, a Annotation, x PlotAxis, y PlotAxis, size Size, color Color) mut {
 	at Point = _place(x, y, size, a.at, a.to);
 	from Point = Point(at.x, 0);
 	to Point = Point(at.x, size.height);
@@ -727,7 +727,7 @@ Unit _line(this Drawn, a Annotation, x Axis, y Axis, size Size, color Color) mut
 }
 
 // The text of an annotation.
-Unit _label(this Drawn, a Annotation, style S PlotStyle, x Axis, y Axis, size Size, color Color) mut {
+Unit _label(this Drawn, a Annotation, style S PlotStyle, x PlotAxis, y PlotAxis, size Size, color Color) mut {
 	if(a.text:isEmpty()) {
 		return Unit();
 	}

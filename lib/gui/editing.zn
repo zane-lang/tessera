@@ -369,7 +369,7 @@ type TextArea[S AreaStyle] = struct {
 	_column Px;
 }
 
-TextArea[S](text String, style S AreaStyle) => init{ text; style; focused = Bool(false); _edit = _Editor(text, true); _bar = ScrollBar(style, true); _column = Px(~1.0); }
+TextArea[S](text String, style S AreaStyle) => init{ text; style; focused = Bool(false); _edit = _Editor(text, true); _bar = ScrollBar(Axis.y, style); _column = Px(~1.0); }
 TextArea[DefaultStyle](text String) => TextArea(text, DefaultStyle());
 
 /// The cursor's position, a byte offset into the text.

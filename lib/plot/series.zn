@@ -719,7 +719,7 @@ Range _extentY(this Series, positive Bool) {
 }
 
 // Calls the function for the range of `axis` at `columns` pixel columns.
-Unit _sample(this Series, axis Axis, columns Int) mut {
+Unit _sample(this Series, axis PlotAxis, columns Int) mut {
 	key List[Float] = List([axis.range.from, axis.range.to, Float(columns), Float(this._version)]);
 	if(_same(this._sampled, key)) {
 		return Unit();
@@ -834,7 +834,7 @@ Int _before(this Series, x Float) {
 
 // The numbers of the points from the last point before the range of `axis` to
 // the first point after it.
-List[Int] _span(this Series, axis Axis) {
+List[Int] _span(this Series, axis PlotAxis) {
 	if(~this:_isOrdered()) {
 		return List([Int(1), this:count()]);
 	}
@@ -843,12 +843,12 @@ List[Int] _span(this Series, axis Axis) {
 }
 
 // Where the point `(x, y)` lies in a plot area of `size`.
-Point _place(x Axis, y Axis, size Size, atX Float, atY Float) =>
+Point _place(x PlotAxis, y PlotAxis, size Size, atX Float, atY Float) =>
 	Point(size.width * x:position(atX), size.height * (1.0 - y:position(atY)));
 
 // The y coordinate of `value` for the end of a bar or an area. A logarithmic axis
 // has no place for 0, so the end lies at the bottom.
-Float _floorOf(y Axis, size Size, value Float) {
+Float _floorOf(y PlotAxis, size Size, value Float) {
 	at Float = size.height.value * (1.0 - y:position(value));
 	if(_finite(at)) {
 		return at;
@@ -857,7 +857,7 @@ Float _floorOf(y Axis, size Size, value Float) {
 }
 
 // Lays out the lines, areas and markers of the series, once for each view.
-Unit _layOut(this Series, x Axis, y Axis, size Size) mut {
+Unit _layOut(this Series, x PlotAxis, y PlotAxis, size Size) mut {
 	key List[Float] = List([Float(this._version), x.range.from, x.range.to, y.range.from, y.range.to, size.width.value, size.height.value, _flag(this.steps), _flag(this.filled), this.baseline, Float(this.marker.number), this.width.value, _flag(this.line)]);
 	if(_same(this._drawing.key, key)) {
 		return Unit();
@@ -907,7 +907,7 @@ Unit _layOut(this Series, x Axis, y Axis, size Size) mut {
 	return Unit();
 }
 
-Float _heightOf(y Axis, size Size, value Float) => size.height.value * (1.0 - y:position(value));
+Float _heightOf(y PlotAxis, size Size, value Float) => size.height.value * (1.0 - y:position(value));
 
 Float _flag(v Bool) {
 	if(v) {
@@ -917,7 +917,7 @@ Float _flag(v Bool) {
 }
 
 // Whether the bars in view are narrower than half a pixel. They then draw as an area.
-Bool _isDense(this Series, x Axis, size Size) {
+Bool _isDense(this Series, x PlotAxis, size Size) {
 	if(~(this._kind == _Kind.bars) or ~this:_isOrdered()) {
 		return Bool(false);
 	}
@@ -928,7 +928,7 @@ Bool _isDense(this Series, x Axis, size Size) {
 // The points in view in pixels. Of an ordered series with more points than three for
 // each pixel column, a column keeps its first, lowest, highest and last point, in
 // their order, which draw the same pixels as all of them.
-List[Point] _reduced(this Series, x Axis, y Axis, size Size) {
+List[Point] _reduced(this Series, x PlotAxis, y PlotAxis, size Size) {
 	out List[Point] = List(Point);
 	range List[Int] = this:_span(x);
 	columns Int = Int.truncate(size.width.value) + 1;
@@ -1024,7 +1024,7 @@ Unit _after(this _Kept, i Int) mut {
 }
 
 // The places of the markers in view. Of many points, each pixel keeps one.
-List[Point] _dots(this Series, x Axis, y Axis, size Size) {
+List[Point] _dots(this Series, x PlotAxis, y PlotAxis, size Size) {
 	out List[Point] = List(Point);
 	range List[Int] = this:_span(x);
 	across Int = Int.truncate(size.width.value) + 16;

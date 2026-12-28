@@ -25,7 +25,7 @@ Tick(at Float, text String) => init{ at; text; }
 
 /// How a plot places values along one of its sides. A program may read and set the
 /// range at any time.
-type Axis = struct {
+type PlotAxis = struct {
 	title String;
 	// The values at the two ends. While `fits` is true, the plot sets them.
 	range Range;
@@ -48,7 +48,7 @@ type Axis = struct {
 	_scale _Scale;
 }
 
-Axis._made(scale _Scale, title String, range Range, fits Bool) => init{
+PlotAxis._made(scale _Scale, title String, range Range, fits Bool) => init{
 	title;
 	range;
 	fits;
@@ -62,28 +62,28 @@ Axis._made(scale _Scale, title String, range Range, fits Bool) => init{
 }
 
 /// Numbers at even distances.
-Axis.linear(title String) => Axis._made(_Scale.linear, title, Range(0.0, 1.0), true);
-Axis.linear(title String, range Range) => Axis._made(_Scale.linear, title, range, false);
+PlotAxis.linear(title String) => PlotAxis._made(_Scale.linear, title, Range(0.0, 1.0), true);
+PlotAxis.linear(title String, range Range) => PlotAxis._made(_Scale.linear, title, range, false);
 
 /// Numbers above 0, at which each factor of ten takes the same space. The plot
 /// leaves out values of 0 and below.
-Axis.logarithmic(title String) => Axis._made(_Scale.logarithmic, title, Range(1.0, 10.0), true);
-Axis.logarithmic(title String, range Range) => Axis._made(_Scale.logarithmic, title, range, false);
+PlotAxis.logarithmic(title String) => PlotAxis._made(_Scale.logarithmic, title, Range(1.0, 10.0), true);
+PlotAxis.logarithmic(title String, range Range) => PlotAxis._made(_Scale.logarithmic, title, range, false);
 
 /// Moments, as the seconds since the start of 1970 in UTC.
-Axis.time(title String) => Axis._made(_Scale.time, title, Range(0.0, 86400.0), true);
-Axis.time(title String, range Range) => Axis._made(_Scale.time, title, range, false);
+PlotAxis.time(title String) => PlotAxis._made(_Scale.time, title, Range(0.0, 86400.0), true);
+PlotAxis.time(title String, range Range) => PlotAxis._made(_Scale.time, title, range, false);
 
 /// Names in a row. Each name stands at its number in the list, counted from 1.
-Axis.categories(title String, names List[String]) {
-	axis Axis = Axis._made(_Scale.categories, title, Range(0.5, Float(names:size()) + 0.5), true);
+PlotAxis.categories(title String, names List[String]) {
+	axis PlotAxis = PlotAxis._made(_Scale.categories, title, Range(0.5, Float(names:size()) + 0.5), true);
 	axis.names = names;
 	axis.grid = Bool(false);
 	return axis;
 }
 
 /// Sets the range, which then no longer follows the data.
-Unit show(this Axis, range Range) mut {
+Unit show(this PlotAxis, range Range) mut {
 	this.range = range;
 	this.fits = Bool(false);
 	return Unit();
@@ -92,7 +92,7 @@ Unit show(this Axis, range Range) mut {
 /// Where `value` lies on the axis: 0 at the start of the range, 1 at its end, and
 /// below 0 or above 1 outside. The result is NaN for a value that the axis cannot
 /// show.
-Float position(this Axis, value Float) {
+Float position(this PlotAxis, value Float) {
 	if(this._scale == _Scale.logarithmic) {
 		if(~(0.0 < value)) {
 			return missing;
@@ -103,24 +103,24 @@ Float position(this Axis, value Float) {
 }
 
 /// The value at `position`.
-Float value(this Axis, position Float) {
+Float value(this PlotAxis, position Float) {
 	if(this._scale == _Scale.logarithmic) {
 		return this.range.from * math$pow(this.range.to / this.range.from, position);
 	}
 	return this.range.from + (this.range.to - this.range.from) * position;
 }
 
-Bool _positive(this Axis) => this._scale == _Scale.logarithmic;
+Bool _positive(this PlotAxis) => this._scale == _Scale.logarithmic;
 
 // Moves the range by `by`, a part of its length.
-Unit _pan(this Axis, by Float) mut => this!_take(this:value(~by), this:value(1.0 - by));
+Unit _pan(this PlotAxis, by Float) mut => this!_take(this:value(~by), this:value(1.0 - by));
 
 // Makes the range `factor` times as long and keeps the value at the position `at`.
-Unit _zoom(this Axis, at Float, factor Float) mut => this!_take(this:value(at - at * factor), this:value(at + (1.0 - at) * factor));
+Unit _zoom(this PlotAxis, at Float, factor Float) mut => this!_take(this:value(at - at * factor), this:value(at + (1.0 - at) * factor));
 
 // Takes a range that the user chose, unless the axis is locked or the two
 // ends are too close for a `Float` to separate the values between them.
-Unit _take(this Axis, from Float, to Float) mut {
+Unit _take(this PlotAxis, from Float, to Float) mut {
 	largest Float = math$max(math$abs(from), math$abs(to));
 	apart Bool = largest * 0.000000000001 < to - from and to - from < _power(300);
 	above Bool = ~this:_positive() or 0.0 < from;
@@ -132,7 +132,7 @@ Unit _take(this Axis, from Float, to Float) mut {
 
 // Sets the range to that of the data `data`, with the part `room` of its length
 // left free on each side.
-Unit _fit(this Axis, data Range, room Float) mut {
+Unit _fit(this PlotAxis, data Range, room Float) mut {
 	if(~this.fits) {
 		return Unit();
 	}
@@ -173,7 +173,7 @@ Unit _fit(this Axis, data Range, room Float) mut {
 }
 
 /// The text of `value` with the unit, as in the readout.
-String text(this Axis, value Float) {
+String text(this PlotAxis, value Float) {
 	if(this._scale == _Scale.categories) {
 		i Int = Int.truncate(math$floor(value + 0.5));
 		if(i < 1 or this.names:size() < i) {
@@ -198,7 +198,7 @@ String text(this Axis, value Float) {
 
 // The difference that the readout shows at `value`: about a five-hundredth of the
 // axis.
-Float _resolution(this Axis, value Float) {
+Float _resolution(this PlotAxis, value Float) {
 	if(this:_positive()) {
 		return math$max(math$abs(value) / 500.0, _power(~300));
 	}
@@ -206,7 +206,7 @@ Float _resolution(this Axis, value Float) {
 }
 
 /// At most about `count` ticks inside the range.
-List[Tick] ticks(this Axis, count Int) {
+List[Tick] ticks(this PlotAxis, count Int) {
 	if(~(this.range.from < this.range.to) or ~_finite(this.range:span())) {
 		return List(Tick);
 	}
@@ -234,7 +234,7 @@ Float _step(span Float, count Int) {
 	return found;
 }
 
-List[Tick] _even(this Axis, count Int) {
+List[Tick] _even(this PlotAxis, count Int) {
 	step Float = _step(this.range:span(), count);
 	largest Float = math$max(math$abs(this.range.from), math$abs(this.range.to));
 	ticks List[Tick] = List(Tick);
@@ -256,7 +256,7 @@ List[Float] _multiples(range Range, step Float) {
 	return out;
 }
 
-List[Tick] _decades(this Axis, count Int) {
+List[Tick] _decades(this PlotAxis, count Int) {
 	low Int = _magnitude(this.range.from);
 	high Int = _magnitude(this.range.to);
 	decades Float = _log10(this.range.to / this.range.from);
@@ -292,7 +292,7 @@ String _plain(at Float, k Int) {
 	return _decimal(at, math$max(0, ~k));
 }
 
-List[Tick] _named(this Axis) {
+List[Tick] _named(this PlotAxis) {
 	ticks List[Tick] = List(Tick);
 	loop(this.names:size()) {
 		(i);
@@ -306,7 +306,7 @@ List[Tick] _named(this Axis) {
 // The steps between the ticks of a time axis, from one second to two weeks.
 _clockSteps List([1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0, 7200.0, 10800.0, 21600.0, 43200.0, 86400.0, 172800.0, 604800.0, 1209600.0], Float);
 
-List[Tick] _moments(this Axis, count Int) {
+List[Tick] _moments(this PlotAxis, count Int) {
 	raw Float = this.range:span() / Float(count);
 	local Range = Range(this.range.from + this.zone, this.range.to + this.zone);
 	ticks List[Tick] = List(Tick);
@@ -339,7 +339,7 @@ List[Tick] _moments(this Axis, count Int) {
 }
 
 // Ticks at the starts of months, at least `months` apart.
-List[Tick] _monthTicks(this Axis, months Float, local Range) {
+List[Tick] _monthTicks(this PlotAxis, months Float, local Range) {
 	step Int(12);
 	in(List([6, 3, 2, 1], Int)) {
 		(candidate);

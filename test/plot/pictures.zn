@@ -64,7 +64,7 @@ Unit shapes(this Checks) mut {
 	b Series = Series.bars([2.0, 1.0, ~1.0, 6.0]):named("south");
 	c Series = Series.bars([1.0, 2.0, 3.0, 1.0]):named("east");
 	bars Plot[ChartStyle] = Plot([a, b, c]);
-	bars.x = Axis.categories("", fruit);
+	bars.x = PlotAxis.categories("", fruit);
 	this!golden("bars", bars:rendered());
 	this!golden("bars-narrow", bars:renderedAt(gui$Size(220, 260)));
 	bars.stacked = Bool(true);
@@ -125,7 +125,7 @@ Unit distributions(this Checks) mut {
 	this!golden("scatter", scatter:rendered());
 	this!golden("histogram", Plot([Series.histogram(xs)]):rendered());
 	boxes Plot[ChartStyle] = Plot([Series.boxes([xs:slice(1, 130), ys:slice(1, 130), xs:slice(200, 200)])]);
-	boxes.x = Axis.categories("group", ["one", "two", "three"]);
+	boxes.x = PlotAxis.categories("group", ["one", "two", "three"]);
 	this!golden("boxes", boxes:rendered());
 	return Unit();
 }
@@ -155,12 +155,12 @@ Unit heat(this Checks) mut {
 Unit scales(this Checks) mut {
 	xs List[Float] = table(40, Float(i Float) => math$exp(i / 4.0));
 	p Plot[ChartStyle] = Plot([Series.points(xs, table(40, Float(i Float) => 1000.0 / (i + 1.0))), Series.function(Float(x Float) => 500.0 / math$sqrt(x)):dashedLine()]);
-	p.x = Axis.logarithmic("frequency");
+	p.x = PlotAxis.logarithmic("frequency");
 	p.x.unit = String("Hz");
-	p.y = Axis.logarithmic("");
+	p.y = PlotAxis.logarithmic("");
 	this!golden("logarithmic", p:rendered());
 	days Plot[ChartStyle] = Plot([Series.points(table(50, Float(i Float) => 1700000000.0 + i * 7200.0), table(50, Float(i Float) => math$sin(i / 3.8)))]);
-	days.x = Axis.time("");
+	days.x = PlotAxis.time("");
 	this!golden("time", days:rendered());
 	return Unit();
 }

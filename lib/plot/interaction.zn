@@ -115,7 +115,7 @@ _Hit _hitAt(this Plot[S PlotStyle], p Point, reach Float, edits Bool) {
 			looks = ~this.series[i].line and ~(this.series[i].marker == Marker.none);
 		}
 		guard(~looks or ~this.series[i].shown or ~(this.series[i]._kind == _Kind.curve));
-		y Axis = this:_axisOf(this.series[i].right);
+		y PlotAxis = this:_axisOf(this.series[i].right);
 		range List[Int] = this.series[i]:_span(this.x);
 		loop(range[1], range[2]) {
 			(k);
@@ -176,7 +176,7 @@ Unit _grab(this Plot[S PlotStyle], p Point) mut {
 }
 
 // Lets the range follow the data again.
-Unit _release(this Axis) mut {
+Unit _release(this PlotAxis) mut {
 	if(~this.locked) {
 		this.fits = Bool(true);
 	}
@@ -200,7 +200,7 @@ Unit _drag(this Plot[S PlotStyle], p Point) mut {
 	}
 	if(mode == _Mode.annotation and this._held <= this.annotations:size()) {
 		held Int = this._held;
-		y Axis = this:_axisOf(this.annotations[held].right);
+		y PlotAxis = this:_axisOf(this.annotations[held].right);
 		this.annotations[held]!_moveTo(this.x:value(across), y:value(up));
 		this.dragged = held;
 		return Unit();
@@ -208,7 +208,7 @@ Unit _drag(this Plot[S PlotStyle], p Point) mut {
 	if(mode == _Mode.point and this._held <= this.series:size()) {
 		held Int = this._held;
 		if(this._heldPoint <= this.series[held]:count()) {
-			y Axis = this:_axisOf(this.series[held].right);
+			y PlotAxis = this:_axisOf(this.series[held].right);
 			this.series[held]!move(this._heldPoint, this.x:value(across), y:value(up));
 			this.edited = held;
 			this.point = this._heldPoint;
@@ -264,7 +264,7 @@ _Reading(series Int, text String, color Color) => init{ series; text; dot = Poin
 _Reading(series Int, text String, dot Point, color Color) => init{ series; text; dot; dots = Bool(true); color; }
 
 // The number of the point of an ordered series that is nearest to `x`, or 0.
-Int _nearest(this Series, x Axis, at Float) {
+Int _nearest(this Series, x PlotAxis, at Float) {
 	count Int = this:count();
 	if(count == 0) {
 		return Int(0);
@@ -302,7 +302,7 @@ Drawn _readout(this Plot[S PlotStyle], size Size, pointer Point) {
 		hit _Hit = this:_hitAt(p, 12.0, false);
 		if(0 < hit.series) {
 			x Float = this.series[hit.series]:x(hit.point);
-			y Axis = this:_axisOf(this.series[hit.series].right);
+			y PlotAxis = this:_axisOf(this.series[hit.series].right);
 			value Float = this.series[hit.series]:y(hit.point);
 			heading = this.x:text(x);
 			readings!push(_Reading(hit.series, y:text(value), _place(this.x, y, field:size(), x, value), this:_colorOf(hit.series)));
@@ -412,7 +412,7 @@ Float _snapped(this Plot[S PlotStyle], at Float) {
 // The reading of the series `number` at the x coordinate `at`, or an empty list.
 List[_Reading] _readingAt(this Plot[S PlotStyle], number Int, at Float) {
 	nothing List[_Reading] = List(_Reading);
-	y Axis = this:_axisOf(this.series[number].right);
+	y PlotAxis = this:_axisOf(this.series[number].right);
 	size Size = this._field:size();
 	color Color = this:_colorOf(number);
 	if(this.series[number]._kind == _Kind.function) {

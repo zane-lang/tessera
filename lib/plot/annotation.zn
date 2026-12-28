@@ -69,7 +69,7 @@ Color _colorOr(this Annotation, other Color) {
 
 // Whether the pointer at `p`, in the coordinates of the plot area, touches the
 // annotation.
-Bool _touches(this Annotation, p Point, x Axis, y Axis, size Size) {
+Bool _touches(this Annotation, p Point, x PlotAxis, y PlotAxis, size Size) {
 	at Point = _place(x, y, size, this.at, this.to);
 	near Bool = _near(p.x, at.x);
 	if(this._mark == _Mark.vertical) {

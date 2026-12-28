@@ -25,7 +25,7 @@ type ListBox[S ListStyle] = struct {
 	_from Int;
 }
 
-ListBox[S](rows List[String], chosen Int, style S ListStyle) => init{ rows; selected = _only(rows:size(), chosen); several = Bool(false); style; focused = Bool(false); changed = Bool(false); opened = Int(0); _bar = ScrollBar(style, true); _at = chosen; _from = chosen; }
+ListBox[S](rows List[String], chosen Int, style S ListStyle) => init{ rows; selected = _only(rows:size(), chosen); several = Bool(false); style; focused = Bool(false); changed = Bool(false); opened = Int(0); _bar = ScrollBar(Axis.y, style); _at = chosen; _from = chosen; }
 ListBox[DefaultStyle](rows List[String], chosen Int) => ListBox(rows, chosen, DefaultStyle());
 
 // `count` entries of which only the number `chosen` is true.
@@ -333,7 +333,7 @@ type _Choices[S ListStyle] = struct {
 	_opened Bool;
 }
 
-_Choices[S](style S ListStyle) => init{ style; lit = Int(0); picked = Int(0); done = Bool(false); most = Int(8); _bar = ScrollBar(style, true); _overlay = Overlay(); _opened = Bool(false); }
+_Choices[S](style S ListStyle) => init{ style; lit = Int(0); picked = Int(0); done = Bool(false); most = Int(8); _bar = ScrollBar(Axis.y, style); _overlay = Overlay(); _opened = Bool(false); }
 
 Unit close(this _Choices[S ListStyle]) mut {
 	this._opened = Bool(false);

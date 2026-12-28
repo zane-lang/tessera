@@ -78,6 +78,8 @@ Unit flexes(this Checks) mut {
 	first List[layout$FlexItem] = weighted(1.0, 0.0, 0.0);
 	wide layout$Flex = layout$Flex.column(5);
 	this!check(show(wide:layout$place(gui$Size(60, 100), first)) == "0,0,60,30 0,35,60,40 0,80,60,20 ", "a flex column stretches its children");
+	this!check(show(layout$Flex(gui$Axis.y, 5):layout$place(gui$Size(60, 100), first)) == show(wide:layout$place(gui$Size(60, 100), first)), "a flex along y is a column");
+	this!check(show(layout$Flex(gui$Axis.x, 10):layout$place(gui$Size(120, 50), items)) == show(row:layout$place(gui$Size(120, 50), items)), "a flex along x is a row");
 	column layout$Flex = layout$Flex.column(5, layout$Align.start);
 	this!check(show(column:layout$place(gui$Size(60, 100), first)) == "0,0,20,30 0,35,30,40 0,80,10,20 ", "a fixed child keeps its size");
 	this!check(sameSize(column:layout$measure(first), gui$Size(30, 80)), "a flex measures its children without growth");

@@ -79,7 +79,7 @@ Unit readouts(this Checks) mut {
 	h!draw(frame(), still());
 	this!golden("readout-heatmap", h!seen(hover(gui$Point(400, 200))));
 	b Plot[ChartStyle] = Plot([Series.bars([1.0, 3.0]):named("x"), Series.bars([2.0, 4.0]):named("y")]);
-	b.x = Axis.categories("", ["first", "second"]);
+	b.x = PlotAxis.categories("", ["first", "second"]);
 	b!draw(frame(), still());
 	this!golden("readout-bars", b!seen(hover(gui$Point(350, 100))));
 	return Unit();
@@ -243,8 +243,8 @@ Unit oddData(this Checks) mut {
 			(s);
 			p Plot[ChartStyle] = Plot([s, s:onRight()]);
 			this!check(p!draws(), "a plot of odd data draws");
-			p.x = Axis.logarithmic("");
-			p.y = Axis.logarithmic("");
+			p.x = PlotAxis.logarithmic("");
+			p.y = PlotAxis.logarithmic("");
 			this!check(p!draws(), "a logarithmic plot of odd data draws");
 		}
 		spark Sparkline[ChartStyle] = Sparkline(v);
@@ -268,8 +268,8 @@ Unit oddData(this Checks) mut {
 	falling Plot[ChartStyle] = Plot([Series.points(back, back):filledTo(0.0)]);
 	this!check(partsOf(rising) == partsOf(falling), "an area over falling x coordinates has every strip");
 	shaded Plot[ChartStyle] = Plot([Series.points(xs, xs)]);
-	shaded.x = Axis.logarithmic("");
-	shaded.y = Axis.logarithmic("");
+	shaded.x = PlotAxis.logarithmic("");
+	shaded.y = PlotAxis.logarithmic("");
 	shaded.annotations = List([Annotation.columns(Range(~1.0, 3.0), "low"), Annotation.rows(Range(~1.0, 3.0), "low")]);
 	this!check(shaded!draws(), "a coloured range from a negative value draws on a logarithmic axis");
 	return Unit();
