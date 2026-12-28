@@ -1,8 +1,8 @@
 artifacts [
     target url sha256
-    x86_64-linux-gnu https://github.com/zane-lang/tessera/releases/download/v0.13/tessera-x86_64-linux-gnu.tar.gz ab7c15aa49db02b45d3e947b433ea665f40a9198a560dfc8763669bc23f45b1f
-    aarch64-linux-gnu https://github.com/zane-lang/tessera/releases/download/v0.13/tessera-aarch64-linux-gnu.tar.gz 819f5e86983889bc2deef40e4b4f215a49a105ab22b76b397aa62a80ab7d9ff1
-    aarch64-macos https://github.com/zane-lang/tessera/releases/download/v0.13/tessera-aarch64-macos.tar.gz d45e5f3f535af975c15f30f938c659315d742822850f9615ec15340c6663563f
-    x86_64-macos https://github.com/zane-lang/tessera/releases/download/v0.13/tessera-x86_64-macos.tar.gz 24ec3146897ded0d7c23f31982aad5bbfccde96242fc25c5e5b10372e0040a18
-    x86_64-windows-gnu https://github.com/zane-lang/tessera/releases/download/v0.13/tessera-x86_64-windows-gnu.tar.gz b8d09f1cf2739e22d46d35da62e12469f568e670b4fc22fe1963f103e9efe03d
+    x86_64-linux-gnu https://github.com/zane-lang/tessera/releases/download/v0.14/tessera-x86_64-linux-gnu.tar.gz e46abd7ea7f7143c7035c73be600ebee6277b980a647bdf0599a338619024cd4
+    aarch64-linux-gnu https://github.com/zane-lang/tessera/releases/download/v0.14/tessera-aarch64-linux-gnu.tar.gz 2472a3bbf0fd1a7b316d4eaf681efc30fd5cc0a63bd6dbd97d024cfb583652d9
+    aarch64-macos https://github.com/zane-lang/tessera/releases/download/v0.14/tessera-aarch64-macos.tar.gz b73ba672082cb6bd36dd5544ddf7a65aee8dd31b5ab043a38ceda9c51996ec17
+    x86_64-macos https://github.com/zane-lang/tessera/releases/download/v0.14/tessera-x86_64-macos.tar.gz 85c87bc44e5a653ac068c52029025a9f23e14a00aae2c7f4cb125b5a2839faba
+    x86_64-windows-gnu https://github.com/zane-lang/tessera/releases/download/v0.14/tessera-x86_64-windows-gnu.tar.gz 6db617d421e3516c6165672e279596d50b210d13ab7fbfaf29b96776446c4668
 ]
