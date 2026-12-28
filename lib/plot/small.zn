@@ -8,11 +8,11 @@ import gui$;
 type ColorBar[S PlotStyle] = struct {
 	map ColorMap;
 	// The values at the lower and the upper end, and how the bar writes them.
-	axis Axis;
+	axis PlotAxis;
 	style S;
 }
 
-ColorBar[S](map ColorMap, range Range, style S PlotStyle) => init{ map; axis = Axis.linear("", range); style; }
+ColorBar[S](map ColorMap, range Range, style S PlotStyle) => init{ map; axis = PlotAxis.linear("", range); style; }
 ColorBar[ChartStyle](map ColorMap, range Range) => ColorBar(map, range, ChartStyle());
 
 /// Takes the colours and the values of the heatmap that is the series `number` of

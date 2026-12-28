@@ -34,7 +34,7 @@ Plot[ChartStyle] _wave(start List[Float]) {
 	lower Series = Series.function(Float(t Float, p List[Float]) => ~math$exp(~p[2] * t), start):named("lower bound"):dashedLine();
 	plot Plot[ChartStyle] = Plot([wave, upper, lower]);
 	plot.title = String("A damped wave");
-	plot.x = Axis.linear("time (s)", Range(0.0, 10.0));
+	plot.x = PlotAxis.linear("time (s)", Range(0.0, 10.0));
 	return plot;
 }
 
@@ -59,9 +59,9 @@ Plot[ChartStyle] _filter() {
 	second Series = Series.function(Float(f Float) => 1.0 / math$sqrt(1.0 + math$pow(f / 1000.0, 8.0))):named("four poles");
 	plot Plot[ChartStyle] = Plot([first, second]);
 	plot.title = String("Two low-pass filters");
-	plot.x = Axis.logarithmic("frequency", Range(20.0, 20000.0));
+	plot.x = PlotAxis.logarithmic("frequency", Range(20.0, 20000.0));
 	plot.x.unit = String(" Hz");
-	plot.y = Axis.logarithmic("gain", Range(0.001, 2.0));
+	plot.y = PlotAxis.logarithmic("gain", Range(0.001, 2.0));
 	plot.annotations = List([Annotation.vertical(1000.0, "cutoff")]);
 	return plot;
 }

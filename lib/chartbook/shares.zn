@@ -44,7 +44,7 @@ Plot[ChartStyle] _bars() {
 		Series.bars([12.0, 18.0, 9.0, 21.0]):named("East")
 	]);
 	plot.title = String("Sales by quarter");
-	plot.x = Axis.categories("", ["Q1", "Q2", "Q3", "Q4"]);
+	plot.x = PlotAxis.categories("", ["Q1", "Q2", "Q3", "Q4"]);
 	return plot;
 }
 

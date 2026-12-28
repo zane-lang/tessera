@@ -60,7 +60,7 @@ Unit _markers(this Drawn, s Series, color Color) mut {
 
 // The x coordinate of `value` for the left side of a bar or a cell. A logarithmic
 // axis has no place for 0, so the side lies left of the plot area.
-Float _sideOf(x Axis, size Size, value Float) {
+Float _sideOf(x PlotAxis, size Size, value Float) {
 	at Float = size.width.value * x:position(value);
 	if(_finite(at)) {
 		return at;
@@ -81,7 +81,7 @@ type _Slot = struct {
 _Slot(number Int, of Int) => init{ number; of; }
 
 // The left and the right edge of the bar, box or error bar `i`, as `x` and `y`.
-Point _edges(s Series, i Int, x Axis, size Size, slot _Slot) {
+Point _edges(s Series, i Int, x PlotAxis, size Size, slot _Slot) {
 	share Float(0.4);
 	if(s._touching) {
 		share = Float(0.5);
@@ -107,7 +107,7 @@ Point _edges(s Series, i Int, x Axis, size Size, slot _Slot) {
 
 // The bars of `s`, each from its value in `starts`, or from 0 when that list is
 // empty.
-Unit _bars(this Drawn, s Series, x Axis, y Axis, size Size, slot _Slot, starts List[Float], color Color) mut {
+Unit _bars(this Drawn, s Series, x PlotAxis, y PlotAxis, size Size, slot _Slot, starts List[Float], color Color) mut {
 	range List[Int] = s:_span(x);
 	loop(range[1], range[2]) {
 		(i);
@@ -141,7 +141,7 @@ Unit _bars(this Drawn, s Series, x Axis, y Axis, size Size, slot _Slot, starts L
 // A y coordinate that is at most a little outside the plot area.
 Float _cut(v Float, size Size) => math$min(math$max(v, ~10.0), size.height.value + 10.0);
 
-Unit _errorBars(this Drawn, s Series, x Axis, y Axis, size Size, color Color) mut {
+Unit _errorBars(this Drawn, s Series, x PlotAxis, y PlotAxis, size Size, color Color) mut {
 	range List[Int] = s:_span(x);
 	loop(range[1], range[2]) {
 		(i);
@@ -161,7 +161,7 @@ Unit _stem(this Drawn, x Px, start Px, end Px, cap Px, width Px, color Color) mu
 	return this!line(Point(x - cap, end), Point(x + cap, end), width, color);
 }
 
-Unit _boxes(this Drawn, s Series, x Axis, y Axis, size Size, color Color) mut {
+Unit _boxes(this Drawn, s Series, x PlotAxis, y PlotAxis, size Size, color Color) mut {
 	loop(s:count()) {
 		(i);
 		guard(~_finite(s:y(i)));
@@ -189,7 +189,7 @@ Unit _boxes(this Drawn, s Series, x Axis, y Axis, size Size, color Color) mut {
 
 // The cells of a heatmap. Cells narrower than three pixels draw together, in the
 // colour of their mean.
-Unit _cells(this Drawn, s Series, x Axis, y Axis, size Size, map ColorMap) mut {
+Unit _cells(this Drawn, s Series, x PlotAxis, y PlotAxis, size Size, map ColorMap) mut {
 	levels Range = s:_levels();
 	rows Int = (s:count() + s._columns - 1) / s._columns;
 	left Int = _cellAt(x.range.from, s._from, s._wide, s._columns);

@@ -29,25 +29,25 @@ Unit ranges(this Checks) mut {
 }
 
 Unit linearTicks(this Checks) mut {
-	this!same(joined(Axis.linear("", Range(0.0, 10.0)):ticks(5)), "|0|2|4|6|8|10");
-	this!same(joined(Axis.linear("", Range(~0.25, 0.25)):ticks(5)), "|-0.2|-0.1|0.0|0.1|0.2");
-	this!same(Axis.linear("", Range(0.0, 10.0)):text(3.14159), "3.14");
+	this!same(joined(PlotAxis.linear("", Range(0.0, 10.0)):ticks(5)), "|0|2|4|6|8|10");
+	this!same(joined(PlotAxis.linear("", Range(~0.25, 0.25)):ticks(5)), "|-0.2|-0.1|0.0|0.1|0.2");
+	this!same(PlotAxis.linear("", Range(0.0, 10.0)):text(3.14159), "3.14");
 	return Unit();
 }
 
 Unit otherTicks(this Checks) mut {
-	this!same(joined(Axis.logarithmic("", Range(1.0, 1000.0)):ticks(4)), "|1|10|100|1000");
-	this!same(joined(Axis.time("", Range(0.0, 86400.0)):ticks(4)), "|1 Jan|06:00|12:00|18:00|2 Jan");
-	this!same(joined(Axis.logarithmic("", Range(1.0, 10.0)):ticks(4)), "|1|2|5|10");
-	this!same(joined(Axis.logarithmic("", Range(3.0, 9.0)):ticks(3)), "|4|6|8");
-	this!same(Axis.time("", Range(0.0, 10.0)):text(59.9996), "00:01:00.000");
-	names Axis = Axis.categories("", ["a", "b", "c"]);
+	this!same(joined(PlotAxis.logarithmic("", Range(1.0, 1000.0)):ticks(4)), "|1|10|100|1000");
+	this!same(joined(PlotAxis.time("", Range(0.0, 86400.0)):ticks(4)), "|1 Jan|06:00|12:00|18:00|2 Jan");
+	this!same(joined(PlotAxis.logarithmic("", Range(1.0, 10.0)):ticks(4)), "|1|2|5|10");
+	this!same(joined(PlotAxis.logarithmic("", Range(3.0, 9.0)):ticks(3)), "|4|6|8");
+	this!same(PlotAxis.time("", Range(0.0, 10.0)):text(59.9996), "00:01:00.000");
+	names PlotAxis = PlotAxis.categories("", ["a", "b", "c"]);
 	this!same(joined(names:ticks(1)), "|a|b|c");
 	return Unit();
 }
 
 Unit axisMoves(this Checks) mut {
-	x Axis = Axis.logarithmic("", Range(1.0, 100.0));
+	x PlotAxis = PlotAxis.logarithmic("", Range(1.0, 100.0));
 	this!check(close(x:position(10.0), 0.5) and close(x:value(0.5), 10.0), "a logarithmic axis has 10 between 1 and 100");
 	this!check(~(x:position(0.0) == x:position(0.0)), "a logarithmic axis has no place for 0");
 	return Unit();
