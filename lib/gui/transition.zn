@@ -78,4 +78,52 @@ Unit follow(this Drawn, transition Transition) mut {
 	return Unit();
 }
 
+// The move of a widget between the looks of its states. The first frame shows the
+// state as it is, so a program that sets a widget's fields before the first
+// `draw` sees no move.
+type _Move = struct {
+	_way Transition;
+	_begun Bool;
+}
+
+_Move(seconds Float) => _Move(seconds, ease);
+_Move(seconds Float, easing [Float|Float]) => init{ _way = Transition(0.0, seconds, easing); _begun = Bool(false); }
+
+Unit follow(this _Move, goal Float, input Input) mut {
+	if(~this._begun) {
+		this._way = Transition(goal, this._way.seconds, this._way.easing);
+		this._begun = Bool(true);
+	}
+	this._way!follow(goal, input);
+	return Unit();
+}
+
+// The next `follow` shows its goal at once.
+Unit restart(this _Move) mut {
+	this._begun = Bool(false);
+	return Unit();
+}
+
+Float value(this _Move) => this._way.value;
+
+Unit follow(this Drawn, move _Move) mut {
+	this!follow(move._way);
+	return Unit();
+}
+
+// 1 for a state that is on, and 0 for one that is off.
+Float _openness(on Bool) {
+	if(on) {
+		return Float(1);
+	}
+	return Float(0);
+}
+
+// The seconds in which a mark or a switch changes, a highlight moves to another
+// caption, a bar reaches its value, and a widget fades.
+Float _switching() => Float(0.15);
+Float _choosing() => Float(0.2);
+Float _filling() => Float(0.3);
+Float _appearing() => Float(0.1);
+
 Float _distance(a Float, b Float) => math$max(a - b, b - a);

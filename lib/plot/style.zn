@@ -32,9 +32,7 @@ Color at(this ColorMap, part Float) {
 	at Float = _clamp(part) * Float(count - 1);
 	i Int = math$min(Int.truncate(at) + 1, count - 1);
 	t Float = at - Float(i - 1);
-	a Color = this.stops[i];
-	b Color = this.stops[i + 1];
-	return Color(a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t, a.blue + (b.blue - a.blue) * t, a.alpha + (b.alpha - a.alpha) * t);
+	return this.stops[i]:mix(this.stops[i + 1], t);
 }
 
 /// What a `Plot`, a `Sparkline`, a `ColorBar` and a `Pie` draw with. `grid` and

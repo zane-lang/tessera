@@ -396,6 +396,21 @@ An easing function takes the part of the time that has passed, from 0 to 1, and 
 
 A goal that changes during a move starts a new move from the current value. The new move takes less time when its way is shorter than that of the interrupted move, so a value that turns around halfway returns in half the time. A goal that changes in every frame, such as the pointer's position, starts a new move in every frame, so a `Glide` suits it better.
 
+These widgets of `gui` move when their state changes, whether the user or the program changed it:
+
+| Widget | Move | Seconds |
+| --- | --- | --- |
+| `Toggle`, `Checkbox`, `Radio` | the thumb slides, the mark fades and the dot grows | 0.15 |
+| `Tabs`, `Segments` | the box of the chosen caption slides to the next one | 0.2 |
+| `Button`, `Select`, the thumb of a `ScrollBar` | the look under the pointer fades in and out; a press shows at once | 0.1 |
+| `Enabled` | the child fades between faint and full | 0.15 |
+| `Progress` | the bar grows or shrinks to `value` | 0.3 |
+| `Tooltip`, `Toast` | the popup fades in | 0.1 for a `Tooltip`, 0.15 for a message of a `Toast` |
+
+The fields, such as `on` and `chosen`, change at once, and only the picture follows. Except for a popup, a widget shows the state of its first frame without a move, so a program may set the fields before the first `draw`.
+
+A widget moves between two looks of its style with `mix`: `a:mix(b, part)` returns the `gui$Color`, the `gui$Paint` or the `gui$Box` at `part` of the way from `a` to `b`. A program's own widget animates a colour with a `Transition` from 0 to 1 and `mix`.
+
 A widget measures a hold or a double-click window by storing `input:time()` at the press and comparing a later frame's `input:time()` with it. A timestamp serves those cross-frame measurements without drift: a widget that summed deltas instead would accumulate their rounding.
 
 The runner reads the clock where it already runs C. The desktop runner reads pugl's clock (`puglGetTime`) and a host-format library reads the platform's clock in its C glue, so a frame calls no clock of its own. Time therefore reaches widgets the way events and the window's size do:
@@ -497,7 +512,7 @@ A widget's look comes from its style, a value that the widget holds in its publi
 
 Four kinds join others: `ListStyle` is `RowStyle and TrackStyle`, for `ListBox`, `Tree` and `Table`; `SelectStyle` is `ButtonStyle and ListStyle`; `ComboStyle` is `FieldStyle and ListStyle`; and `AreaStyle` is `FieldStyle and TrackStyle`, for `TextArea`.
 
-`gui$State` holds the widget's interaction state: `hovered`, `held`, `focused` and `on`. The widget's `size` method asks for the box in the default state, so the padding of the other states does not change the widget's natural size.
+`gui$State` holds the widget's interaction state: `hovered`, `held`, `focused` and `on`. The widget's `size` method asks for the box in the default state, so the padding of the other states does not change the widget's natural size. A widget that moves from one state to another asks for the looks of both and mixes them (§5.4), so a style describes the states and no move.
 
 Two kinds share a method only where it draws the same part, so one type can style every widget of a program. `gui$DefaultStyle` is such a type. It draws from a `gui$Theme`, which holds four colours, a corner radius and a font size, and `Theme.dark` and `Theme.light` are the themes that `gui` ships.
 

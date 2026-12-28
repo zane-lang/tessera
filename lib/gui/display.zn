@@ -424,9 +424,11 @@ type Progress[S TrackStyle] = struct {
 	value Float;
 	known Bool;
 	style S;
+	// The value that the bar shows on its way to `value`.
+	_shown _Move;
 }
 
-Progress[S](value Float, style S TrackStyle) => init{ value; known = Bool(true); style; }
+Progress[S](value Float, style S TrackStyle) => init{ value; known = Bool(true); style; _shown = _Move(_filling(), easeOut); }
 Progress[DefaultStyle](value Float) => Progress(value, DefaultStyle());
 
 /// 160 by 6 logical pixels, where the constraints allow it.
@@ -438,9 +440,12 @@ Drawn draw(this Progress[S TrackStyle], size Size, input Input) mut {
 	d Drawn();
 	d!rect(r, radii, this.style:track(State{}));
 	if(this.known) {
-		d!rect(Rect(0, 0, size.width * _part(this.value), size.height), radii, this.style:fill(State{}));
+		this._shown!follow(_part(this.value), input);
+		d!follow(this._shown);
+		d!rect(Rect(0, 0, size.width * this._shown:value(), size.height), radii, this.style:fill(State{}));
 		return d;
 	}
+	this._shown!restart();
 	// A bar of a third of the width crosses the track in 1.2 seconds.
 	phase Float = input:time() / 1.2 - math$floor(input:time() / 1.2);
 	bar Drawn();

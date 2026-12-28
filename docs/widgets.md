@@ -60,7 +60,7 @@ A widget that changes with time requests no redraw: the runner compares each fra
 | `Scroll` | A window onto larger content, scrolled on one axis or both, with scroll bars | offset, dragged bar | exists |
 | `ScrollBar` | The bar alone, for a widget that scrolls its own content | drag | exists |
 | `Pages` | Several pages of which one shows, with a sliding change, as in a slideshow; the arrows and the dots are optional | page, animation | exists |
-| `Tabs` | A row of tab captions that selects a page | selected tab | exists |
+| `Tabs` | A row of tab captions that selects a page | selected tab, animation | exists |
 | `Split` | Two areas, side by side or one above the other, with a divider that the user drags | divider position | exists |
 | `Resizable` | One child whose edges and corners the user drags, as for a side panel in a row; the parent lays the other children out around its size | size | exists |
 | `Collapse` | A heading that shows or hides its content | open, animation | exists |

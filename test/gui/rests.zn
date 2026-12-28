@@ -319,7 +319,9 @@ Unit rests(this Checks) mut {
 	session!gui$shown(tip!gui$draw(anchor, session!gui$input(moveTo(gui$Point(40, 30)), window, 1.0)));
 	waits gui$Requests = session!gui$shown(tip!gui$draw(anchor, session!gui$input(none, window, 1.1)));
 	this!check(nearly(waits.wake, 0.5), "a tooltip asks for the frame that shows it, not for one in " + String(waits.wake));
-	this!check(endless(session!gui$shown(tip!gui$draw(anchor, session!gui$input(none, window, 1.61))).wake), "a tooltip that shows requests nothing");
+	this!check(nearly(session!gui$shown(tip!gui$draw(anchor, session!gui$input(none, window, 1.61))).wake, frameTime()), "a tooltip fades in");
+	session!gui$shown(tip!gui$draw(anchor, session!gui$input(none, window, 1.81)));
+	this!check(endless(session!gui$shown(tip!gui$draw(anchor, session!gui$input(none, window, 1.82))).wake), "a tooltip that shows requests nothing");
 
 	session = gui$Session();
 	toast gui$Toast[gui$DefaultStyle] = gui$Toast();
@@ -327,6 +329,7 @@ Unit rests(this Checks) mut {
 	toast!gui$show("Saved");
 	session!gui$shown(toast!gui$draw(session!gui$input(moveTo(gui$Point(1, 1)), window, 50.0)));
 	this!check(toast:gui$count() == 1, "a message after a long rest stays");
+	session!gui$shown(toast!gui$draw(session!gui$input(none, window, 50.4)));
 	waits = session!gui$shown(toast!gui$draw(session!gui$input(none, window, 50.5)));
 	this!check(nearly(waits.wake, 3.25), "a message asks for the frame that starts its fade, not for one in " + String(waits.wake));
 	this!check(session!gui$shown(toast!gui$draw(session!gui$input(none, window, 53.8))).wake == 0.0, "a message that fades moves");

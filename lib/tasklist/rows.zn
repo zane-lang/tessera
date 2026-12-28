@@ -9,9 +9,18 @@ import layout;
 type Task = struct {
 	check Checkbox[DefaultStyle];
 	remove RemoveButton;
+	// The title's opacity, which is lower for a finished task.
+	_opacity Transition;
 }
 
-Task(title String, done Bool) => init{ check = Checkbox(title, done); remove = RemoveButton(); }
+Task(title String, done Bool) => init{ check = Checkbox(title, done); remove = RemoveButton(); _opacity = Transition(_opacityOf(done), 0.15); }
+
+Float _opacityOf(done Bool) {
+	if(done) {
+		return Float(0.55);
+	}
+	return Float(1);
+}
 
 Drawn draw(this Task, size Size, input Input) mut {
 	// The row leaves 4 logical pixels free below it, between it and the next.
@@ -23,12 +32,10 @@ Drawn draw(this Task, size Size, input Input) mut {
 	cells List[Rect] = row:layout$place(inside:size(), items);
 	inner Input = input:within(inside);
 	check Drawn = this.check!draw(cells[1]:size(), inner:within(cells[1]));
-	opacity Float(1);
-	if(this.check.on) {
-		opacity = Float(0.55);
-	}
+	this._opacity!follow(_opacityOf(this.check.on), input);
 	content Drawn();
-	content!add(cells[1], check, opacity);
+	content!follow(this._opacity);
+	content!add(cells[1], check, this._opacity.value);
 	content!add(cells[2], this.remove!draw(cells[2]:size(), inner:within(cells[2])));
 	theme Theme = this.check.style.theme;
 	d Drawn();
@@ -49,9 +56,10 @@ type RemoveButton = struct {
 	ink Color;
 	clicked Bool;
 	_click Clickable;
+	_opacity Transition;
 }
 
-RemoveButton() => init{ ink = Theme.dark.ink; clicked = Bool(false); _click = Clickable(); }
+RemoveButton() => init{ ink = Theme.dark.ink; clicked = Bool(false); _click = Clickable(); _opacity = Transition(0.4, 0.1); }
 
 Size size(this RemoveButton, c Constraints) => c:fit(Size(20, 20));
 
@@ -63,9 +71,11 @@ Drawn draw(this RemoveButton, size Size, input Input) mut {
 	if(this._click.hovered) {
 		opacity = Float(1);
 	}
+	this._opacity!follow(opacity, input);
 	d Drawn();
+	d!follow(this._opacity);
 	d!cursor(r, Cursor.hand);
-	d!symbol(Symbol.cross, r:inset(4), this.ink:fade(opacity));
+	d!symbol(Symbol.cross, r:inset(4), this.ink:fade(this._opacity.value));
 	return d;
 }
 

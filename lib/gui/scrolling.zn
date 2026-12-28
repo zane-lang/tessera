@@ -22,9 +22,11 @@ type ScrollBar[S TrackStyle] = struct {
 	_waits Bool;
 	_from Px;
 	_to Px;
+	// How far the look under the pointer shows, from 0 to 1.
+	_hover _Move;
 }
 
-ScrollBar[S](axis Axis, style S TrackStyle) => init{ offset = Px(0); view = Px(0); content = Px(0); axis; style; _drag = Draggable(); _exact = Px(0); _waits = Bool(false); _from = Px(0); _to = Px(0); }
+ScrollBar[S](axis Axis, style S TrackStyle) => init{ offset = Px(0); view = Px(0); content = Px(0); axis; style; _drag = Draggable(); _exact = Px(0); _waits = Bool(false); _from = Px(0); _to = Px(0); _hover = _Move(_appearing()); }
 ScrollBar[DefaultStyle]() => ScrollBar(Axis.y);
 ScrollBar[DefaultStyle](axis Axis) => ScrollBar(axis, DefaultStyle());
 
@@ -128,11 +130,11 @@ Drawn draw(this ScrollBar[S TrackStyle], size Size, input Input) mut {
 	if(this.axis == Axis.y) {
 		shown = Rect(2, start, width, thumb);
 	}
-	opacity Float(0.45);
-	if(state.hovered or state.held) {
-		opacity = Float(0.8);
-	}
-	d!rect(shown, Radii(width / 2.0), this.style:thumb(state):fade(opacity));
+	this._hover!follow(_openness(state.hovered or state.held), input);
+	d!follow(this._hover);
+	lit State{ hovered = true; held = state.held; }
+	color Color = this.style:thumb(State{}):fade(0.45):mix(this.style:thumb(lit):fade(0.8), this._hover:value());
+	d!rect(shown, Radii(width / 2.0), color);
 	return d;
 }
 

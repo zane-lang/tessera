@@ -1,0 +1,163 @@
+package test;
+
+import std.core$;
+import gui;
+
+// The widgets that move between the looks of their states.
+
+// The colour in the middle between two colours.
+gui$Color halfway(a gui$Color, b gui$Color) => a:gui$mix(b, 0.5);
+
+Bool alike(a gui$Color, b gui$Color) =>
+	nearly(a.red, b.red) and nearly(a.green, b.green) and nearly(a.blue, b.blue) and nearly(a.alpha, b.alpha);
+
+Unit moves(this Checks) mut {
+	this!mixes();
+	this!marks();
+	this!highlights();
+	this!bars();
+	return Unit();
+}
+
+Unit mixes(this Checks) mut {
+	red gui$Color = gui$Color(1.0, 0.0, 0.0, 1.0);
+	blue gui$Color = gui$Color(0.0, 0.0, 1.0, 1.0);
+	this!check(alike(halfway(red, blue), gui$Color(0.5, 0.0, 0.5, 1.0)), "two colours mix");
+	this!check(alike(halfway(gui$Color.clear, red), gui$Color(1.0, 0.0, 0.0, 0.5)), "a colour that fades in keeps its hue");
+	thin gui$Box = gui$Box{ padding = gui$Insets(2); radii = gui$Radii(4); borderWidth = 1; borderColor = red; }
+	thick gui$Box = gui$Box{ padding = gui$Insets(6); radii = gui$Radii(8); borderWidth = 3; borderColor = blue; }
+	middle gui$Box = thin:gui$mix(thick, 0.5);
+	this!check(middle.padding.left == 4 and middle.radii.topLeft == 6 and middle.borderWidth == 2 and alike(middle.borderColor, halfway(red, blue)), "two boxes mix");
+	size gui$Size(20, 4);
+	flat gui$Paint = gui$Paint.solid(red);
+	slope gui$Paint = gui$Paint.linear(gui$Point(0, 0), gui$Point(20, 0), red, blue);
+	d gui$Drawn();
+	d!gui$rect(gui$Rect(0, 0, size), flat:gui$mix(slope, 0.5));
+	pixels gui$Pixels = render(d, size);
+	this!check(pixels:gui$at(1, 1) == pixels:gui$at(1, 3) and ~(pixels:gui$at(1, 1) == pixels:gui$at(20, 1)), "a colour turns into a gradient");
+	return Unit();
+}
+
+Unit marks(this Checks) mut {
+	small gui$Size(40, 22);
+	toggle gui$Toggle[gui$DefaultStyle] = gui$Toggle(false);
+	toggle.on = Bool(true);
+	first gui$Drawn = toggle!gui$draw(small, idle());
+	this!check(endless(requestOf(first)), "a toggle shows the state of its first frame at once");
+	on gui$Pixels = shown(first, small);
+	toggle.on = Bool(false);
+	toggle!gui$draw(small, starting());
+	middle gui$Drawn = toggle!gui$draw(small, after(0.06));
+	this!check(nearly(requestOf(middle), frameTime()), "a toggle that changes requests its next frame");
+	toggle!gui$draw(small, after(1.0));
+	last gui$Drawn = toggle!gui$draw(small, after(0.1));
+	off gui$Pixels = shown(last, small);
+	between gui$Pixels = shown(middle, small);
+	this!check(endless(requestOf(last)) and ~(between:gui$at(20, 3) == on:gui$at(20, 3)) and ~(between:gui$at(20, 3) == off:gui$at(20, 3)), "the track of a toggle mixes the colours of its states");
+
+	bs gui$Size(80, 20);
+	box gui$Checkbox[gui$DefaultStyle] = gui$Checkbox("Loop", false);
+	empty Int = box!gui$draw(bs, idle()):gui$primitives(1.0):size();
+	box.on = Bool(true);
+	box!gui$draw(bs, starting());
+	box!gui$draw(bs, after(1.0));
+	whole Int = box!gui$draw(bs, after(0.1)):gui$primitives(1.0):size();
+	box.on = Bool(false);
+	fading Int = box!gui$draw(bs, starting()):gui$primitives(1.0):size();
+	box!gui$draw(bs, after(1.0));
+	gone Int = box!gui$draw(bs, after(0.1)):gui$primitives(1.0):size();
+	this!check(empty < whole and fading == whole and gone == empty, "a check mark fades away before it goes");
+
+	radio gui$Radio[gui$DefaultStyle] = gui$Radio(["Sine", "Saw"], 1);
+	rs gui$Size(80, 40);
+	one Int = radio!gui$draw(rs, idle()):gui$primitives(1.0):size();
+	radio.chosen = Int(2);
+	both Int = radio!gui$draw(rs, starting()):gui$primitives(1.0):size();
+	radio!gui$draw(rs, after(1.0));
+	this!check(both == one + 1 and radio!gui$draw(rs, after(0.1)):gui$primitives(1.0):size() == one, "one dot of a radio shrinks while the other grows");
+	radio.options = List(["Sine", "Saw", "Square"], String);
+	this!check(endless(requestOf(radio!gui$draw(rs, after(0.1)))), "a radio with other options shows them at once");
+
+	button gui$Button[gui$DefaultStyle] = gui$Button("Play");
+	button!gui$draw(bs, idle());
+	this!check(nearly(requestOf(button!gui$draw(bs, restingAt(gui$Point(10, 10), frameTime()))), frameTime()), "a button under the pointer fades to its other look");
+	scroll gui$ScrollBar[gui$DefaultStyle] = gui$ScrollBar();
+	scroll.view = gui$Px(50);
+	scroll.content = gui$Px(200);
+	thin gui$Size(10, 50);
+	scroll!gui$draw(thin, idle());
+	this!check(nearly(requestOf(scroll!gui$draw(thin, restingAt(gui$Point(5, 5), frameTime()))), frameTime()), "the thumb of a scroll bar under the pointer fades to its other look");
+	child gui$Enabled[gui$Button[gui$DefaultStyle]] = gui$Enabled(gui$Button("Save"), false);
+	child!gui$draw(bs, idle());
+	child.enabled = Bool(true);
+	this!check(nearly(requestOf(child!gui$draw(bs, starting())), frameTime()), "a child that the program enables fades in");
+	return Unit();
+}
+
+// The left edge of the highlight, which `Segments` draws in the colour `raised`.
+Int highlightAt(d gui$Drawn, size gui$Size) {
+	pixels gui$Pixels = shown(d, size);
+	raised gui$Drawn();
+	raised!gui$rect(gui$Rect(0, 0, size), gui$Theme.dark.raised);
+	color gui$Pixels = shown(raised, size);
+	found Int(0);
+	loop(Int.truncate(size.width.value)) {
+		(x);
+		if(found == 0 and pixels:gui$at(x, 3) == color:gui$at(1, 1)) {
+			found = x;
+		}
+	}
+	return found;
+}
+
+Unit highlights(this Checks) mut {
+	size gui$Size(240, 28);
+	segments gui$Segments[gui$DefaultStyle] = gui$Segments(["A", "B", "C"], 1);
+	left Int = highlightAt(segments!gui$draw(size, idle()), size);
+	segments.chosen = Int(3);
+	segments!gui$draw(size, starting());
+	middle Int = highlightAt(segments!gui$draw(size, after(0.1 - frameTime())), size);
+	this!check(left < 10 and 75 < middle and middle < 95, "the highlight is halfway after half the time, not at " + String(middle));
+	segments!gui$draw(size, after(1.0));
+	last gui$Drawn = segments!gui$draw(size, after(0.1));
+	this!check(160 < highlightAt(last, size) and endless(requestOf(last)), "the highlight rests at the chosen segment");
+	narrow gui$Size(120, 28);
+	resized gui$Drawn = segments!gui$draw(narrow, after(0.1));
+	this!check(endless(requestOf(resized)) and 80 < highlightAt(resized, narrow), "the highlight keeps its segment when the size changes");
+	segments.chosen = Int(0);
+	this!check(highlightAt(segments!gui$draw(size, after(0.1)), size) == 0, "no chosen segment has no highlight");
+	segments.chosen = Int(2);
+	this!check(endless(requestOf(segments!gui$draw(size, after(0.1)))), "a highlight that showed nowhere appears in place");
+	segments.chosen = Int(3);
+	segments!gui$draw(size, starting());
+	segments.options = List(["A"], String);
+	segments.chosen = Int(1);
+	segments!gui$draw(size, after(0.01));
+	this!check(highlightAt(segments!gui$draw(size, after(0.01)), size) < 10, "a highlight stays inside when options go");
+
+	tabs gui$Tabs[gui$DefaultStyle] = gui$Tabs(["Main", "Envelope"], 1);
+	tabs!gui$draw(size, idle());
+	tabs.chosen = Int(2);
+	this!check(nearly(requestOf(tabs!gui$draw(size, starting())), frameTime()), "the highlight of tabs slides");
+	return Unit();
+}
+
+Unit bars(this Checks) mut {
+	size gui$Size(100, 6);
+	bar gui$Progress[gui$DefaultStyle] = gui$Progress(0.0);
+	bar.value = Float(0.2);
+	this!check(endless(requestOf(bar!gui$draw(size, idle()))), "a bar shows the value of its first frame at once");
+	bar.value = Float(0.8);
+	bar!gui$draw(size, starting());
+	middle gui$Pixels = shown(bar!gui$draw(size, after(0.15 - frameTime())), size);
+	// easeOut covers three quarters of the way in half the time, up to 0.65.
+	this!check(middle:gui$at(60, 3) == middle:gui$at(10, 3) and middle:gui$at(70, 3) == middle:gui$at(95, 3), "a bar moves to its value");
+	bar!gui$draw(size, after(1.0));
+	this!check(endless(requestOf(bar!gui$draw(size, after(0.1)))), "a bar rests at its value");
+	bar.known = Bool(false);
+	bar!gui$draw(size, after(0.1));
+	bar.known = Bool(true);
+	bar.value = Float(0.1);
+	this!check(endless(requestOf(bar!gui$draw(size, after(0.1)))), "a bar whose value becomes known shows it at once");
+	return Unit();
+}

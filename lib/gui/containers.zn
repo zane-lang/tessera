@@ -11,9 +11,10 @@ type Tabs[S TabStyle] = struct {
 	style S;
 	changed Bool;
 	focused Bool;
+	_highlight _Move;
 }
 
-Tabs[S](captions List[String], chosen Int, style S TabStyle) => init{ captions; chosen; style; changed = Bool(false); focused = Bool(false); }
+Tabs[S](captions List[String], chosen Int, style S TabStyle) => init{ captions; chosen; style; changed = Bool(false); focused = Bool(false); _highlight = _Move(_choosing()); }
 Tabs[DefaultStyle](captions List[String], chosen Int) => Tabs(captions, chosen, DefaultStyle());
 
 /// The captions side by side, each as wide as its text.
@@ -36,7 +37,7 @@ Drawn draw(this Tabs[S TabStyle], size Size, input Input) mut {
 		next Int = _arrowed(input, before, this.captions:size());
 		this.chosen = next;
 	}
-	d Drawn();
+	places List[Rect] = List(Rect);
 	x Px(0);
 	loop(this.captions:size()) {
 		(i);
@@ -44,12 +45,12 @@ Drawn draw(this Tabs[S TabStyle], size Size, input Input) mut {
 		if(input:pressedIn(r)) {
 			this.chosen = i;
 		}
-		on Bool = this.chosen == i;
-		d!_tab(this.style, this.captions[i], r, State{ hovered = input:over(r); on; focused = this.focused and on; });
+		places!push(r);
 		x = x + r.width;
 	}
 	this.changed = ~(this.chosen == before);
-	return d;
+	this._highlight!_choose(this.chosen, this.captions:size(), input);
+	return _tabs(this.style, this.captions, places, this.chosen, this.focused, this._highlight, input);
 }
 
 /// Several pages of which one shows. A change of `page` slides the new page in.
@@ -272,13 +273,6 @@ Collapse[W, DefaultStyle](title String, content W Widget, open Bool) => Collapse
 
 // The seconds in which a section opens or closes.
 Float _openingTime() => Float(0.15);
-
-Float _openness(open Bool) {
-	if(open) {
-		return Float(1);
-	}
-	return Float(0);
-}
 
 /// The heading's height, and the child's height while it is open.
 Size size(this Collapse[W Widget, S RowStyle], c Constraints) {

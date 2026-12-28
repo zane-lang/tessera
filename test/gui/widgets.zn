@@ -115,8 +115,10 @@ Unit widgets(this Checks) mut {
 	toggle gui$Toggle[gui$DefaultStyle] = gui$Toggle(false);
 	this!check(sameSize(toggle:gui$size(room), small), "a toggle has a natural size");
 	this!golden("toggle", shown(toggle!gui$draw(small, idle()), small));
-	drawn gui$Drawn = toggle!gui$draw(small, clickFrame(gui$Point(5, 5), true));
+	toggle!gui$draw(small, clickFrame(gui$Point(5, 5), true));
 	this!check(toggle.on, "a press flips the toggle");
+	toggle!gui$draw(small, starting());
+	drawn gui$Drawn = toggle!gui$draw(small, after(1.0));
 	this!golden("toggle-on", shown(drawn, small));
 	return Unit();
 }

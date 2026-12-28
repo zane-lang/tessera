@@ -72,9 +72,10 @@ Unit overlays(this Checks) mut {
 	toast gui$Toast[gui$DefaultStyle] = gui$Toast();
 	toast!gui$show("Preset saved");
 	toast!gui$show("A longer message");
+	toast!gui$draw(session!gui$input(List(gui$Event), window, 13.0));
 	d = backdrop(window);
 	d!gui$add(place, tipped);
-	d!gui$add(place, toast!gui$draw(session!gui$input(List(gui$Event), window, 13.0)));
+	d!gui$add(place, toast!gui$draw(session!gui$input(List(gui$Event), window, 13.5)));
 
 	menu gui$Menu[gui$DefaultStyle] = fileMenu();
 	menu.open = Bool(true);

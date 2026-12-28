@@ -246,9 +246,11 @@ type Select[S SelectStyle] = struct {
 	changed Bool;
 	open Bool;
 	_choices _Choices[S];
+	// How far the look under the pointer shows, from 0 to 1.
+	_hover _Move;
 }
 
-Select[S](options List[String], chosen Int, style S SelectStyle) => init{ options; chosen; style; focused = Bool(false); changed = Bool(false); open = Bool(false); _choices = _Choices(style); }
+Select[S](options List[String], chosen Int, style S SelectStyle) => init{ options; chosen; style; focused = Bool(false); changed = Bool(false); open = Bool(false); _choices = _Choices(style); _hover = _Move(_appearing()); }
 Select[DefaultStyle](options List[String], chosen Int) => Select(options, chosen, DefaultStyle());
 
 /// As wide as the widest option with an arrow.
@@ -279,11 +281,13 @@ Drawn draw(this Select[S SelectStyle], size Size, input Input) mut {
 		this.chosen = next;
 	}
 	state State{ hovered = input:over(r); held = this.open; focused = this.focused; }
-	box Box = this.style:button(state);
+	this._hover!follow(_openness(state.hovered), input);
+	box Box = _buttonBox(this.style, state, this._hover:value());
 	d Drawn();
+	d!follow(this._hover);
 	d!box(r, box);
 	inner Rect = box:inner(size);
-	ink Color = this.style:buttonInk(state);
+	ink Color = _buttonInk(this.style, state, this._hover:value());
 	side Px = _smaller(inner.height, this.style:text("", unbounded).lineHeight);
 	if(1 <= this.chosen and this.chosen <= this.options:size()) {
 		run TextRun = this.style:text(this.options[this.chosen], unbounded);
