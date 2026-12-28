@@ -195,6 +195,17 @@ type Rect = struct { x Px; y Px; width Px; height Px; }
 type Constraints = struct { min Size; max Size; }
 ```
 
+`gui$Axis` is `x`, from left to right, or `y`, from top to bottom. A widget or a layout that can run in either direction has a field `axis`, which a program can also pass to the constructor:
+
+| Type | What runs along `axis` | Without an `axis` |
+| --- | --- | --- |
+| `Split` | the two children, so the divider between them lies across it | `x` |
+| `Slider`, `ScrollBar` | the thumb | `x` for a `Slider`, `y` for a `ScrollBar` |
+| `Divider` | the line | `x` |
+| `layout$Flex` | the children | `Flex.row` is `x`, `Flex.column` is `y` |
+
+For example, `gui$Split(list, details, 0.5, gui$Axis.y)` puts `details` below `list`.
+
 `gui$Rect` offers `size`, `origin`, `contains(p gui$Point)` and `inset(by Px)`. `gui$Constraints` offers:
 
 | Name | Result |
@@ -753,6 +764,7 @@ The `layout` package holds optional layout helpers. They are ordinary code that 
 | `Row(gap)`, `Row(gap, align)` | side by side at the measured widths |
 | `Column(gap)`, `Column(gap, align)` | one below the other at the measured heights |
 | `Flex.row(gap)`, `Flex.column(gap)`, each also with `align` | as a row or a column. Each child is a `layout$FlexItem`: `layout$grow(size, weight)` takes a weighted part of the leftover space, and `layout$fixed(size)` keeps its measured size |
+| `Flex(axis, gap)`, `Flex(axis, gap, align)` | as a row for `gui$Axis.x` or a column for `gui$Axis.y`, for a program that chooses the axis while it runs |
 | `Stack()`, `Stack(horizontal, vertical)` | on top of each other in the same space |
 | `Grid(columns, gap)` | in rows of equally wide cells, each row as tall as its tallest child |
 | `Tracks(columns, rows, gap)` | in cells that `layout$Cell(column, row)` names, and that may span several columns and rows. A `layout$Track` is `fixed`, as large as its `content`, or takes a weighted `share` of the leftover space |

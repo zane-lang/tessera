@@ -153,7 +153,8 @@ type Slider[S TrackStyle] = struct {
 	// The smallest change, such as 0.1 for ten steps, or 0 for a value without
 	// steps.
 	step Float;
-	vertical Bool;
+	// The direction in which the thumb moves.
+	axis Axis;
 	style S;
 	changed Bool;
 	focused Bool;
@@ -161,16 +162,19 @@ type Slider[S TrackStyle] = struct {
 	_exact Float;
 }
 
-Slider[S](value Float, style S TrackStyle) => init{ value = _part(value); step = Float(0); vertical = Bool(false); style; changed = Bool(false); focused = Bool(false); _drag = Draggable(); _exact = _part(value); }
-Slider[DefaultStyle](value Float) => Slider(value, DefaultStyle());
+/// The thumb moves sideways, unless the program passes an `axis`.
+Slider[S](value Float, style S TrackStyle) => Slider(value, Axis.x, style);
+Slider[S](value Float, axis Axis, style S TrackStyle) => init{ value = _part(value); step = Float(0); axis; style; changed = Bool(false); focused = Bool(false); _drag = Draggable(); _exact = _part(value); }
+Slider[DefaultStyle](value Float) => Slider(value, Axis.x, DefaultStyle());
+Slider[DefaultStyle](value Float, axis Axis) => Slider(value, axis, DefaultStyle());
 
 /// True while the user drags the thumb.
 Bool dragging(this Slider[S TrackStyle]) => this._drag.dragging;
 
-/// 160 by 18 logical pixels, or 18 by 160 for a vertical slider, where the
+/// 160 by 18 logical pixels, or 18 by 160 for a slider along `y`, where the
 /// constraints allow it.
 Size size(this Slider[S TrackStyle], c Constraints) {
-	if(this.vertical) {
+	if(this.axis == Axis.y) {
 		return c:fit(Size(18, 160));
 	}
 	return c:fit(Size(160, 18));
@@ -178,7 +182,7 @@ Size size(this Slider[S TrackStyle], c Constraints) {
 
 Drawn draw(this Slider[S TrackStyle], size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
-	line _Rail(size, this.vertical);
+	line _Rail(size, this.axis);
 	before Float = this.value;
 	this.focused = this.focused and ~input:pressed();
 	this._drag!update(r, input);
@@ -247,45 +251,45 @@ Float _steps(input Input, r Rect, focused Bool) {
 	return steps;
 }
 
-// The line of a slider: it leaves space for half a thumb at both ends, and a
-// vertical one has its 0 at the bottom.
+// The line of a slider: it leaves space for half a thumb at both ends, and one
+// along `y` has its 0 at the bottom.
 type _Rail = struct {
-	vertical Bool;
+	axis Axis;
 	thumb Px;
 	across Px;
 	extent Px;
 }
 
-_Rail(size Size, vertical Bool) {
+_Rail(size Size, axis Axis) {
 	along Px = size.width;
 	across Px = size.height;
-	if(vertical) {
+	if(axis == Axis.y) {
 		along = size.height;
 		across = size.width;
 	}
 	thumb Px = _smaller(across / 2.0, 8);
-	return init{ vertical; thumb; across = across / 2.0; extent = _larger(0, along - thumb * 2.0); }
+	return init{ axis; thumb; across = across / 2.0; extent = _larger(0, along - thumb * 2.0); }
 }
 
 Float valueOf(this _Rail, by Point) {
 	if(~(0 < this.extent)) {
 		return Float(0);
 	}
-	if(this.vertical) {
+	if(this.axis == Axis.y) {
 		return ~(by.y / this.extent);
 	}
 	return by.x / this.extent;
 }
 
 Float valueAt(this _Rail, p Point) {
-	if(this.vertical) {
+	if(this.axis == Axis.y) {
 		return _part(1.0 + this:valueOf(Point(p.x, p.y - this.thumb)));
 	}
 	return _part(this:valueOf(Point(p.x - this.thumb, p.y)));
 }
 
 Point at(this _Rail, value Float) {
-	if(this.vertical) {
+	if(this.axis == Axis.y) {
 		return Point(this.across, this.thumb + this.extent * (1.0 - value));
 	}
 	return Point(this.thumb + this.extent * value, this.across);
@@ -295,7 +299,7 @@ Point at(this _Rail, value Float) {
 Rect part(this _Rail, from Float, to Float) {
 	a Point = this:at(from);
 	b Point = this:at(to);
-	if(this.vertical) {
+	if(this.axis == Axis.y) {
 		return Rect(b.x - 2, b.y, 4, a.y - b.y);
 	}
 	return Rect(a.x, a.y - 2, b.x - a.x, 4);
@@ -322,7 +326,7 @@ Size size(this RangeSlider[S TrackStyle], c Constraints) => c:fit(Size(160, 18))
 
 Drawn draw(this RangeSlider[S TrackStyle], size Size, input Input) mut {
 	r Rect = Rect(0, 0, size);
-	line _Rail(size, false);
+	line _Rail(size, Axis.x);
 	low Float = this.low;
 	high Float = this.high;
 	this._drag!update(r, input);

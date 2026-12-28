@@ -30,7 +30,7 @@ type Tree[S ListStyle] = struct {
 	_bar ScrollBar[S];
 }
 
-Tree[S](rows List[TreeRow], chosen Int, style S ListStyle) => init{ rows; chosen; style; focused = Bool(false); changed = Bool(false); opened = Int(0); _bar = ScrollBar(style, true); }
+Tree[S](rows List[TreeRow], chosen Int, style S ListStyle) => init{ rows; chosen; style; focused = Bool(false); changed = Bool(false); opened = Int(0); _bar = ScrollBar(Axis.y, style); }
 Tree[DefaultStyle](rows List[TreeRow], chosen Int) => Tree(rows, chosen, DefaultStyle());
 
 /// Whether rows are nested in the row number `row`.
@@ -229,7 +229,7 @@ type Table[C CellSet, S ListStyle] = struct {
 	_resize Draggable;
 }
 
-Table[C, S](cells C CellSet, columns List[TableColumn], style S ListStyle) => init{ cells; columns; chosen = Int(0); style; focused = Bool(false); changed = Bool(false); opened = Int(0); sortedBy = Int(0); falling = Bool(false); reordered = Bool(false); _bar = ScrollBar(style, true); _sizing = Int(0); _resize = Draggable(); }
+Table[C, S](cells C CellSet, columns List[TableColumn], style S ListStyle) => init{ cells; columns; chosen = Int(0); style; focused = Bool(false); changed = Bool(false); opened = Int(0); sortedBy = Int(0); falling = Bool(false); reordered = Bool(false); _bar = ScrollBar(Axis.y, style); _sizing = Int(0); _resize = Draggable(); }
 Table[C, DefaultStyle](cells C CellSet, columns List[TableColumn]) => Table(cells, columns, DefaultStyle());
 
 /// The width of the columns, and the height of the headings and all rows.

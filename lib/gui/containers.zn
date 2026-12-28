@@ -169,8 +169,9 @@ type Split[A Widget, B Widget, S LineStyle] = struct {
 	style S;
 	// The first child's part of the space, from 0 to 1.
 	part Float;
-	// Whether the second child lies below the first child.
-	vertical Bool;
+	// `x` for two children beside each other, or `y` for the second child below
+	// the first.
+	axis Axis;
 	// The least length of each child.
 	least Px;
 	changed Bool;
@@ -179,21 +180,24 @@ type Split[A Widget, B Widget, S LineStyle] = struct {
 	_exact Float;
 }
 
-Split[A, B, S](first A Widget, second B Widget, part Float, style S LineStyle) => init{ first; second; style; part; vertical = Bool(false); least = Px(32); changed = Bool(false); _start = part; _drag = Draggable(); _exact = part; }
-Split[A, B, DefaultStyle](first A Widget, second B Widget, part Float) => Split(first, second, part, DefaultStyle());
+/// The children lie beside each other, unless the program passes an `axis`.
+Split[A, B, S](first A Widget, second B Widget, part Float, style S LineStyle) => Split(first, second, part, Axis.x, style);
+Split[A, B, S](first A Widget, second B Widget, part Float, axis Axis, style S LineStyle) => init{ first; second; style; part; axis; least = Px(32); changed = Bool(false); _start = part; _drag = Draggable(); _exact = part; }
+Split[A, B, DefaultStyle](first A Widget, second B Widget, part Float) => Split(first, second, part, Axis.x, DefaultStyle());
+Split[A, B, DefaultStyle](first A Widget, second B Widget, part Float, axis Axis) => Split(first, second, part, axis, DefaultStyle());
 
 /// The whole space, or nothing on an unbounded axis.
 Size size(this Split[A Widget, B Widget, S LineStyle], c Constraints) => c:fill();
 
 Drawn draw(this Split[A Widget, B Widget, S LineStyle], size Size, input Input) mut {
 	extent Px = size.width;
-	if(this.vertical) {
+	if(this.axis == Axis.y) {
 		extent = size.height;
 	}
-	bar Rect = _splitBar(size, this:_at(extent), this.vertical);
+	bar Rect = _splitBar(size, this:_at(extent), this.axis);
 	this._drag!update(bar, input);
 	moved Px = this._drag.moved.x;
-	if(this.vertical) {
+	if(this.axis == Axis.y) {
 		moved = this._drag.moved.y;
 	}
 	before Float = this.part;
@@ -213,12 +217,12 @@ Drawn draw(this Split[A Widget, B Widget, S LineStyle], size Size, input Input) 
 	}
 	this.changed = ~(this.part == before);
 	at Px = this:_at(extent);
-	bar = _splitBar(size, at, this.vertical);
+	bar = _splitBar(size, at, this.axis);
 	a Rect = Rect(0, 0, at, size.height);
 	b Rect = Rect(at + 1, 0, _larger(0, size.width - at - 1), size.height);
 	line Rect = Rect(at, 0, 1, size.height);
 	shape Cursor = Cursor.leftRight;
-	if(this.vertical) {
+	if(this.axis == Axis.y) {
 		a = Rect(0, 0, size.width, at);
 		b = Rect(0, at + 1, size.width, _larger(0, size.height - at - 1));
 		line = Rect(0, at, size.width, 1);
@@ -246,8 +250,8 @@ Px _at(this Split[A Widget, B Widget, S LineStyle], extent Px) {
 }
 
 // The area around the line at `at` that takes the drag.
-Rect _splitBar(size Size, at Px, vertical Bool) {
-	if(vertical) {
+Rect _splitBar(size Size, at Px, axis Axis) {
+	if(axis == Axis.y) {
 		return Rect(0, at - 3, size.width, 7);
 	}
 	return Rect(at - 3, 0, 7, size.height);

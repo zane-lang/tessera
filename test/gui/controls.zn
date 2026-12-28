@@ -64,13 +64,12 @@ Unit controls(this Checks) mut {
 	slider.focused = Bool(true);
 	slider!gui$draw(ss, keyFrame(gui$KeyPress.left));
 	this!check(slider.value == 0.5, "an arrow key moves by a step");
-	slider.vertical = Bool(true);
+	slider.axis = gui$Axis.y;
 	vs gui$Size(18, 116);
 	slider.focused = Bool(false);
 	slider!gui$draw(vs, clickFrame(gui$Point(9, 8), true));
 	this!check(slider.value == 1.0, "a vertical slider has its 1 at the top");
-	slider = gui$Slider(0.3);
-	slider.vertical = Bool(true);
+	slider = gui$Slider(0.3, gui$Axis.y);
 	d = put(d, 270, 30, vs, slider!gui$draw(vs, idle()));
 
 	range gui$RangeSlider[gui$DefaultStyle] = gui$RangeSlider(0.2, 0.6);

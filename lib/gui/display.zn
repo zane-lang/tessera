@@ -262,18 +262,20 @@ Px _ascent(run TextRun) {
 	return run.glyphs[1].origin.y;
 }
 
-/// A thin line between two areas, across the longer side of its space.
+/// A thin line between two areas, in the middle of its space.
 type Divider[S LineStyle] = struct {
+	// The direction of the line: `x` between areas one above the other, or `y`
+	// between areas beside each other.
+	axis Axis;
 	style S;
-	vertical Bool;
 }
 
-Divider[S](style S LineStyle, vertical Bool) => init{ style; vertical; }
-Divider[DefaultStyle]() => Divider(DefaultStyle(), false);
-Divider[DefaultStyle](vertical Bool) => Divider(DefaultStyle(), vertical);
+Divider[S](axis Axis, style S LineStyle) => init{ axis; style; }
+Divider[DefaultStyle]() => Divider(Axis.x, DefaultStyle());
+Divider[DefaultStyle](axis Axis) => Divider(axis, DefaultStyle());
 
 Size size(this Divider[S LineStyle], c Constraints) {
-	if(this.vertical) {
+	if(this.axis == Axis.y) {
 		return c:fit(Size(1, c:fill().height));
 	}
 	return c:fit(Size(c:fill().width, 1));
@@ -281,7 +283,7 @@ Size size(this Divider[S LineStyle], c Constraints) {
 
 Drawn draw(this Divider[S LineStyle], size Size, input Input) mut {
 	d Drawn();
-	if(this.vertical) {
+	if(this.axis == Axis.y) {
 		d!rect(Rect((size.width - 1) / 2.0, 0, 1, size.height), this.style:line());
 		return d;
 	}

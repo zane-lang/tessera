@@ -21,11 +21,11 @@ Row(gap gui$Px) => init{ gap; align = Align.start; }
 Row(gap gui$Px, align Align) => init{ gap; align; }
 
 /// The size that fits children of `sizes`, for a container's `size` method.
-gui$Size measure(this Row, sizes List[gui$Size]) => _measure(false, this.gap, sizes);
+gui$Size measure(this Row, sizes List[gui$Size]) => _measure(gui$Axis.x, this.gap, sizes);
 
 /// One rectangle per child, in a container of the size `size`.
 List[gui$Rect] place(this Row, size gui$Size, sizes List[gui$Size]) =>
-	_place(false, this.gap, this.align, size, sizes, List(Float));
+	_place(gui$Axis.x, this.gap, this.align, size, sizes, List(Float));
 
 /// Children one below the other, `gap` apart, each at its measured height.
 type Column = struct {
@@ -38,11 +38,11 @@ Column(gap gui$Px) => init{ gap; align = Align.start; }
 Column(gap gui$Px, align Align) => init{ gap; align; }
 
 /// The size that fits children of `sizes`, for a container's `size` method.
-gui$Size measure(this Column, sizes List[gui$Size]) => _measure(true, this.gap, sizes);
+gui$Size measure(this Column, sizes List[gui$Size]) => _measure(gui$Axis.y, this.gap, sizes);
 
 /// One rectangle per child, in a container of the size `size`.
 List[gui$Rect] place(this Column, size gui$Size, sizes List[gui$Size]) =>
-	_place(true, this.gap, this.align, size, sizes, List(Float));
+	_place(gui$Axis.y, this.gap, this.align, size, sizes, List(Float));
 
 /// A child of a `Flex`: its measured size, and the weight with which it shares
 /// the leftover space. A child of weight 0 keeps its measured size, and so does
@@ -64,27 +64,33 @@ FlexItem(size gui$Size, weight Float) => init{ size; weight; }
 /// leave. Each child is a `FlexItem`, which `grow` or `fixed` makes from its
 /// measured size.
 type Flex = struct {
+	// `x` for a row, or `y` for a column.
+	axis gui$Axis;
 	gap gui$Px;
 	align Align;
-	_vertical Bool;
 }
 
+/// A row or a column, for a program that chooses the axis while it runs. The
+/// children stretch across the line.
+Flex(axis gui$Axis, gap gui$Px) => Flex(axis, gap, Align.stretch);
+Flex(axis gui$Axis, gap gui$Px, align Align) => init{ axis; gap; align; }
+
 /// A row that stretches its children to its height.
-Flex.row(gap gui$Px) => Flex.row(gap, Align.stretch);
-Flex.row(gap gui$Px, align Align) => init{ gap; align; _vertical = Bool(false); }
+Flex.row(gap gui$Px) => Flex(gui$Axis.x, gap);
+Flex.row(gap gui$Px, align Align) => Flex(gui$Axis.x, gap, align);
 
 /// A column that stretches its children to its width.
-Flex.column(gap gui$Px) => Flex.column(gap, Align.stretch);
-Flex.column(gap gui$Px, align Align) => init{ gap; align; _vertical = Bool(true); }
+Flex.column(gap gui$Px) => Flex(gui$Axis.y, gap);
+Flex.column(gap gui$Px, align Align) => Flex(gui$Axis.y, gap, align);
 
 /// The size that fits the children `items` with no space to share.
-gui$Size measure(this Flex, items List[FlexItem]) => _measure(this._vertical, this.gap, _sizes(items));
+gui$Size measure(this Flex, items List[FlexItem]) => _measure(this.axis, this.gap, _sizes(items));
 
 /// One rectangle per child, in a container of the size `size`. Without space
 /// to share, or on an unbounded axis, every child keeps its measured extent
 /// along the line; `align` still sets its extent across the line.
 List[gui$Rect] place(this Flex, size gui$Size, items List[FlexItem]) =>
-	_place(this._vertical, this.gap, this.align, size, _sizes(items), _weights(items));
+	_place(this.axis, this.gap, this.align, size, _sizes(items), _weights(items));
 
 List[gui$Size] _sizes(items List[FlexItem]) {
 	sizes List[gui$Size] = List(gui$Size);
@@ -107,36 +113,41 @@ List[Float] _weights(items List[FlexItem]) {
 gui$Px _zero() => gui$Px(0);
 
 // A size's extent along a line and across it.
-gui$Px _along(vertical Bool, s gui$Size) {
-	if(vertical) {
+gui$Px _along(axis gui$Axis, s gui$Size) {
+	if(axis == gui$Axis.y) {
 		return s.height;
 	}
 	return s.width;
 }
 
-gui$Px _across(vertical Bool, s gui$Size) => _along(~vertical, s);
+gui$Px _across(axis gui$Axis, s gui$Size) {
+	if(axis == gui$Axis.y) {
+		return s.width;
+	}
+	return s.height;
+}
 
-gui$Size _measure(vertical Bool, gap gui$Px, sizes List[gui$Size]) {
+gui$Size _measure(axis gui$Axis, gap gui$Px, sizes List[gui$Size]) {
 	along gui$Px = _zero();
 	across gui$Px = _zero();
 	loop(sizes:size()) {
 		(i);
-		along = along + _along(vertical, sizes[i]);
+		along = along + _along(axis, sizes[i]);
 		if(1 < i) {
 			along = along + gap;
 		}
-		across = _larger(across, _across(vertical, sizes[i]));
+		across = _larger(across, _across(axis, sizes[i]));
 	}
-	if(vertical) {
+	if(axis == gui$Axis.y) {
 		return gui$Size(across, along);
 	}
 	return gui$Size(along, across);
 }
 
-List[gui$Rect] _place(vertical Bool, gap gui$Px, align Align, size gui$Size, sizes List[gui$Size], weights List[Float]) {
-	content gui$Size = _measure(vertical, gap, sizes);
-	across gui$Px = _bounded(_across(vertical, size), _across(vertical, content));
-	left gui$Px = _larger(_zero(), _bounded(_along(vertical, size), _along(vertical, content)) - _along(vertical, content));
+List[gui$Rect] _place(axis gui$Axis, gap gui$Px, align Align, size gui$Size, sizes List[gui$Size], weights List[Float]) {
+	content gui$Size = _measure(axis, gap, sizes);
+	across gui$Px = _bounded(_across(axis, size), _across(axis, content));
+	left gui$Px = _larger(_zero(), _bounded(_along(axis, size), _along(axis, content)) - _along(axis, content));
 	// The weights as parts of the largest weight, so that their sum is finite.
 	largest Float(0);
 	loop(sizes:size()) {
@@ -153,13 +164,13 @@ List[gui$Rect] _place(vertical Bool, gap gui$Px, align Align, size gui$Size, siz
 	at gui$Px = _zero();
 	loop(sizes:size()) {
 		(i);
-		extent gui$Px = _along(vertical, sizes[i]);
+		extent gui$Px = _along(axis, sizes[i]);
 		weight Float = _weight(weights, i);
 		if(0.0 < weight) {
 			extent = extent + left * (weight / largest / total);
 		}
-		span _Span = _aligned(align, across, _across(vertical, sizes[i]));
-		upright Bool = if(vertical) {
+		span _Span = _aligned(align, across, _across(axis, sizes[i]));
+		upright Bool = if(axis == gui$Axis.y) {
 			rects!push(gui$Rect(span.start, at, span.extent, extent));
 		}
 		upright:else() {

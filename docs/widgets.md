@@ -61,7 +61,7 @@ A widget that changes with time requests no redraw: the runner compares each fra
 | `ScrollBar` | The bar alone, for a widget that scrolls its own content | drag | exists |
 | `Pages` | Several pages of which one shows, with a sliding change, as in a slideshow; the arrows and the dots are optional | page, animation | exists |
 | `Tabs` | A row of tab captions that selects a page | selected tab | exists |
-| `Split` | Two areas with a divider that the user drags | divider position | exists |
+| `Split` | Two areas, side by side or one above the other, with a divider that the user drags | divider position | exists |
 | `Resizable` | One child whose edges and corners the user drags, as for a side panel in a row; the parent lays the other children out around its size | size | exists |
 | `Collapse` | A heading that shows or hides its content | open, animation | exists |
 | `Accordion` | Several `Collapse` sections of which at most one is open | open section | exists |
@@ -81,7 +81,7 @@ A widget that changes with time requests no redraw: the runner compares each fra
 | --- | --- | --- |
 | `Text` | Text without a background, with a font, a size, a colour, an alignment, line wrapping and an ellipsis for text that does not fit | exists |
 | `Picture` | An image that fits, fills or stretches over its space; `gui$Image` is the image's handle | exists |
-| `Divider` | A thin line between two areas | exists |
+| `Divider` | A thin horizontal or vertical line between two areas | exists |
 | `Icon` | One of the symbols of `gui$Symbol`, drawn from lines | exists |
 | `Progress` | A bar for a known fraction of a task, or an animation for an unknown one | exists |
 | `Spinner` | A turning arc for a short wait | exists |
