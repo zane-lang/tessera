@@ -17,6 +17,12 @@ Float requestFor(glide gui$Glide) {
 	return requestOf(d);
 }
 
+Float requestFor(transition gui$Transition) {
+	d gui$Drawn();
+	d!gui$follow(transition);
+	return requestOf(d);
+}
+
 // Runs a frame that draws `d` without an event, and returns the seconds until the
 // next frame. `same` is whether the window shows its picture already.
 Float after(this gui$Session, d gui$Drawn, time Float, same Bool) mut => this!after(d, List(gui$Event), time, same);
@@ -201,6 +207,61 @@ Unit rests(this Checks) mut {
 	glide.seconds = Float(0);
 	glide!gui$follow(3.0, after(0.0));
 	this!check(glide.value == 3.0, "a glide without a time reaches its goal at once");
+
+	// The easing functions.
+	this!check(gui$linear(0.25) == 0.25, "a linear move has a constant speed");
+	this!check(nearly(gui$ease(0.25), 0.15625) and nearly(gui$ease(0.75), 0.84375), "ease starts and ends slowly");
+	this!check(nearly(gui$easeIn(0.5), 0.25) and nearly(gui$easeOut(0.5), 0.75), "easeIn starts slowly and easeOut ends slowly");
+	in(List([gui$linear(0.0), gui$ease(0.0), gui$easeIn(0.0), gui$easeOut(0.0)])) {
+		(start);
+		this!check(start == 0.0, "an easing function starts at 0");
+	}
+	in(List([gui$linear(1.0), gui$ease(1.0), gui$easeIn(1.0), gui$easeOut(1.0)])) {
+		(end);
+		this!check(end == 1.0, "an easing function ends at 1");
+	}
+
+	// A transition whose moves take 1 second. The first frame of a move after a rest
+	// passes at most 1/60 of a second.
+	move gui$Transition = gui$Transition(10.0, 1.0, gui$easeIn);
+	move!gui$follow(10.0, after(0.1));
+	this!check(move.value == 10.0 and endless(requestFor(move)), "a transition at its goal rests");
+	move!gui$follow(30.0, after(0.1));
+	this!check(nearly(move.value, 10.0 + 20.0 * frameTime() * frameTime()), "a transition leaves its resting place with the step of one frame");
+	this!check(nearly(requestFor(move), frameTime()), "a transition requests a frame while it moves");
+	move!gui$follow(30.0, after(0.5 - frameTime()));
+	this!check(nearly(move.value, 15.0), "a transition follows its easing function, not " + String(move.value));
+	// A quarter of the way lies behind the value, so the way back takes 1/4 second.
+	move!gui$follow(10.0, after(0.0));
+	this!check(nearly(move.value, 15.0), "a new goal starts a move from the current value");
+	move!gui$follow(10.0, after(0.125));
+	this!check(nearly(move.value, 13.75), "an interrupted transition returns in less time, not " + String(move.value));
+	move!gui$follow(10.0, after(0.13));
+	this!check(move.value == 10.0 and nearly(requestFor(move), frameTime()), "a transition ends at its goal and requests one more frame");
+	move!gui$follow(10.0, after(0.1));
+	this!check(endless(requestFor(move)), "a transition rests after its move");
+	// The next move takes the whole time again, also when an interruption makes the
+	// distance longer.
+	move!gui$follow(12.0, after(frameTime()));
+	move!gui$follow(12.0, after(0.5 - frameTime()));
+	this!check(nearly(move.value, 10.5), "a move after a rest takes the whole time, not " + String(move.value));
+	move!gui$follow(110.5, after(0.0));
+	move!gui$follow(110.5, after(0.5));
+	this!check(nearly(move.value, 35.5), "a longer way after an interruption takes no more than the whole time, not " + String(move.value));
+	// A goal at the current value ends the move.
+	move!gui$follow(35.5, after(0.0));
+	this!check(nearly(move.value, 35.5), "a goal at the current value stops the transition");
+	move.seconds = Float(0);
+	move!gui$follow(3.0, after(0.0));
+	this!check(move.value == 3.0, "a transition without a time reaches its goal at once");
+	own gui$Transition = gui$Transition(0.0, 1.0, Float(part Float) => part * part * part);
+	own!gui$follow(8.0, after(frameTime()));
+	own!gui$follow(8.0, after(0.5 - frameTime()));
+	this!check(nearly(own.value, 1.0), "a transition takes an easing function of the program's own");
+	plain gui$Transition = gui$Transition(0.0, 1.0);
+	plain!gui$follow(1.0, after(frameTime()));
+	plain!gui$follow(1.0, after(0.25 - frameTime()));
+	this!check(nearly(plain.value, 0.15625), "a transition uses ease by default");
 
 	// A widget's value that leaves its resting place after a check of 0.1 seconds.
 	loose gui$Constraints = gui$Constraints.loose(gui$Size(300, 400));

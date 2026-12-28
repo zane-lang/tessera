@@ -130,7 +130,7 @@ Drawn draw(this Drawer[W Widget, S PanelStyle], input Input) mut {
 		return d;
 	}
 	own Input = this._overlay!input(input, window);
-	hidden Px = this.extent * (1.0 - _eased(shown));
+	hidden Px = this.extent * (1.0 - ease(shown));
 	extent Px = this.extent;
 	r Rect = match (this.edge) {
 		left => Rect(~hidden, 0, extent, window.height);

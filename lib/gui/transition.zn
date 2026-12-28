@@ -1,0 +1,81 @@
+package gui;
+
+import std.core$;
+import std.math;
+
+/// An easing function with a constant speed. An easing function takes the part of
+/// a move's time that has passed, from 0 to 1, and returns the part of the way
+/// that the value has covered.
+linear [Float|Float] = Float(part Float) => part;
+
+/// An easing function with a slow start and a slow end.
+ease [Float|Float] = Float(part Float) => part * part * (3.0 - 2.0 * part);
+
+/// An easing function with a slow start.
+easeIn [Float|Float] = Float(part Float) => part * part;
+
+/// An easing function with a slow end.
+easeOut [Float|Float] = Float(part Float) => 1.0 - (1.0 - part) * (1.0 - part);
+
+/// A number that moves to each new goal in a set time, along an easing function.
+/// A widget holds one, calls `follow` with the goal in each `draw`, draws with
+/// `value`, and passes the transition to `d!follow`:
+///
+/// ```
+/// this.width!follow(goal, input);
+/// d!follow(this.width);
+/// ```
+///
+/// A goal that changes in every frame, such as the pointer's position, starts a
+/// new move in every frame. A `Glide` suits such a goal.
+type Transition = struct {
+	// The number that the last `follow` computed. A program only reads it.
+	value Float;
+	// The time of a move, whatever its distance. A time of 0 moves the value to its
+	// goal at once. A move in progress keeps the time with which it started.
+	seconds Float;
+	// `linear`, `ease`, `easeIn`, `easeOut` or a function of the program's own.
+	easing [Float|Float];
+	// The two ends of the move, and the part of its time that has passed.
+	_from Float;
+	_to Float;
+	_passed Glide;
+}
+
+/// A transition that rests at `value`.
+Transition(value Float, seconds Float, easing [Float|Float]) => init{ value; seconds; easing; _from = value; _to = value; _passed = Glide(1.0, seconds); }
+Transition(value Float, seconds Float) => Transition(value, seconds, ease);
+
+/// Moves the value towards `goal` by the time since the previous frame. A new goal
+/// starts a move from the current value. When the new goal interrupts a move, the
+/// new move takes less time if its distance is shorter, so a value that turns
+/// around halfway returns in half the time. The first step after a rest takes at
+/// most 1/60 of a second, as that of a `Glide` does (design §5.4).
+Unit follow(this Transition, goal Float, input Input) mut {
+	if(~(goal == this._to)) {
+		seconds Float = this.seconds;
+		if(this._passed.value < 1.0 and ~(this._from == this._to)) {
+			ratio Float = _distance(this.value, goal) / _distance(this._from, this._to);
+			seconds = math$min(seconds, this._passed.seconds * ratio);
+		}
+		this._from = this.value;
+		this._to = goal;
+		this._passed.value = Float(0);
+		this._passed.seconds = seconds;
+	}
+	this._passed!follow(1.0, input);
+	this.value = this._to;
+	if(this._passed.value < 1.0) {
+		easing [Float|Float] = this.easing;
+		this.value = this._from + (this._to - this._from) * easing(this._passed.value);
+	}
+	return Unit();
+}
+
+/// Requests the next frame while `transition` moves, as `follow` does for a `Glide`.
+Unit follow(this Drawn, transition Transition) mut {
+	this!follow(transition._passed);
+	return Unit();
+}
+
+Float _distance(a Float, b Float) => math$max(a - b, b - a);

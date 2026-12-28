@@ -366,6 +366,36 @@ Drawn draw(this Lamp, size Size, input Input) mut {
 
 `d!follow(glide)` requests the next frame while the value moves. The two calls are separate because a `mut` method writes its subject alone ([`effects.md`](https://github.com/zane-lang/spec/blob/main/spec/effects.md) §4.2). `Pages`, `Collapse`, `Accordion`, `Dialog` and `Drawer` use a `Glide`.
 
+`gui$Transition` is a number that moves to each new goal in a set time, along an **easing function**. A `Glide` needs more time for a longer way, and a `Transition` takes the same time for every way. A widget uses both in the same manner:
+
+```zane
+type Meter = struct {
+	level Float;
+	_width Transition;
+}
+
+Meter() => init{ level = Float(0); _width = Transition(0.0, 0.3, easeOut); }   // 0.3 seconds for each move
+
+Drawn draw(this Meter, size Size, input Input) mut {
+	this._width!follow(this.level, input);
+	d Drawn();
+	d!follow(this._width);
+	d!rect(Rect(0, 0, size.width * this._width.value, size.height), Color.rgb(40, 110, 220));
+	return d;
+}
+```
+
+An easing function takes the part of the time that has passed, from 0 to 1, and returns the part of the way that the value has covered. The package has four, and a program passes its own as a lambda, such as `Float(part Float) => part * part * part`:
+
+| Easing function | Speed |
+| --- | --- |
+| `gui$linear` | constant |
+| `gui$ease` | a slow start and a slow end; a `Transition` without an easing function uses it |
+| `gui$easeIn` | a slow start |
+| `gui$easeOut` | a slow end |
+
+A goal that changes during a move starts a new move from the current value. The new move takes less time when its way is shorter than that of the interrupted move, so a value that turns around halfway returns in half the time. A goal that changes in every frame, such as the pointer's position, starts a new move in every frame, so a `Glide` suits it better.
+
 A widget measures a hold or a double-click window by storing `input:time()` at the press and comparing a later frame's `input:time()` with it. A timestamp serves those cross-frame measurements without drift: a widget that summed deltas instead would accumulate their rounding.
 
 The runner reads the clock where it already runs C. The desktop runner reads pugl's clock (`puglGetTime`) and a host-format library reads the platform's clock in its C glue, so a frame calls no clock of its own. Time therefore reaches widgets the way events and the window's size do:
