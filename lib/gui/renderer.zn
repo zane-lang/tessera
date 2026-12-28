@@ -327,7 +327,7 @@ Color _paint(p Primitive, x Float, y Float, source Pixels) {
 	if(p.style == 2 and 0.0 < p.gr) {
 		t = _length(x - p.gx0, y - p.gy0) / p.gr;
 	}
-	return _mix(p.first, p.last, math$min(math$max(t, 0.0), 1.0));
+	return p.first:mix(p.last, math$min(math$max(t, 0.0), 1.0));
 }
 
 // The column or row of `count` texels that the coordinate `at` samples
@@ -335,18 +335,6 @@ Color _paint(p Primitive, x Float, y Float, source Pixels) {
 Int _texel(at Float, from Float, to Float, count Int) {
 	i Int = Int.truncate(math$floor((at - from) / (to - from) * Float(count))) + 1;
 	return math$min(math$max(i, 1), count);
-}
-
-// The colour `t` of the way from `a` to `b`, mixed with premultiplied alpha.
-Color _mix(a Color, b Color, t Float) {
-	alpha Float = a.alpha + (b.alpha - a.alpha) * t;
-	if(~(0.0 < alpha)) {
-		return Color(0.0, 0.0, 0.0, 0.0);
-	}
-	red Float = (a.red * a.alpha + (b.red * b.alpha - a.red * a.alpha) * t) / alpha;
-	green Float = (a.green * a.alpha + (b.green * b.alpha - a.green * a.alpha) * t) / alpha;
-	blue Float = (a.blue * a.alpha + (b.blue * b.alpha - a.blue * a.alpha) * t) / alpha;
-	return Color(red, green, blue, alpha);
 }
 
 Float _length(x Float, y Float) => math$sqrt(x * x + y * y);

@@ -107,7 +107,8 @@ Unit styles(this Checks) mut {
 	field!gui$draw(long, clickFrame(gui$Point(20, 10), true));
 	this!golden("field-light", shown(field!gui$draw(long, idle()), long));
 
-	hover gui$Input = gui$Input(gui$Point(10, 10), List(gui$Event), 0.0, 0.0);
+	button!gui$draw(wide, restingAt(gui$Point(10, 10), frameTime()));
+	hover gui$Input = restingAt(gui$Point(10, 10), 1.0);
 	this!golden("button-hovered", shown(button!gui$draw(wide, hover), wide));
 
 	switch gui$Toggle[Paper] = gui$Toggle(true, Paper());

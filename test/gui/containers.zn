@@ -65,6 +65,9 @@ gui$Input after(seconds Float) => gui$Input(gui$Point(~10, ~10), List(gui$Event)
 gui$Input starting() => after(frameTime());
 Float frameTime() => Float(1) / 60.0;
 
+// A frame without an event whose pointer rests at `at`, `seconds` after the last.
+gui$Input restingAt(at gui$Point, seconds Float) => gui$Input(at, List(gui$Event), 0.0, seconds);
+
 Unit containers(this Checks) mut {
 	size gui$Size(420, 300);
 	d gui$Drawn();

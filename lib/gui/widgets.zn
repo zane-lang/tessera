@@ -19,9 +19,11 @@ type Button[S ButtonStyle] = struct {
 	// press of the mouse drops the focus.
 	focused Bool;
 	_click Clickable;
+	// How far the look under the pointer shows, from 0 to 1.
+	_hover _Move;
 }
 
-Button[S](caption String, style S ButtonStyle) => init{ caption; style; clicked = Bool(false); focused = Bool(false); _click = Clickable(); }
+Button[S](caption String, style S ButtonStyle) => init{ caption; style; clicked = Bool(false); focused = Bool(false); _click = Clickable(); _hover = _Move(_appearing()); }
 
 /// A button in the default style.
 Button[DefaultStyle](caption String) => Button(caption, DefaultStyle());
@@ -38,11 +40,33 @@ Drawn draw(this Button[S ButtonStyle], size Size, input Input) mut {
 	this.clicked = this._click.clicked;
 	d Drawn();
 	state State{ hovered = this._click.hovered; held = this._click.held; focused; }
-	box Box = this.style:button(state);
+	this._hover!follow(_openness(state.hovered), input);
+	d!follow(this._hover);
+	box Box = _buttonBox(this.style, state, this._hover:value());
 	d!box(r, box);
 	run TextRun = this.style:text(this.caption, unbounded);
-	d!text(run, _centered(run.size, box, size), this.style:buttonInk(state));
+	d!text(run, _centered(run.size, box, size), _buttonInk(this.style, state, this._hover:value()));
 	return d;
+}
+
+// The look of a button of which the part `hovered` shows the pointer over it. A
+// press shows at once.
+Box _buttonBox(style S ButtonStyle, state State, hovered Float) {
+	if(state.held) {
+		return style:button(state);
+	}
+	rest State{ focused = state.focused; }
+	over State{ hovered = true; focused = state.focused; }
+	return style:button(rest):mix(style:button(over), hovered);
+}
+
+Color _buttonInk(style S ButtonStyle, state State, hovered Float) {
+	if(state.held) {
+		return style:buttonInk(state);
+	}
+	rest State{ focused = state.focused; }
+	over State{ hovered = true; focused = state.focused; }
+	return style:buttonInk(rest):mix(style:buttonInk(over), hovered);
 }
 
 // Where content of the size `content` starts when it lies in the middle of the
@@ -57,9 +81,11 @@ type Toggle[S ToggleStyle] = struct {
 	on Bool;
 	style S;
 	focused Bool;
+	// How far the thumb is on its way from off to on, from 0 to 1.
+	_shown _Move;
 }
 
-Toggle[S](on Bool, style S ToggleStyle) => init{ on; style; focused = Bool(false); }
+Toggle[S](on Bool, style S ToggleStyle) => init{ on; style; focused = Bool(false); _shown = _Move(_switching()); }
 
 /// A switch in the default style.
 Toggle[DefaultStyle](on Bool) => Toggle(on, DefaultStyle());
@@ -75,15 +101,19 @@ Drawn draw(this Toggle[S ToggleStyle], size Size, input Input) mut {
 	}
 	radius Px = _smaller(size.width, size.height) / 2.0;
 	state State{ hovered = input:over(r); on = this.on; focused = this.focused; }
-	x Px = radius;
-	if(this.on) {
-		x = size.width - radius;
-	}
+	this._shown!follow(_openness(this.on), input);
+	part Float = this._shown:value();
+	off State = state;
+	off.on = Bool(false);
+	on State = state;
+	on.on = Bool(true);
+	thumb Color = this.style:toggleThumb(off):mix(this.style:toggleThumb(on), part);
 	d Drawn();
-	d!rect(r, Radii(radius), this.style:toggleTrack(state));
+	d!follow(this._shown);
+	d!rect(r, Radii(radius), this.style:toggleTrack(off):mix(this.style:toggleTrack(on), part));
 	if(this.focused) {
-		d!border(r, Radii(radius), 1, this.style:toggleThumb(state));
+		d!border(r, Radii(radius), 1, thumb);
 	}
-	d!circle(Point(x, size.height / 2.0), _larger(0, radius - 3), this.style:toggleThumb(state));
+	d!circle(Point(_between(radius, size.width - radius, part), size.height / 2.0), _larger(0, radius - 3), thumb);
 	return d;
 }

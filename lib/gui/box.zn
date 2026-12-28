@@ -47,6 +47,24 @@ Box{
 	shadowColor Color = Color.clear;
 } => init{ padding; fill; radii; borderWidth; borderColor; shadowOffset; shadowBlur; shadowColor; }
 
+/// The box at `part` of the way to `other`, from 0 to 1, for a widget that moves
+/// from the look of one state to the look of another.
+Box mix(this Box, other Box, part Float) => Box{
+	padding = Insets(
+		_between(this.padding.left, other.padding.left, part),
+		_between(this.padding.top, other.padding.top, part),
+		_between(this.padding.right, other.padding.right, part),
+		_between(this.padding.bottom, other.padding.bottom, part)
+	);
+	fill = this.fill:mix(other.fill, part);
+	radii = _between(this.radii, other.radii, part);
+	borderWidth = _between(this.borderWidth, other.borderWidth, part);
+	borderColor = this.borderColor:mix(other.borderColor, part);
+	shadowOffset = this.shadowOffset + (other.shadowOffset - this.shadowOffset) * part;
+	shadowBlur = _between(this.shadowBlur, other.shadowBlur, part);
+	shadowColor = this.shadowColor:mix(other.shadowColor, part);
+}
+
 /// The size of the box around content of the size `content`.
 Size size(this Box, content Size) => Size(
 	content.width + this.padding.left + this.padding.right,

@@ -23,8 +23,10 @@ Unit controls(this Checks) mut {
 	bs gui$Size = box:gui$size(room);
 	d = put(d, 8, 8, bs, box!gui$draw(bs, idle()));
 	click gui$Input = dragFrame(gui$Point(5, 5), gui$Point(5, 5));
-	d = put(d, 80, 8, bs, box!gui$draw(bs, click));
+	box!gui$draw(bs, click);
 	this!check(box.on and box.changed, "a click checks a box");
+	box!gui$draw(bs, restingAt(gui$Point(5, 5), frameTime()));
+	d = put(d, 80, 8, bs, box!gui$draw(bs, restingAt(gui$Point(5, 5), 1.0)));
 	box.mixed = Bool(true);
 	d = put(d, 150, 8, bs, box!gui$draw(bs, idle()));
 	this!check(~box.changed, "a box reports a change once");
@@ -40,7 +42,8 @@ Unit controls(this Checks) mut {
 	rs gui$Size = radio:gui$size(room);
 	radio!gui$draw(rs, clickFrame(gui$Point(8, 34), true));
 	this!check(radio.chosen == 2 and radio.changed, "a press chooses an option");
-	d = put(d, 8, 34, rs, radio!gui$draw(rs, idle()));
+	radio!gui$draw(rs, starting());
+	d = put(d, 8, 34, rs, radio!gui$draw(rs, after(1.0)));
 	radio.focused = Bool(true);
 	radio!gui$draw(rs, keyFrame(gui$KeyPress.down));
 	radio!gui$draw(rs, keyFrame(gui$KeyPress.down));
@@ -103,6 +106,8 @@ Unit controls(this Checks) mut {
 	off.enabled = Bool(true);
 	off!gui$draw(os, click);
 	this!check(off.content.clicked, "an enabled child receives its click");
+	off!gui$draw(os, restingAt(gui$Point(0, 0), frameTime()));
+	off!gui$draw(os, restingAt(gui$Point(0, 0), 1.0));
 	off.content.focused = Bool(true);
 	d = put(d, 80, 186, os, off!gui$draw(os, keyFrame(gui$KeyPress.enter)));
 	this!check(off.content.clicked, "enter clicks a focused button");

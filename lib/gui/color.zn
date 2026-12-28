@@ -29,6 +29,20 @@ Color.clear Color(0.0, 0.0, 0.0, 0.0);
 /// The colour with its alpha multiplied by `opacity`.
 Color fade(this Color, opacity Float) => Color(this.red, this.green, this.blue, this.alpha * opacity);
 
+/// The colour at `part` of the way to `other`, from 0 to 1. The channels are mixed
+/// with premultiplied alpha, so a colour that fades in from `Color.clear` keeps
+/// its hue.
+Color mix(this Color, other Color, part Float) {
+	alpha Float = this.alpha + (other.alpha - this.alpha) * part;
+	if(~(0.0 < alpha)) {
+		return Color(0.0, 0.0, 0.0, 0.0);
+	}
+	red Float = (this.red * this.alpha + (other.red * other.alpha - this.red * this.alpha) * part) / alpha;
+	green Float = (this.green * this.alpha + (other.green * other.alpha - this.green * this.alpha) * part) / alpha;
+	blue Float = (this.blue * this.alpha + (other.blue * other.alpha - this.blue * this.alpha) * part) / alpha;
+	return Color(red, green, blue, alpha);
+}
+
 /// How a shape is filled: one colour, or a gradient between two colours.
 /// A linear gradient runs from `from` to `to`; a radial one from `from`, its
 /// centre, out to `radius`. Past either end the end colour continues.
@@ -70,6 +84,27 @@ Paint.radial(center Point, radius Px, first Color, last Color) => init{
 
 implicit Paint(color Color) => Paint.solid(color);
 
+/// The paint at `part` of the way to `other`, from 0 to 1. A colour turns into a
+/// gradient along the gradient's own line or circle. A linear and a radial
+/// gradient have no shape between them, so the shape changes halfway.
+Paint mix(this Paint, other Paint, part Float) {
+	mixed Paint = this;
+	if(this._style == 0 or ~(other._style == 0) and 0.5 < part) {
+		mixed = other;
+	}
+	if(this._style == other._style) {
+		mixed._from = this._from + (other._from - this._from) * part;
+		mixed._to = this._to + (other._to - this._to) * part;
+		mixed._radius = _between(this._radius, other._radius, part);
+	}
+	mixed._first = this._first:mix(other._first, part);
+	mixed._last = this._last:mix(other._last, part);
+	return mixed;
+}
+
+// The length at `part` of the way from `a` to `b`.
+Px _between(a Px, b Px, part Float) => a + (b - a) * part;
+
 /// The radius of each corner of a rectangle, clockwise from the top left.
 type Radii = struct {
 	topLeft Px;
@@ -80,3 +115,10 @@ type Radii = struct {
 
 Radii(topLeft Px, topRight Px, bottomRight Px, bottomLeft Px) => init{ topLeft; topRight; bottomRight; bottomLeft; }
 Radii(all Px) => init{ topLeft = all; topRight = all; bottomRight = all; bottomLeft = all; }
+
+Radii _between(a Radii, b Radii, part Float) => Radii(
+	_between(a.topLeft, b.topLeft, part),
+	_between(a.topRight, b.topRight, part),
+	_between(a.bottomRight, b.bottomRight, part),
+	_between(a.bottomLeft, b.bottomLeft, part)
+);

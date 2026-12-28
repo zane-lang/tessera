@@ -3,9 +3,6 @@ package gui;
 import std.core$;
 import std.math;
 
-// A smooth start and end for a value that runs from 0 to 1.
-Float _eased(value Float) => value * value * (3.0 - 2.0 * value);
-
 /// A row of captions of which one is chosen. The program shows the page of the
 /// number `chosen`, for example with `Pages`.
 type Tabs[S TabStyle] = struct {
@@ -14,9 +11,10 @@ type Tabs[S TabStyle] = struct {
 	style S;
 	changed Bool;
 	focused Bool;
+	_highlight _Move;
 }
 
-Tabs[S](captions List[String], chosen Int, style S TabStyle) => init{ captions; chosen; style; changed = Bool(false); focused = Bool(false); }
+Tabs[S](captions List[String], chosen Int, style S TabStyle) => init{ captions; chosen; style; changed = Bool(false); focused = Bool(false); _highlight = _Move(_choosing()); }
 Tabs[DefaultStyle](captions List[String], chosen Int) => Tabs(captions, chosen, DefaultStyle());
 
 /// The captions side by side, each as wide as its text.
@@ -39,7 +37,7 @@ Drawn draw(this Tabs[S TabStyle], size Size, input Input) mut {
 		next Int = _arrowed(input, before, this.captions:size());
 		this.chosen = next;
 	}
-	d Drawn();
+	places List[Rect] = List(Rect);
 	x Px(0);
 	loop(this.captions:size()) {
 		(i);
@@ -47,12 +45,12 @@ Drawn draw(this Tabs[S TabStyle], size Size, input Input) mut {
 		if(input:pressedIn(r)) {
 			this.chosen = i;
 		}
-		on Bool = this.chosen == i;
-		d!_tab(this.style, this.captions[i], r, State{ hovered = input:over(r); on; focused = this.focused and on; });
+		places!push(r);
 		x = x + r.width;
 	}
 	this.changed = ~(this.chosen == before);
-	return d;
+	this._highlight!_choose(this.chosen, this.captions:size(), input);
+	return _tabs(this.style, this.captions, places, this.chosen, this.focused, this._highlight, input);
 }
 
 /// Several pages of which one shows. A change of `page` slides the new page in.
@@ -120,7 +118,7 @@ Drawn draw(this Pages[P PageSet, S TrackStyle], size Size, input Input) mut {
 	if(this._shown < this._before) {
 		way = ~way;
 	}
-	part Float = _eased(this._slide.value);
+	part Float = ease(this._slide.value);
 	if(this._slide.value < 1.0 and 1 <= this._before and this._before <= count) {
 		d!add(Rect(~way * part, 0, size), this.content!drawPage(this._before, size, input:_none()));
 	}
@@ -276,18 +274,11 @@ Collapse[W, DefaultStyle](title String, content W Widget, open Bool) => Collapse
 // The seconds in which a section opens or closes.
 Float _openingTime() => Float(0.15);
 
-Float _openness(open Bool) {
-	if(open) {
-		return Float(1);
-	}
-	return Float(0);
-}
-
 /// The heading's height, and the child's height while it is open.
 Size size(this Collapse[W Widget, S RowStyle], c Constraints) {
 	inner Size = this.content:size(Constraints.loose(Size(c.max.width, unbounded)));
 	heading Size = _headingSize(this.title, this.style);
-	return c:fit(Size(_larger(heading.width, inner.width), heading.height + inner.height * _eased(this._shown.value)));
+	return c:fit(Size(_larger(heading.width, inner.width), heading.height + inner.height * ease(this._shown.value)));
 }
 
 Drawn draw(this Collapse[W Widget, S RowStyle], size Size, input Input) mut {
@@ -309,7 +300,7 @@ Drawn draw(this Collapse[W Widget, S RowStyle], size Size, input Input) mut {
 	if(0.0 < shown) {
 		inner Size = this.content:size(Constraints.loose(Size(size.width, unbounded)));
 		// The child slides out from below the heading.
-		view Rect = Rect(0, height, size.width, inner.height * _eased(shown));
+		view Rect = Rect(0, height, size.width, inner.height * ease(shown));
 		by Point = Point(0, view.height - inner.height);
 		whole Size = Size(size.width, inner.height);
 		child Drawn = this.content!draw(whole, input:inside(view):within(Rect(Point(view.x, view.y) + by, whole)));
@@ -371,7 +362,7 @@ Size size(this Accordion[P SectionSet, S RowStyle], c Constraints) {
 	shown List[Glide] = this:_parts();
 	loop(shown:size()) {
 		(i);
-		height = height + _headingSize(this.content:sectionTitle(i), this.style).height + this.content:sectionHeight(i, width) * _eased(shown[i].value);
+		height = height + _headingSize(this.content:sectionTitle(i), this.style).height + this.content:sectionHeight(i, width) * ease(shown[i].value);
 	}
 	return c:fit(Size(width, height));
 }
@@ -411,7 +402,7 @@ Drawn draw(this Accordion[P SectionSet, S RowStyle], size Size, input Input) mut
 		y = y + r.height;
 		if(0.0 < shown) {
 			whole Size = Size(size.width, this.content:sectionHeight(i, size.width));
-			view Rect = Rect(0, y, size.width, whole.height * _eased(shown));
+			view Rect = Rect(0, y, size.width, whole.height * ease(shown));
 			by Point = Point(0, view.height - whole.height);
 			child Drawn = this.content!drawSection(i, whole, input:inside(view):within(Rect(Point(view.x, view.y) + by, whole)));
 			d!add(view, _shiftedBy(child, by, whole));

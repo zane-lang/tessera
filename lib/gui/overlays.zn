@@ -130,7 +130,7 @@ Drawn draw(this Drawer[W Widget, S PanelStyle], input Input) mut {
 		return d;
 	}
 	own Input = this._overlay!input(input, window);
-	hidden Px = this.extent * (1.0 - _eased(shown));
+	hidden Px = this.extent * (1.0 - ease(shown));
 	extent Px = this.extent;
 	r Rect = match (this.edge) {
 		left => Rect(~hidden, 0, extent, window.height);
@@ -164,9 +164,10 @@ type Tooltip[S PanelStyle] = struct {
 	_rests Bool;
 	_since Float;
 	_shows Bool;
+	_shown Transition;
 }
 
-Tooltip[S](text String, style S PanelStyle) => init{ text; style; delay = Float(0.6); width = Px(240); _rests = Bool(false); _since = Float(0); _shows = Bool(false); }
+Tooltip[S](text String, style S PanelStyle) => init{ text; style; delay = Float(0.6); width = Px(240); _rests = Bool(false); _since = Float(0); _shows = Bool(false); _shown = Transition(0.0, _appearing()); }
 Tooltip[DefaultStyle](text String) => Tooltip(text, DefaultStyle());
 
 /// Draws the text next to `anchor`, the rectangle of the widget it describes,
@@ -177,6 +178,7 @@ Drawn draw(this Tooltip[S PanelStyle], anchor Rect, input Input) mut {
 	if(~input:over(anchor) or input:pressed()) {
 		this._rests = Bool(false);
 		this._shows = Bool(false);
+		this._shown = Transition(0.0, _appearing());
 		return d;
 	}
 	// A pointer that moves over the widget starts the wait again, until the text
@@ -191,6 +193,8 @@ Drawn draw(this Tooltip[S PanelStyle], anchor Rect, input Input) mut {
 		return d;
 	}
 	this._shows = Bool(true);
+	this._shown!follow(1.0, input);
+	d!follow(this._shown);
 	box Box = this.style:note();
 	run TextRun = this.style:text(this.text, this.width);
 	near Rect = Rect(anchor.x, anchor.y - 4, anchor.width, anchor.height + 8);
@@ -198,7 +202,7 @@ Drawn draw(this Tooltip[S PanelStyle], anchor Rect, input Input) mut {
 	popup Drawn();
 	popup!box(Rect(0, 0, r:size()), box);
 	popup!text(run, box:inner(r:size()):origin(), this.style:ink(State{}));
-	d!overlay(r, popup);
+	d!overlay(r, popup, false, this._shown.value);
 	return d;
 }
 
@@ -216,9 +220,10 @@ type _Message = struct {
 	// Whether a frame has drawn the message, and the time of the first such frame.
 	drawn Bool;
 	since Float;
+	shown Transition;
 }
 
-_Message(text String) => init{ text; drawn = Bool(false); since = Float(0); }
+_Message(text String) => init{ text; drawn = Bool(false); since = Float(0); shown = Transition(0.0, _switching()); }
 
 // The seconds that the message has shown at the time `now`.
 Float age(this _Message, now Float) => now - this.since;
@@ -249,6 +254,8 @@ Drawn draw(this Toast[S PanelStyle], input Input) mut {
 		}
 		left Float = this.seconds - shown:age(input:time());
 		if(0.0 < left) {
+			shown.shown!follow(1.0, input);
+			d!follow(shown.shown);
 			kept!push(shown);
 			d!wake(left - _fading());
 		}
@@ -280,7 +287,7 @@ Drawn draw(this Toast[S PanelStyle], input Input) mut {
 		if(own:pressedIn(at)) {
 			gone = i;
 		}
-		opacity Float = _part((this.seconds - kept[i]:age(input:time())) / _fading());
+		opacity Float = _part((this.seconds - kept[i]:age(input:time())) / _fading()) * kept[i].shown.value;
 		message Drawn();
 		message!box(Rect(0, 0, s), box);
 		message!text(run, box:inner(s):origin(), this.style:ink(State{}));

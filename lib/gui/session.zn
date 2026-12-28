@@ -67,8 +67,8 @@ Bool isAsking(this Session) => this._asking;
 /// The input of the next frame in a window of the size `window`. `time` is the
 /// frame's time in seconds, of any clock that never runs backwards. The input's
 /// delta is the time since the previous frame, and 0 in the first frame. While the
-/// picture rests (`paced`), the delta is at most 0.2 seconds. `Glide` keeps an
-/// animation that starts then from jumping.
+/// picture rests (`paced`), the delta is at most 0.2 seconds. `Glide` and
+/// `Transition` keep an animation that starts then from jumping.
 Input input(this Session, events List[Event], window Size, time Float) mut {
 	delta Float(0);
 	if(this._timed) {

@@ -15,9 +15,13 @@ type Checkbox[S CheckStyle] = struct {
 	changed Bool;
 	focused Bool;
 	_click Clickable;
+	// How far the mark shows, from 0 to 1, and whether it is the dash. A mark that
+	// fades away keeps its shape.
+	_shown _Move;
+	_dash Bool;
 }
 
-Checkbox[S](caption String, on Bool, style S CheckStyle) => init{ caption; on; mixed = Bool(false); style; changed = Bool(false); focused = Bool(false); _click = Clickable(); }
+Checkbox[S](caption String, on Bool, style S CheckStyle) => init{ caption; on; mixed = Bool(false); style; changed = Bool(false); focused = Bool(false); _click = Clickable(); _shown = _Move(_switching()); _dash = Bool(false); }
 Checkbox[DefaultStyle](caption String, on Bool) => Checkbox(caption, on, DefaultStyle());
 
 Size size(this Checkbox[S CheckStyle], c Constraints) => c:fit(_choiceSize(this.style:text(this.caption, unbounded)));
@@ -35,19 +39,41 @@ Drawn draw(this Checkbox[S CheckStyle], size Size, input Input) mut {
 	state State{ hovered = this._click.hovered; held = this._click.held; focused; on = this.on or this.mixed; }
 	run TextRun = this.style:text(this.caption, unbounded);
 	r Rect = _markRect(run, size);
-	box Box = this.style:check(state);
+	this._shown!follow(_openness(state.on), input);
+	part Float = this._shown:value();
+	if(state.on) {
+		this._dash = this.mixed;
+	}
+	box Box = _checkBox(this.style, state, part);
 	d Drawn();
+	d!follow(this._shown);
 	d!box(r, box);
 	mark Rect = box:inner(r:size());
-	if(state.on) {
+	if(0.0 < part) {
 		symbol Symbol = Symbol.check;
-		if(this.mixed) {
+		if(this._dash) {
 			symbol = Symbol.minus;
 		}
-		d!symbol(symbol, Rect(r.x + mark.x, r.y + mark.y, mark:size()), this.style:checkMark(state));
+		d!symbol(symbol, Rect(r.x + mark.x, r.y + mark.y, mark:size()), _checkInk(this.style, state):fade(part));
 	}
 	d!text(run, Point(r.width + _markGap(), (size.height - run.lineHeight) / 2.0), this.style:ink(state));
 	return d;
+}
+
+// The box of a mark of which the part `on` shows.
+Box _checkBox(style S CheckStyle, state State, on Float) {
+	off State = state;
+	off.on = Bool(false);
+	checked State = state;
+	checked.on = Bool(true);
+	return style:check(off):mix(style:check(checked), on);
+}
+
+// The colour of a mark that shows whole.
+Color _checkInk(style S CheckStyle, state State) {
+	checked State = state;
+	checked.on = Bool(true);
+	return style:checkMark(checked);
 }
 
 Px _markGap() => Px(8);
@@ -73,9 +99,11 @@ type Radio[S CheckStyle] = struct {
 	style S;
 	changed Bool;
 	focused Bool;
+	// How far the dot of each option shows, from 0 to 1.
+	_shown List[_Move];
 }
 
-Radio[S](options List[String], chosen Int, style S CheckStyle) => init{ options; chosen; style; changed = Bool(false); focused = Bool(false); }
+Radio[S](options List[String], chosen Int, style S CheckStyle) => init{ options; chosen; style; changed = Bool(false); focused = Bool(false); _shown = List(_Move); }
 Radio[DefaultStyle](options List[String], chosen Int) => Radio(options, chosen, DefaultStyle());
 
 Px _optionGap() => Px(8);
@@ -99,23 +127,35 @@ Drawn draw(this Radio[S CheckStyle], size Size, input Input) mut {
 		next Int = _arrowed(input, before, this.options:size());
 		this.chosen = next;
 	}
-	d Drawn();
 	y Px(0);
+	loop(this.options:size()) {
+		(i);
+		height Px = this.style:text(this.options[i], unbounded).lineHeight;
+		if(input:pressedIn(Rect(0, y, size.width, height))) {
+			this.chosen = i;
+		}
+		y = y + height + _optionGap();
+	}
+	if(~(this._shown:size() == this.options:size())) {
+		this._shown = List(this.options:size(), _Move(_switching()));
+	}
+	d Drawn();
+	y = Px(0);
 	loop(this.options:size()) {
 		(i);
 		run TextRun = this.style:text(this.options[i], unbounded);
 		r Rect = Rect(0, y, size.width, run.lineHeight);
-		if(input:pressedIn(r)) {
-			this.chosen = i;
-		}
 		on Bool = this.chosen == i;
 		state State{ hovered = input:over(r); on; focused = this.focused and on; }
 		mark Rect = _markRect(run, r:size());
-		box Box = this.style:check(state);
+		this._shown[i]!follow(_openness(on), input);
+		d!follow(this._shown[i]);
+		part Float = this._shown[i]:value();
+		box Box = _checkBox(this.style, state, part);
 		box.radii = Radii(mark.width / 2.0);
 		d!box(Rect(mark.x, y + mark.y, mark:size()), box);
-		if(on) {
-			d!circle(Point(mark.x + mark.width / 2.0, y + mark.y + mark.height / 2.0), mark.width * 0.2, this.style:checkMark(state));
+		if(0.0 < part) {
+			d!circle(Point(mark.x + mark.width / 2.0, y + mark.y + mark.height / 2.0), mark.width * 0.2 * part, _checkInk(this.style, state));
 		}
 		d!text(run, Point(mark.width + _markGap(), y), this.style:ink(state));
 		y = y + run.lineHeight + _optionGap();
@@ -368,9 +408,10 @@ type Segments[S TabStyle] = struct {
 	style S;
 	changed Bool;
 	focused Bool;
+	_highlight _Move;
 }
 
-Segments[S](options List[String], chosen Int, style S TabStyle) => init{ options; chosen; style; changed = Bool(false); focused = Bool(false); }
+Segments[S](options List[String], chosen Int, style S TabStyle) => init{ options; chosen; style; changed = Bool(false); focused = Bool(false); _highlight = _Move(_choosing()); }
 Segments[DefaultStyle](options List[String], chosen Int) => Segments(options, chosen, DefaultStyle());
 
 /// As wide as the widest caption for each segment.
@@ -392,7 +433,7 @@ Drawn draw(this Segments[S TabStyle], size Size, input Input) mut {
 		next Int = _arrowed(input, before, count);
 		this.chosen = next;
 	}
-	d Drawn();
+	places List[Rect] = List(Rect);
 	loop(count) {
 		(i);
 		width Px = size.width / Float(count);
@@ -400,19 +441,59 @@ Drawn draw(this Segments[S TabStyle], size Size, input Input) mut {
 		if(input:pressedIn(r)) {
 			this.chosen = i;
 		}
-		d!_tab(this.style, this.options[i], r, State{ hovered = input:over(r); on = this.chosen == i; focused = this.focused and this.chosen == i; });
+		places!push(r);
 	}
 	this.changed = ~(this.chosen == before);
+	this._highlight!_choose(this.chosen, count, input);
+	return _tabs(this.style, this.options, places, this.chosen, this.focused, this._highlight, input);
+}
+
+// Moves the highlight of `count` captions to the caption `chosen`. The value of
+// the move is a caption's number, so a change of the widget's size moves the
+// highlight with its caption. A highlight that showed nowhere appears in place.
+Unit _choose(this _Move, chosen Int, count Int, input Input) mut {
+	if(chosen < 1 or count < chosen) {
+		this!restart();
+		return Unit();
+	}
+	this!follow(Float(chosen), input);
+	return Unit();
+}
+
+// The captions of `Segments` or `Tabs` in `places`. The box of the chosen caption
+// is the highlight, which slides from caption to caption.
+Drawn _tabs(style S TabStyle, captions List[String], places List[Rect], chosen Int, focused Bool, highlight _Move, input Input) {
+	d Drawn();
+	d!follow(highlight);
+	at Float = highlight:value();
+	loop(places:size()) {
+		(i);
+		if(~(chosen == i) or ~(at == Float(i))) {
+			d!box(places[i], style:tab(State{ hovered = input:over(places[i]); }));
+		}
+	}
+	if(1 <= chosen and chosen <= places:size()) {
+		d!box(_placeAt(places, at), style:tab(State{ hovered = input:over(places[chosen]); on = true; focused; }));
+	}
+	loop(places:size()) {
+		(i);
+		r Rect = places[i];
+		state State{ hovered = input:over(r); on = chosen == i; focused = focused and chosen == i; }
+		run TextRun = style:text(captions[i], unbounded);
+		d!text(run, r:origin() + _centered(run.size, style:tab(state), r:size()), style:ink(state));
+	}
 	return d;
 }
 
-// One caption of `Segments` or `Tabs`.
-Unit _tab(this Drawn, style S TabStyle, caption String, r Rect, state State) mut {
-	box Box = style:tab(state);
-	this!box(r, box);
-	run TextRun = style:text(caption, unbounded);
-	this!text(run, r:origin() + _centered(run.size, box, r:size()), style:ink(state));
-	return Unit();
+// The rectangle at the number `at` of `places`, which lies between two of them for
+// a number that is not whole.
+Rect _placeAt(places List[Rect], at Float) {
+	count Int = places:size();
+	low Int = math$min(math$max(Int.truncate(at), 1), count);
+	a Rect = places[low];
+	b Rect = places[math$min(low + 1, count)];
+	part Float = _part(at - Float(low));
+	return Rect(_between(a.x, b.x, part), a.y, _between(a.width, b.width, part), a.height);
 }
 
 /// Text that acts as a button.
@@ -503,18 +584,27 @@ Drawn draw(this Breadcrumb[S LinkStyle], size Size, input Input) mut {
 type Enabled[W Widget] = struct {
 	content W;
 	enabled Bool;
+	// How far the child has its full colours, from 0 to 1.
+	_shown _Move;
 }
 
-Enabled[W](content W Widget, enabled Bool) => init{ content; enabled; }
+Enabled[W](content W Widget, enabled Bool) => init{ content; enabled; _shown = _Move(_switching()); }
 
 Size size(this Enabled[W Widget], c Constraints) => this.content:size(c);
 
 Drawn draw(this Enabled[W Widget], size Size, input Input) mut {
-	if(this.enabled) {
+	this._shown!follow(_openness(this.enabled), input);
+	part Float = this._shown:value();
+	if(this.enabled and part == 1.0) {
 		return this.content!draw(size, input);
 	}
+	own Input = input;
+	if(~this.enabled) {
+		own = input:_none();
+	}
 	d Drawn();
-	d!add(Rect(0, 0, size), this.content!draw(size, input:_none()), 0.4);
+	d!follow(this._shown);
+	d!add(Rect(0, 0, size), this.content!draw(size, own), 0.4 + 0.6 * part);
 	return d;
 }
 

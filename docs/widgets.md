@@ -32,7 +32,7 @@ Zane has no dynamic dispatch, so no container can hold a list of children of dif
 
 The parent's own code draws the children of a layout and of a frame.
 
-A widget that changes with time requests no redraw: the runner compares each frame's picture with the picture that the window shows, and draws when they differ (design §5.4). A widget therefore only advances its state by `input:delta()`, or draws what belongs to `input:time()`. A value that moves to a goal is a `gui$Glide`, which starts an animation without a jump. A widget calls `d!wake(seconds)` in two cases: when it needs a frame at an exact time, as `Tooltip` does, and when several frames of an animation without a `Glide` may show the same picture, as those of `Progress` do.
+A widget that changes with time requests no redraw: the runner compares each frame's picture with the picture that the window shows, and draws when they differ (design §5.4). A widget therefore only advances its state by `input:delta()`, or draws what belongs to `input:time()`. A value that moves to a goal is a `gui$Glide`, at a constant speed, or a `gui$Transition`, in a set time along an easing function. Both start an animation without a jump. A widget calls `d!wake(seconds)` in two cases: when it needs a frame at an exact time, as `Tooltip` does, and when several frames of an animation without either type may show the same picture, as those of `Progress` do.
 
 ## 3. Tessera: layouts
 
@@ -60,7 +60,7 @@ A widget that changes with time requests no redraw: the runner compares each fra
 | `Scroll` | A window onto larger content, scrolled on one axis or both, with scroll bars | offset, dragged bar | exists |
 | `ScrollBar` | The bar alone, for a widget that scrolls its own content | drag | exists |
 | `Pages` | Several pages of which one shows, with a sliding change, as in a slideshow; the arrows and the dots are optional | page, animation | exists |
-| `Tabs` | A row of tab captions that selects a page | selected tab | exists |
+| `Tabs` | A row of tab captions that selects a page | selected tab, animation | exists |
 | `Split` | Two areas, side by side or one above the other, with a divider that the user drags | divider position | exists |
 | `Resizable` | One child whose edges and corners the user drags, as for a side panel in a row; the parent lays the other children out around its size | size | exists |
 | `Collapse` | A heading that shows or hides its content | open, animation | exists |

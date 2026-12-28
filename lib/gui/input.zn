@@ -595,5 +595,5 @@ Float time(this Input) => this._time;
 /// value that adds up the deltas follows the time also while the picture does not
 /// change, except that a frame after a longer pause, as after the window was hidden,
 /// passes at most 0.2 seconds while the picture rests. The first frame of an animation may therefore have a long delta, of
-/// which `Glide` takes at most 1/60 of a second (design §5.4).
+/// which a `Glide` and a `Transition` take at most 1/60 of a second (design §5.4).
 Float delta(this Input) => this._delta;
