@@ -119,9 +119,35 @@ Unit?String run(this Desktop, widget W Widget, title String) mut {
 /// Aborts with the reason when the window cannot open or the GPU fails. One
 /// window runs at a time.
 Unit?String run(this Desktop, widget W Widget, title String, size Size) mut {
-	running Running[W] = Running(widget, this._windows);
-	failure String = String(running!_loop(title, size.width.value, size.height.value, @primitives$Unit(
-		this Running[W],
+	running Running[W, Unit] = Running(widget, Unit(), this._windows, W(this Unit, shown W, input Input) mut => shown);
+	ran Unit = running!run(title, size) ? reason {
+		abort reason;
+	}
+	return ran;
+}
+
+/// A main widget, and a model that changes it before each frame. The model may be
+/// a reference type, which can hold what a widget cannot: a capability, such as
+/// the GPU that computes what the widget shows. Before each `draw`, the runner
+/// calls `step` on the model with the widget and the frame's input, and draws the
+/// widget that it returns. `main` takes the `Windows` and makes the `Running`
+/// itself, because a method may write a capability only through its own subject.
+type Running[W Widget, M Either] = #struct {
+	_widget W;
+	_model M;
+	_step [W|this M, W, Input] mut;
+	_windows &Windows;
+	_session Session;
+}
+
+Running[W, M](widget W Widget, model ^M Either, windows &Windows, step [W|this M, W, Input] mut) => init{ _widget = widget; _model = model; _step = step; _windows = windows; _session = Session(); }
+
+/// Opens a window of `size` with `title` and runs the widget in it until the
+/// user closes it, as the `run` of `Desktop` does. Aborts with the reason when
+/// the window cannot open or the GPU fails.
+Unit?String run(this Running[W Widget, M Either], title String, size Size) mut {
+	failure String = String(this!_loop(title, size.width.value, size.height.value, @primitives$Unit(
+		this Running[W, M],
 		events @primitives$List[_RawEvent],
 		width @primitives$F64,
 		height @primitives$F64,
@@ -137,27 +163,16 @@ Unit?String run(this Desktop, widget W Widget, title String, size Size) mut {
 	return Unit();
 }
 
-// The main widget of a window. The window's loop hands it to each frame as the
-// context, so it is a reference type (design §6.1), and it holds the
-// capability that the loop reaches.
-type Running[W Widget] = #struct {
-	_widget W;
-	_windows &Windows;
-	_session Session;
-}
-
-Running[W](widget W Widget, windows &Windows) => init{ _widget = widget; _windows = windows; _session = Session(); }
-
 @primitives$String _loop(
-	this Running[W Widget],
+	this Running[W Widget, M Either],
 	title @primitives$String,
 	width @primitives$F64,
 	height @primitives$F64,
-	onFrame [@primitives$Unit|this Running[W], @primitives$List[_RawEvent], @primitives$F64, @primitives$F64, @primitives$F64, @primitives$F64] mut
+	onFrame [@primitives$Unit|this Running[W, M], @primitives$List[_RawEvent], @primitives$F64, @primitives$F64, @primitives$F64, @primitives$F64] mut
 ) mut foreign "tessera_run";
 
 // Runs one frame of the main widget, and draws it when the window shows another picture.
-Unit _frame(this Running[W Widget], raw @primitives$List[_RawEvent], size Size, scale Float, time Float) mut {
+Unit _frame(this Running[W Widget, M Either], raw @primitives$List[_RawEvent], size Size, scale Float, time Float) mut {
 	events List[Event] = List(Event);
 	loop(Int(raw:size())) {
 		(i);
@@ -173,7 +188,10 @@ Unit _frame(this Running[W Widget], raw @primitives$List[_RawEvent], size Size, 
 		}
 		events!push(_event(raw[i], received));
 	}
-	d Drawn = this._widget!draw(size, this._session!input(events, size, time));
+	input Input = this._session!input(events, size, time);
+	step [W|this M, W, Input] mut = this._step;
+	this._widget = this._model!step(this._widget, input);
+	d Drawn = this._widget!draw(size, input);
 	asked Requests = this._session!shown(d);
 	quads @primitives$List[_Quad] = _quads(d, scale);
 	same Bool = Bool(this._windows!_isShown(quads));
