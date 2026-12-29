@@ -131,17 +131,17 @@ World(gpu &Gpu) => init{
 }
 
 Drawn draw(this World, size Size, input Input) mut {
+	d Drawn();
+	d!rect(Rect(0, 0, size), Color.rgb(24, 26, 32));
+	place Rect = Rect(Point(8, 8), this._cooler:size(Constraints.loose(size)));
+	d!add(place, this._cooler!draw(place:size(), input:within(place)));
 	if(this._cooler.clicked) {
 		this._warmth = this._gpu!map(this._warmth, F32(warmth F32) => warmth * 0.8);
 	}
-	d Drawn();
-	d!rect(Rect(0, 0, size), Color.rgb(24, 26, 32));
 	loop(this._warmth:size()) {
 		(i);
 		d!rect(Rect(Px(Float(i * 4)), 60, 4, 60), Color(Float(this._warmth[i]), 0.3, 0.2, 1.0));
 	}
-	place Rect = Rect(Point(8, 8), this._cooler:size(Constraints.loose(size)));
-	d!add(place, this._cooler!draw(place:size(), input:within(place)));
 	return d;
 }
 
