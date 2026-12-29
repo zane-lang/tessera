@@ -289,6 +289,60 @@ static bool choose_format(tessera_gpu *gpu, bool paced, char *error) {
   return found;
 }
 
+/* Opens a device on `gpu->adapter` that can draw into the surface. */
+static bool open_adapter(tessera_gpu *gpu, bool paced, char *error) {
+  answer device = {.error = error};
+  WGPUDeviceDescriptor wanted = WGPU_DEVICE_DESCRIPTOR_INIT;
+  wanted.uncapturedErrorCallbackInfo.callback = on_error;
+  wanted.uncapturedErrorCallbackInfo.userdata1 = gpu;
+  wanted.deviceLostCallbackInfo.mode = WGPUCallbackMode_AllowSpontaneous;
+  wanted.deviceLostCallbackInfo.callback = on_lost;
+  wanted.deviceLostCallbackInfo.userdata1 = gpu;
+  WGPURequestDeviceCallbackInfo when_device = WGPU_REQUEST_DEVICE_CALLBACK_INFO_INIT;
+  when_device.mode = WGPUCallbackMode_AllowSpontaneous;
+  when_device.callback = on_device;
+  when_device.userdata1 = &device;
+  wgpuAdapterRequestDevice(gpu->adapter, &wanted, when_device);
+  gpu->device = awaited(gpu, &device);
+  if (gpu->device == NULL) return false;
+  if (!choose_format(gpu, paced, error)) {
+    wgpuDeviceRelease(gpu->device);
+    gpu->device = NULL;
+    return false;
+  }
+  gpu->queue = wgpuDeviceGetQueue(gpu->device);
+  return true;
+}
+
+/* Opens the first other adapter that can draw into the surface. One GPU is an
+   adapter for each interface that reaches it, such as Vulkan and Direct3D 12,
+   and a driver may fail in one of them only. When none opens, `error` keeps the
+   first adapter's reason. */
+static bool open_other(tessera_gpu *gpu, bool paced, char *error) {
+  /* Each call looks for the adapters anew and the second takes no limit, so the
+     list has room for some that appear in between. */
+  size_t room = wgpuInstanceEnumerateAdapters(gpu->instance, NULL, NULL) + 16;
+  WGPUAdapter *all = calloc(room, sizeof *all);
+  if (all == NULL) abort();
+  size_t count = wgpuInstanceEnumerateAdapters(gpu->instance, NULL, all);
+  for (size_t i = 0; i < count; i++) {
+    if (gpu->device != NULL) {
+      wgpuAdapterRelease(all[i]);
+      continue;
+    }
+    char ignored[TESSERA_ERROR] = "";
+    wgpuAdapterRelease(gpu->adapter);
+    gpu->adapter = all[i];
+    open_adapter(gpu, paced, ignored);
+  }
+  free(all);
+  if (gpu->device == NULL) return false;
+  /* The adapter that failed may have reported its device as lost. */
+  gpu->error[0] = 0;
+  error[0] = 0;
+  return true;
+}
+
 static bool open_device(tessera_gpu *gpu, WGPUChainedStruct *surface_source, bool paced, char *error) {
   gpu->instance = wgpuCreateInstance(NULL);
   if (surface_source != NULL) {
@@ -308,22 +362,7 @@ static bool open_device(tessera_gpu *gpu, WGPUChainedStruct *surface_source, boo
   gpu->adapter = awaited(gpu, &adapter);
   if (gpu->adapter == NULL) return false;
 
-  answer device = {.error = error};
-  WGPUDeviceDescriptor wanted = WGPU_DEVICE_DESCRIPTOR_INIT;
-  wanted.uncapturedErrorCallbackInfo.callback = on_error;
-  wanted.uncapturedErrorCallbackInfo.userdata1 = gpu;
-  wanted.deviceLostCallbackInfo.mode = WGPUCallbackMode_AllowSpontaneous;
-  wanted.deviceLostCallbackInfo.callback = on_lost;
-  wanted.deviceLostCallbackInfo.userdata1 = gpu;
-  WGPURequestDeviceCallbackInfo when_device = WGPU_REQUEST_DEVICE_CALLBACK_INFO_INIT;
-  when_device.mode = WGPUCallbackMode_AllowSpontaneous;
-  when_device.callback = on_device;
-  when_device.userdata1 = &device;
-  wgpuAdapterRequestDevice(gpu->adapter, &wanted, when_device);
-  gpu->device = awaited(gpu, &device);
-  if (gpu->device == NULL) return false;
-  gpu->queue = wgpuDeviceGetQueue(gpu->device);
-  return choose_format(gpu, paced, error);
+  return open_adapter(gpu, paced, error) || open_other(gpu, paced, error);
 }
 
 tessera_gpu *tessera_gpu_new(tessera_windows *windows, WGPUChainedStruct *surface_source, bool paced, char *error) {
