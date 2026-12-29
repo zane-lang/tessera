@@ -119,35 +119,38 @@ Unit?String run(this Desktop, widget W Widget, title String) mut {
 /// Aborts with the reason when the window cannot open or the GPU fails. One
 /// window runs at a time.
 Unit?String run(this Desktop, widget W Widget, title String, size Size) mut {
-	running Running[W, Unit] = Running(widget, Unit(), this._windows, W(this Unit, shown W, input Input) mut => shown);
+	running Running[W] = Running(widget, this._windows);
 	ran Unit = running!run(title, size) ? reason {
 		abort reason;
 	}
 	return ran;
 }
 
-/// A main widget, and a model that changes it before each frame. The model may be
-/// a reference type, which can hold what a widget cannot: a capability, such as
-/// the GPU that computes what the widget shows. Before each `draw`, the runner
-/// calls `step` on the model with the widget and the frame's input, and draws the
-/// widget that it returns. `main` takes the `Windows` and makes the `Running`
-/// itself, because a method may write a capability only through its own subject.
-type Running[W Widget, M Either] = #struct {
-	_widget W;
-	_model M;
-	_step [W|this M, W, Input] mut;
+/// What a window shows: a widget, or a reference type with the `draw` of a widget.
+/// The reference type may hold what a widget cannot: a capability, such as the GPU
+/// that computes what the window shows. It keeps its widgets in fields, and its
+/// `draw` changes them and returns what they draw.
+kind Screen = Either;
+Drawn draw(this Screen, size Size, input Input) mut;
+
+/// Runs a screen in a window. The `run` of `Desktop` makes one for a widget. For a
+/// screen that holds a capability, `main` takes the `Windows` and makes the
+/// `Running` itself, because a method may write a capability only through its own
+/// subject.
+type Running[S Screen] = #struct {
+	_screen S;
 	_windows &Windows;
 	_session Session;
 }
 
-Running[W, M](widget W Widget, model ^M Either, windows &Windows, step [W|this M, W, Input] mut) => init{ _widget = widget; _model = model; _step = step; _windows = windows; _session = Session(); }
+Running[S](screen ^S Screen, windows &Windows) => init{ _screen = screen; _windows = windows; _session = Session(); }
 
-/// Opens a window of `size` with `title` and runs the widget in it until the
+/// Opens a window of `size` with `title` and runs the screen in it until the
 /// user closes it, as the `run` of `Desktop` does. Aborts with the reason when
 /// the window cannot open or the GPU fails.
-Unit?String run(this Running[W Widget, M Either], title String, size Size) mut {
+Unit?String run(this Running[S Screen], title String, size Size) mut {
 	failure String = String(this!_loop(title, size.width.value, size.height.value, @primitives$Unit(
-		this Running[W, M],
+		this Running[S],
 		events @primitives$List[_RawEvent],
 		width @primitives$F64,
 		height @primitives$F64,
@@ -164,15 +167,15 @@ Unit?String run(this Running[W Widget, M Either], title String, size Size) mut {
 }
 
 @primitives$String _loop(
-	this Running[W Widget, M Either],
+	this Running[S Screen],
 	title @primitives$String,
 	width @primitives$F64,
 	height @primitives$F64,
-	onFrame [@primitives$Unit|this Running[W, M], @primitives$List[_RawEvent], @primitives$F64, @primitives$F64, @primitives$F64, @primitives$F64] mut
+	onFrame [@primitives$Unit|this Running[S], @primitives$List[_RawEvent], @primitives$F64, @primitives$F64, @primitives$F64, @primitives$F64] mut
 ) mut foreign "tessera_run";
 
-// Runs one frame of the main widget, and draws it when the window shows another picture.
-Unit _frame(this Running[W Widget, M Either], raw @primitives$List[_RawEvent], size Size, scale Float, time Float) mut {
+// Runs one frame of the screen, and draws it when the window shows another picture.
+Unit _frame(this Running[S Screen], raw @primitives$List[_RawEvent], size Size, scale Float, time Float) mut {
 	events List[Event] = List(Event);
 	loop(Int(raw:size())) {
 		(i);
@@ -189,9 +192,7 @@ Unit _frame(this Running[W Widget, M Either], raw @primitives$List[_RawEvent], s
 		events!push(_event(raw[i], received));
 	}
 	input Input = this._session!input(events, size, time);
-	step [W|this M, W, Input] mut = this._step;
-	this._widget = this._model!step(this._widget, input);
-	d Drawn = this._widget!draw(size, input);
+	d Drawn = this._screen!draw(size, input);
 	asked Requests = this._session!shown(d);
 	quads @primitives$List[_Quad] = _quads(d, scale);
 	same Bool = Bool(this._windows!_isShown(quads));
