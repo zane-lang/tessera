@@ -319,10 +319,12 @@ static bool open_adapter(tessera_gpu *gpu, bool paced, char *error) {
    and a driver may fail in one of them only. When none opens, `error` keeps the
    first adapter's reason. */
 static bool open_other(tessera_gpu *gpu, bool paced, char *error) {
-  size_t count = wgpuInstanceEnumerateAdapters(gpu->instance, NULL, NULL);
-  WGPUAdapter *all = calloc(count + 1, sizeof *all);
+  /* Each call looks for the adapters anew and the second takes no limit, so the
+     list has room for some that appear in between. */
+  size_t room = wgpuInstanceEnumerateAdapters(gpu->instance, NULL, NULL) + 16;
+  WGPUAdapter *all = calloc(room, sizeof *all);
   if (all == NULL) abort();
-  wgpuInstanceEnumerateAdapters(gpu->instance, NULL, all);
+  size_t count = wgpuInstanceEnumerateAdapters(gpu->instance, NULL, all);
   for (size_t i = 0; i < count; i++) {
     if (gpu->device != NULL) {
       wgpuAdapterRelease(all[i]);
