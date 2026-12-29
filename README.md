@@ -106,6 +106,61 @@ The runner calls `draw` with the window's size. It never calls `size`, which a p
 
 The imports name tessera by the key that the program's `zane.coda` gives it.
 
+### A program that computes on the GPU or reads files
+
+A widget is a value, so it cannot hold a capability such as the GPU. A program that needs one while its window is open keeps it in a reference type, beside its widgets. That type needs only a `draw`. `main` takes the `Windows` and makes a `Running` of it:
+
+```zane
+package heat;
+
+import std.core$;
+import std.gpu$;
+import tessera.desktop$;
+import tessera.gui$;
+
+type World = #struct {
+	_gpu &Gpu;
+	_warmth List[F32];
+	_cooler Button[DefaultStyle];
+}
+
+World(gpu &Gpu) => init{
+	_gpu = gpu;
+	_warmth = List.fill(64, F32(i Int) => F32.round(Float(i) / 64.0));
+	_cooler = Button("Cooler");
+}
+
+Drawn draw(this World, size Size, input Input) mut {
+	if(this._cooler.clicked) {
+		this._warmth = this._gpu!map(this._warmth, F32(warmth F32) => warmth * 0.8);
+	}
+	d Drawn();
+	d!rect(Rect(0, 0, size), Color.rgb(24, 26, 32));
+	loop(this._warmth:size()) {
+		(i);
+		d!rect(Rect(Px(Float(i * 4)), 60, 4, 60), Color(Float(this._warmth[i]), 0.3, 0.2, 1.0));
+	}
+	place Rect = Rect(Point(8, 8), this._cooler:size(Constraints.loose(size)));
+	d!add(place, this._cooler!draw(place:size(), input:within(place)));
+	return d;
+}
+
+Unit?@primitives$String main(windows Windows, gpu Gpu) {
+	gpu!start() ? reason {
+		abort @primitives$String(reason);
+	}
+	running Running[World] = Running(World(gpu), windows);
+	ran Unit = running!run("Heat", Size(256, 120)) ? reason {
+		abort @primitives$String(reason);
+	}
+	return ran;
+}
+```
+
+The `draw` of such a type may change its widgets before it draws them, for example to give them new data. The widgets inside it stay values, so every container can hold them.
+
+## Supported systems
+
 The runner works on Linux with X11 and on macOS, both on x86-64 and ARM64, and on Windows on x86-64.
 
 ## Rendering images and videos

@@ -597,6 +597,15 @@ Drawn draw(this Widget, size Size, input Input) mut;
 
 A runner takes the main widget as a parameter of kind `gui$Widget`, such as the parameter `widget W Widget` of `desktop$run`, and reaches the widget, a veiled value, only through the requirements ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.8). It therefore calls `widget!draw(size, input)` with no dynamic dispatch. `size` is the window's size, so a runner never calls the widget's `size` method, which serves a parent that holds the widget. A type satisfies `gui$Widget` when its home package declares a matching `size` and `draw` ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.12), and the compiler reports a type that does not where the type enters the runner, such as the `desktop$run` call, naming the missing method ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.6). `gui$Widget` is within `Type`, so the main widget is a value (§3.3).
 
+A value cannot hold a capability, such as the GPU that computes what the window shows. `desktop$Running` therefore takes a **screen**, a value or a reference type with the `draw` of a widget:
+
+```zane
+kind Screen = Either;
+Drawn draw(this Screen, size Size, input Input) mut;
+```
+
+A program with a capability declares a `#struct` that holds the capability and the main widget. The `draw` of the `#struct` updates the widget and returns what the widget draws. `main` takes a `desktop$Windows` and makes the `Running` itself: a method may write a capability only through its own subject, so `desktop$run` cannot take a screen that holds one. Containers still require a `gui$Widget`.
+
 ### 6.1 The desktop runner
 
 The package `desktop` holds the runner. A desktop program's `main` takes a `desktop$Desktop` as a parameter and hands the main widget to it:
@@ -618,7 +627,7 @@ The runner waits until a frame is due (§5.4). Consecutive frames that change th
 
 The runner supports Linux with X11 and macOS, both on x86-64 and ARM64, and Windows on x86-64. wgpu-native enters every build as an `archive` row. pugl compiles from source on Linux and Windows. Its macOS code is Objective-C, which the toolchain does not compile, so pugl is an `archive` row there too. tessera's own releases hold these archives ([`native/`](../native/README.md)).
 
-The window library's loop calls back into Zane, and on Windows and macOS it calls back during a window resize, while the loop call has not returned. A context, the pointer C hands back to each callback, is always of a reference type ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8), and the main widget is a value. The runner therefore holds the widget in a reference type of its own, `type Running[W Widget] = #struct { widget W; ... }`, and passes that as the subject of the foreign loop method. The loop method is generic over `W`, which it may be because `W` appears only inside the type of its context, and C receives every context as the same `void *` ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.1). The loop method is `mut`, so a callback declares `this Running[W] mut` and calls `this.widget!draw(...)`. Widget authors never see the wrapper.
+The window library's loop calls back into Zane, and on Windows and macOS it calls back during a window resize, while the loop call has not returned. A context, the pointer C hands back to each callback, is always of a reference type ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8), and the main widget is a value. The runner therefore holds the widget in a reference type of its own, `type Running[S Screen] = #struct { _screen S; ... }`, and passes that as the subject of the foreign loop method. The loop method is generic over `S`, which it may be because `S` appears only inside the type of its context, and C receives every context as the same `void *` ([`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.1). The loop method is `mut`, so a callback declares `this Running[S] mut` and calls `this._screen!draw(...)`. A program whose main widget needs no capability never sees the wrapper.
 
 ### 6.2 Plugin hosts
 
@@ -846,7 +855,7 @@ The steps rely on these language features, each of which compiler v0.72 implemen
 | --- | --- | --- |
 | Lists of C-compatible structs crossing as `zane_span` | Passing draw lists to the renderer in one call | [`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.3, §3.4 |
 | A foreign method's subject as the context of its callbacks | The desktop runner's loop, which calls back during a window resize | [`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.8 |
-| A foreign method generic over its context | The desktop runner's loop method over `Running[W]` | [`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.1 |
+| A foreign method generic over its context | The desktop runner's loop method over `Running[S]` | [`ffi.md`](https://github.com/zane-lang/spec/blob/main/spec/ffi.md) §3.1 |
 | Veiled values | Runners generic over the type of the main widget | [`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §3.8 |
 | Plugin packages, exported lambdas and C-held objects | Every plugin host | [`packages.md`](https://github.com/zane-lang/spec/blob/main/spec/packages.md) §8 |
 | Several calls on C-held objects at once | A host's main thread and audio thread calling one plugin instance | [`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md) §4.7 |
