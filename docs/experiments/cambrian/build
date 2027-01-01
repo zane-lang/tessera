@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Builds the task list to tasks.wasm beside this script. ZANEC names the
+# compiler, COMPILER a checkout of zane-lang/compiler with its WebAssembly
+# experiment, and STD a checkout of zane-lang/std. The experiment's README there
+# lists the other tools.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+lib=$here/../../../lib
+export ZANE_CC=$COMPILER/docs/experiments/wasm/wasm-cc ZANE_BITCODE_CC=$COMPILER/docs/experiments/wasm/wasm-cc
+imports=()
+for package in gui layout tasklist tasks; do
+	imports+=(--import "$package:std.core=core" --import "$package:std.math=math")
+done
+"${ZANEC:-zanec}" --target wasm64-unknown-emscripten --optimize \
+	--fixed-region 8388608 --spawned-fixed-region 1048576 --library "$here/tasks.wasm" \
+	--root --package "$here/tasks" --package "gui=$lib/gui" --package "layout=$lib/layout" \
+	--package "tasklist=$lib/tasklist" --package "core=$STD/lib/core" --package "math=$STD/lib/math" \
+	--import math:core=core --import layout:gui=gui --import tasklist:gui=gui \
+	--import tasklist:layout=layout --import tasks:gui=gui --import tasks:tasklist=tasklist "${imports[@]}"
