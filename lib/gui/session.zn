@@ -259,7 +259,7 @@ Unit _walk(this _Survey, d Drawn, at _Place) mut {
 				}
 				return Unit();
 			}
-			[prim, scrolling] => Unit();
+			[prim, words, control, field, scrolling] => Unit();
 		}
 	}
 	return Unit();

@@ -76,6 +76,7 @@ Drawn draw(this RemoveButton, size Size, input Input) mut {
 	d!follow(this._opacity);
 	d!cursor(r, Cursor.hand);
 	d!symbol(Symbol.cross, r:inset(4), this.ink:fade(this._opacity.value));
+	d!control(r, ControlUse.button, "Remove", false);
 	return d;
 }
 

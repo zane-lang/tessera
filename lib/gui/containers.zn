@@ -326,6 +326,7 @@ Unit _heading(this Drawn, title String, style S RowStyle, r Rect, open Bool, sta
 	at Point = Point(r.x + box.padding.left, r.y + _centered(run.size, box, r:size()).y);
 	this!symbol(symbol, Rect(at, Size(run.lineHeight, run.lineHeight)), style:ink(state));
 	this!text(run, at + Point(run.lineHeight + 4, 0), style:ink(state));
+	this!control(r, ControlUse.button, title, open);
 	if(state.focused) {
 		this!border(r, box.radii, 1, style:ink(state));
 	}

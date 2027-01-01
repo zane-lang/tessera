@@ -57,6 +57,7 @@ Drawn draw(this Checkbox[S CheckStyle], size Size, input Input) mut {
 		d!symbol(symbol, Rect(r.x + mark.x, r.y + mark.y, mark:size()), _checkInk(this.style, state):fade(part));
 	}
 	d!text(run, Point(r.width + _markGap(), (size.height - run.lineHeight) / 2.0), this.style:ink(state));
+	d!control(Rect(0, 0, size), ControlUse.check, this.caption, state.on);
 	return d;
 }
 
@@ -158,6 +159,7 @@ Drawn draw(this Radio[S CheckStyle], size Size, input Input) mut {
 			d!circle(Point(mark.x + mark.width / 2.0, y + mark.y + mark.height / 2.0), mark.width * 0.2 * part, _checkInk(this.style, state));
 		}
 		d!text(run, Point(mark.width + _markGap(), y), this.style:ink(state));
+		d!control(r, ControlUse.option, this.options[i], on);
 		y = y + run.lineHeight + _optionGap();
 	}
 	this.changed = ~(this.chosen == before);
@@ -481,6 +483,7 @@ Drawn _tabs(style S TabStyle, captions List[String], places List[Rect], chosen I
 		state State{ hovered = input:over(r); on = chosen == i; focused = focused and chosen == i; }
 		run TextRun = style:text(captions[i], unbounded);
 		d!text(run, r:origin() + _centered(run.size, style:tab(state), r:size()), style:ink(state));
+		d!control(r, ControlUse.option, captions[i], state.on);
 	}
 	return d;
 }
@@ -522,6 +525,7 @@ Drawn draw(this Link[S LinkStyle], size Size, input Input) mut {
 	d Drawn();
 	d!cursor(r, Cursor.hand);
 	d!text(run, Point(0, 0), color);
+	d!control(r, ControlUse.button, this.text, false);
 	if(this._click.hovered or focused) {
 		d!rect(Rect(0, run.lineHeight * 0.88, run.size.width, 1), color);
 	}

@@ -19,7 +19,7 @@ type TaskList = struct {
 }
 
 TaskList() => init{
-	light = Toggle(false);
+	light = _themeSwitch();
 	title = _focusedField();
 	add = Button("Add");
 	filter = Segments(["All", "Open", "Done"], 1);
@@ -37,7 +37,14 @@ TaskList() => init{
 TextField[DefaultStyle] _focusedField() {
 	field TextField[DefaultStyle] = TextField("");
 	field.focused = Bool(true);
+	field.hint = String("What needs doing?");
 	return field;
+}
+
+Toggle[DefaultStyle] _themeSwitch() {
+	light Toggle[DefaultStyle] = Toggle(false);
+	light.label = String("Light theme");
+	return light;
 }
 
 /// Takes all the space that its parent offers, and 460 by 560 logical pixels
@@ -128,9 +135,6 @@ Drawn _entry(this TaskList, size Size, input Input) mut {
 	}
 	d Drawn();
 	d!add(cells[1], field);
-	if(this.title.text:isEmpty()) {
-		d!text(this:_style():text("What needs doing?", unbounded), cells[1]:origin() + Point(12, 6), this:_style():ink(State{}):fade(0.45));
-	}
 	d!add(cells[2], button);
 	return d;
 }

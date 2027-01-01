@@ -544,6 +544,9 @@ Unit _menuRow(this Drawn, style S RowStyle, item MenuItem, r Rect, state State) 
 		this!symbol(Symbol.check, Rect(at, side), ink);
 	}
 	this!text(run, at + Point(run.lineHeight * 1.4, 0), ink);
+	if(item.enabled) {
+		this!control(r, ControlUse.button, item.caption, item.on);
+	}
 	end Px = r.x + r.width - box.padding.right;
 	if(0 < item.items:size()) {
 		this!symbol(Symbol.right, Rect(Point(end - run.lineHeight, at.y), side), ink);
@@ -703,6 +706,7 @@ Drawn draw(this MenuBar[S RowStyle], size Size, input Input) mut {
 		run TextRun = this.style:text(this.menus[i].title, unbounded);
 		d!box(r, box);
 		d!text(run, r:origin() + _centered(run.size, box, r:size()), this.style:ink(state));
+		d!control(r, ControlUse.button, this.menus[i].title, i == this._open);
 	}
 	open Int = this._open;
 	if(~(open == before)) {

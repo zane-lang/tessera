@@ -230,6 +230,9 @@ String _printable(text String, lines Bool) {
 /// shows as a space.
 type TextField[S FieldStyle] = struct {
 	text String;
+	// Shows faintly while the field is empty, and names the field for assistive
+	// technology.
+	hint String;
 	style S;
 	focused Bool;
 	_edit _Editor;
@@ -237,7 +240,7 @@ type TextField[S FieldStyle] = struct {
 	_scroll Px;
 }
 
-TextField[S](text String, style S FieldStyle) => init{ text; style; focused = Bool(false); _edit = _Editor(text, false); _scroll = Px(0); }
+TextField[S](text String, style S FieldStyle) => init{ text; hint = String(""); style; focused = Bool(false); _edit = _Editor(text, false); _scroll = Px(0); }
 
 /// A field in the default style.
 TextField[DefaultStyle](text String) => TextField(text, DefaultStyle());
@@ -295,13 +298,16 @@ Drawn draw(this TextField[S FieldStyle], size Size, input Input) mut {
 		line!rect(Rect(from - this._scroll, top, run:cursor(this._edit:last()).x - from, run.lineHeight), this.style:selection());
 	}
 	line!text(run, Point(~this._scroll, top), this.style:ink(state));
+	if(this.text:isEmpty() and ~this.hint:isEmpty()) {
+		line!text(this.style:text(this.hint, unbounded), Point(0, top), this.style:ink(state):fade(0.45));
+	}
 	if(this.focused) {
 		line!rect(Rect(caret - this._scroll, top, 1, run.lineHeight), this.style:caret());
 	}
 	d Drawn = this._edit.asks;
 	d!cursor(r, Cursor.text);
 	d!box(r, box);
-	d!add(inner, line);
+	d!field(line, Field(inner, this.hint, this.text, run, this.style:ink(state), this.focused));
 	return d;
 }
 

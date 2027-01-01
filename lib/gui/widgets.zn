@@ -46,6 +46,7 @@ Drawn draw(this Button[S ButtonStyle], size Size, input Input) mut {
 	d!box(r, box);
 	run TextRun = this.style:text(this.caption, unbounded);
 	d!text(run, _centered(run.size, box, size), _buttonInk(this.style, state, this._hover:value()));
+	d!control(r, ControlUse.button, this.caption, false);
 	return d;
 }
 
@@ -79,13 +80,15 @@ Point _centered(content Size, box Box, size Size) => Point(
 /// An on-off switch, which a press flips.
 type Toggle[S ToggleStyle] = struct {
 	on Bool;
+	// The name that a host tells assistive technology. The widget does not show it.
+	label String;
 	style S;
 	focused Bool;
 	// How far the thumb is on its way from off to on, from 0 to 1.
 	_shown _Move;
 }
 
-Toggle[S](on Bool, style S ToggleStyle) => init{ on; style; focused = Bool(false); _shown = _Move(_switching()); }
+Toggle[S](on Bool, style S ToggleStyle) => init{ on; label = String(""); style; focused = Bool(false); _shown = _Move(_switching()); }
 
 /// A switch in the default style.
 Toggle[DefaultStyle](on Bool) => Toggle(on, DefaultStyle());
@@ -115,5 +118,6 @@ Drawn draw(this Toggle[S ToggleStyle], size Size, input Input) mut {
 		d!border(r, Radii(radius), 1, thumb);
 	}
 	d!circle(Point(_between(radius, size.width - radius, part), size.height / 2.0), _larger(0, radius - 3), thumb);
+	d!control(r, ControlUse.toggle, this.label, this.on);
 	return d;
 }

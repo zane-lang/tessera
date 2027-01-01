@@ -1,0 +1,38 @@
+package test;
+
+import std.core$;
+import gui;
+
+// The texts, labels, fields and nesting of a drawing, without its shapes:
+// `(` and `)` stand around a drawing inside another one, `w` before a line of
+// text, `c` before a control's label and `f` before a field's text.
+String outline(d gui$Drawn) {
+	all String("");
+	in(d:gui$elements()) {
+		(element);
+		all = all + match (element) {
+			[shape] => String("");
+			o open => String("(");
+			close => String(")");
+			w words => "w<" + w.text + ">";
+			c control => "c<" + c.label + ">";
+			f field => "f<" + f.text + ">";
+		}
+	}
+	return all;
+}
+
+Unit elements(this Checks) mut {
+	button gui$Button[gui$DefaultStyle] = gui$Button("Save");
+	pressed gui$Drawn = button!gui$draw(gui$Size(120, 30), idle());
+	this!check(outline(pressed) == "w<Save>c<Save>", "a button is a text and a control: " + outline(pressed));
+	field gui$TextField[gui$DefaultStyle] = gui$TextField("Ada");
+	typed gui$Drawn = field!gui$draw(gui$Size(120, 30), idle());
+	this!check(outline(typed) == "f<Ada>", "a text field is a field without the texts of its drawing: " + outline(typed));
+	page gui$Drawn();
+	page!gui$text("one\ntwo", gui$standardFont, gui$Px(14), gui$Point(0, 0), ink());
+	page!gui$overlay(gui$Rect(5, 5, 50, 20), typed);
+	page!gui$add(gui$Rect(10, 10, 120, 30), pressed);
+	this!check(outline(page) == "w<one>w<two>(w<Save>c<Save>)(f<Ada>)", "popups come last, and each line is a text: " + outline(page));
+	return Unit();
+}

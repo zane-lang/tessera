@@ -232,8 +232,9 @@ static float number(int32_t bits) {
 }
 
 /* `kind` is the event's case: 2 a size, 3 to 5 the pointer down, moved, up. */
-__attribute__((export_name("on-event"))) void app_event(int32_t node, int32_t kind, int32_t a, int32_t b) {
-	(void)node;
+__attribute__((export_name("on-event"))) void app_event(int32_t node, int32_t kind, int32_t a, int32_t b, int32_t c, int32_t d, int32_t e,
+	int32_t shift, int32_t control, int32_t alt, int32_t command) {
+	(void)node, (void)c, (void)d, (void)e, (void)shift, (void)control, (void)alt, (void)command;
 	if (kind == 2) tasks_resized(app, number(a), number(b));
 	if (kind >= 3) tasks_pointer(app, kind, number(a), number(b));
 }

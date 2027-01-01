@@ -1,0 +1,172 @@
+package gui;
+
+import std.core$;
+import std.math;
+
+// What a drawing holds for a runner that shows the nodes of a host instead of
+// pixels, such as a browser: the texts as strings, the controls with their
+// labels, and the editable fields. A renderer draws the same drawing from
+// `primitives`.
+
+/// What a control does when the user presses it.
+type ControlUse = enum [ button, check, toggle, option ];
+
+ControlUse.number Int {
+	button = 1;
+	check = 2;
+	toggle = 3;
+	option = 4;
+}
+
+Bool ==(left ControlUse, right ControlUse) => left.number == right.number;
+
+/// A part of a drawing that the user presses, for a host that tells assistive
+/// technology of it and that presses it from the keyboard.
+type Control = struct {
+	rect Rect;
+	use ControlUse;
+	label String;
+	// Whether a check box, a switch or an option is on.
+	on Bool;
+}
+
+Control(rect Rect, use ControlUse, label String, on Bool) => init{ rect; use; label; on; }
+
+/// A line of text that the user edits in the rectangle `rect`. A host with a text
+/// field of its own shows that field in place of the drawing of the line.
+type Field = struct {
+	rect Rect;
+	label String;
+	text String;
+	fontSize Px;
+	lineHeight Px;
+	ink Color;
+	focused Bool;
+}
+
+Field(rect Rect, label String, text String, run TextRun, ink Color, focused Bool) =>
+	init{ rect; label; text; fontSize = run.fontSize; lineHeight = run.lineHeight; ink; focused; }
+
+/// A line of laid-out text with its top-left corner at `at`.
+type Words = struct {
+	text String;
+	at Point;
+	width Px;
+	height Px;
+	fontSize Px;
+	ink Color;
+}
+
+Words(text String, at Point, width Px, height Px, fontSize Px, ink Color) => init{ text; at; width; height; fontSize; ink; }
+
+/// The start of a drawing inside another one, which covers `rect`.
+type Opened = struct {
+	rect Rect;
+	opacity Float;
+	// Whether `rect` clips the drawing. Nothing clips a popup.
+	clips Bool;
+}
+
+Opened(rect Rect, opacity Float, clips Bool) => init{ rect; opacity; clips; }
+
+/// One entry of `elements`. Each position is in logical pixels, measured from the
+/// corner of the innermost open drawing.
+type Element = variant {
+	open Opened;
+	close Unit;
+	shape Primitive;
+	words Words;
+	control Control;
+	field Field;
+}
+
+/// The drawing as a list of elements in the order in which they paint. A drawing
+/// inside another one comes between its `open` and its `close`, and the popups
+/// come last.
+List[Element] elements(this Drawn) {
+	found List[Element] = List(Element);
+	found!_collect(this, 1.0);
+	if(this._pops) {
+		popups List[_Placed] = List(_Placed);
+		popups!_gather(this, _Place.window(1.0));
+		found!_collectAll(popups);
+	}
+	return found;
+}
+
+Unit _collectAll(this List[Element], popups List[_Placed]) mut {
+	inner List[_Placed] = List(_Placed);
+	in(popups) {
+		(popup);
+		this!push(Element.open(Opened(popup.rect, popup.at.opacity, false)));
+		this!_collect(popup.drawn, popup.at.scale);
+		this!push(Element.close(Unit()));
+		inner!_gather(popup.drawn, popup.at);
+	}
+	if(0 < inner:size()) {
+		this!_collectAll(inner);
+	}
+	return Unit();
+}
+
+Unit _collect(this List[Element], d Drawn, scale Float) mut {
+	in(d._items) {
+		(item);
+		done Unit = match (item) {
+			p prim {
+				this!push(Element.shape(_scaled(p, scale)));
+				return Unit();
+			}
+			c child {
+				this!push(Element.open(Opened(_times(c.rect, scale), c.opacity, true)));
+				this!_collect(c.drawn, scale * c.scale);
+				this!push(Element.close(Unit()));
+				return Unit();
+			}
+			w words {
+				this!_collectWords(w, scale);
+				return Unit();
+			}
+			c control {
+				placed Control = c;
+				placed.rect = _times(c.rect, scale);
+				this!push(Element.control(placed));
+				return Unit();
+			}
+			e field {
+				f Field = e.field;
+				f.rect = _times(f.rect, scale);
+				f.fontSize = f.fontSize * scale;
+				f.lineHeight = f.lineHeight * scale;
+				this!push(Element.field(f));
+				return Unit();
+			}
+			[overlay, pointing, scrolling, copy, paste, files, wake] => Unit();
+		}
+	}
+	return Unit();
+}
+
+// A turned text becomes its glyphs, since a host sets text upright alone.
+Unit _collectWords(this List[Element], w _Words, scale Float) mut {
+	run TextRun = w.run;
+	if(~(w.turn == 0.0)) {
+		in(w:_glyphs()) {
+			(p);
+			this!push(Element.shape(_scaled(p, scale)));
+		}
+		return Unit();
+	}
+	loop(run._lines:size()) {
+		(n);
+		first _Stop = run._stops[run._lines[n].stop];
+		last Int = run._stops[run:_lastStop(n)].offset;
+		text String = run.text:slice(first.offset + 1, last - first.offset);
+		guard(text:trim():isEmpty());
+		at Point = (w.at + first.at) * scale;
+		this!push(Element.words(Words(text, at, run._lines[n].width * scale, run.lineHeight * scale, run.fontSize * scale, w.ink)));
+	}
+	return Unit();
+}
+
+Rect _times(r Rect, scale Float) => Rect(r.x * scale, r.y * scale, r.width * scale, r.height * scale);

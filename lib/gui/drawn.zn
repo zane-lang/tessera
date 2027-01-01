@@ -30,8 +30,11 @@ Drawn() => init{ _items = List(_Item); _pops = Bool(false); }
 // `Drawn`, and the compiler boxes such a recursive member (adt.md §4).
 type _Item = variant {
 	prim Primitive;
+	words _Words;
 	child _Child;
 	overlay _Over;
+	control Control;
+	field _Line;
 	// The shape of the pointer over a rectangle.
 	pointing _Pointing;
 	// The widget scrolls while the pointer is over the rectangle.
@@ -42,6 +45,42 @@ type _Item = variant {
 	// The seconds after which the widget requests a frame.
 	wake Float;
 }
+
+// A laid-out text with its top-left corner at `at`, turned by `turn` around it.
+type _Words = struct {
+	run TextRun;
+	at Point;
+	turn Float;
+	ink Color;
+}
+
+_Words(run TextRun, at Point, turn Float, ink Color) => init{ run; at; turn; ink; }
+
+// The glyphs as primitives in the drawing's own coordinates.
+List[Primitive] _glyphs(this _Words) {
+	glyphs List[Primitive] = List(Primitive);
+	c Float = math$cos(this.turn);
+	s Float = math$sin(this.turn);
+	in(this.run.glyphs) {
+		(g);
+		origin Point = this.at + Point(g.origin.x * c - g.origin.y * s, g.origin.x * s + g.origin.y * c);
+		p Primitive = _boxed(Primitive.glyph, Rect(origin.x, origin.y, 0, 0), Paint.solid(this.ink));
+		p.r0 = this.run.fontSize.value;
+		p.r1 = this.turn;
+		p.font = this.run.font;
+		p.glyph = g.id;
+		glyphs!push(p);
+	}
+	return glyphs;
+}
+
+// An editable line: its drawing, and what a host shows in its place.
+type _Line = struct {
+	child _Child;
+	field Field;
+}
+
+_Line(child _Child, field Field) => init{ child; field; }
 
 type _Child = struct {
 	rect Rect;
@@ -389,18 +428,7 @@ Unit text(this Drawn, run TextRun, at Point, turn Float, color Color) mut {
 	if(~_finite(turn)) {
 		return Unit();
 	}
-	c Float = math$cos(turn);
-	s Float = math$sin(turn);
-	in(run.glyphs) {
-		(g);
-		origin Point = at + Point(g.origin.x * c - g.origin.y * s, g.origin.x * s + g.origin.y * c);
-		p Primitive = _boxed(Primitive.glyph, Rect(origin.x, origin.y, 0, 0), Paint.solid(color));
-		p.r0 = run.fontSize.value;
-		p.r1 = turn;
-		p.font = run.font;
-		p.glyph = g.id;
-		this!_push(p);
-	}
+	this._items!push(_Item.words(_Words(run, at, turn, color)));
 	return Unit();
 }
 
@@ -455,6 +483,21 @@ Unit _over(this Drawn, r Rect, child Drawn, modal Bool, opacity Float, opened Fl
 	}
 	this._pops = Bool(true);
 	this._items!push(_Item.overlay(_Over(_Child(r, child, opacity, 1.0), modal, opened)));
+	return Unit();
+}
+
+/// Tells a host that `r` is a control. The widget draws the control itself.
+Unit control(this Drawn, r Rect, use ControlUse, label String, on Bool) mut {
+	this._items!push(_Item.control(Control(r, use, label, on)));
+	return Unit();
+}
+
+/// Places the drawing of an editable line at the rectangle of `field`, as `add`
+/// does. A host with text fields of its own shows `field` in its place.
+Unit field(this Drawn, line Drawn, field Field) mut {
+	if(field.rect:isFinite()) {
+		this._items!push(_Item.field(_Line(_Child(field.rect, line, 1.0, 1.0), field)));
+	}
 	return Unit();
 }
 
@@ -519,7 +562,7 @@ Bool scrollsAt(this Drawn, p Point) {
 		found = found or match (item) {
 			r scrolling => r:contains(p);
 			c child => c.rect:contains(p) and c.drawn:scrollsAt((p + ~c.rect:origin()) / c.scale);
-			[prim, overlay, pointing, copy, paste, files, wake] => Bool(false);
+			[prim, words, control, field, overlay, pointing, copy, paste, files, wake] => Bool(false);
 		}
 	}
 	return found;
@@ -635,7 +678,21 @@ Unit _flatten(this List[Primitive], d Drawn, at _Place) mut {
 				this!_flatten(c.drawn, at:_inside(c));
 				return Unit();
 			}
-			[overlay, pointing, scrolling, copy, paste, files, wake] => Unit();
+			w words {
+				in(w:_glyphs()) {
+					(p);
+					q Primitive = _moved(p, at);
+					if(q.cx0 < q.cx1 and q.cy0 < q.cy1) {
+						this!push(q);
+					}
+				}
+				return Unit();
+			}
+			l field {
+				this!_flatten(l.child.drawn, at:_inside(l.child));
+				return Unit();
+			}
+			[control, overlay, pointing, scrolling, copy, paste, files, wake] => Unit();
 		}
 	}
 	return Unit();
@@ -657,7 +714,7 @@ Unit _gather(this List[_Placed], d Drawn, at _Place) mut {
 				this!push(_popup(at, o));
 				return Unit();
 			}
-			[prim, pointing, scrolling, copy, paste, files, wake] => Unit();
+			[prim, words, control, field, pointing, scrolling, copy, paste, files, wake] => Unit();
 		}
 	}
 	return Unit();

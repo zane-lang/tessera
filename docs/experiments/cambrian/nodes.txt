@@ -1,0 +1,6 @@
+resize #1 460 560
+type #18 "Water the plants"
+key #1 enter
+click "Water the plants, off"
+click "Light theme, off"
+click "Done, off"

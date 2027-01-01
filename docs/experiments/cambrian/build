@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
-# Builds the task list to tasks.wasm beside this script. ZANEC names the
+# build APP: builds the app in the folder APP, which is `tasks` (one surface) or
+# `nodes` (Cambrian's own nodes), to APP.wasm beside this script. ZANEC names the
 # compiler, COMPILER a checkout of zane-lang/compiler with its WebAssembly
 # experiment, and STD a checkout of zane-lang/std. The experiment's README there
 # lists the other tools.
 set -euo pipefail
+app=${1:?build APP, where APP is tasks or nodes}
 here=$(cd "$(dirname "$0")" && pwd)
 lib=$here/../../../lib
 export ZANE_CC=$COMPILER/docs/experiments/wasm/wasm-cc ZANE_BITCODE_CC=$COMPILER/docs/experiments/wasm/wasm-cc
 imports=()
-for package in gui layout tasklist tasks; do
+for package in gui layout tasklist "$app"; do
 	imports+=(--import "$package:std.core=core" --import "$package:std.math=math")
 done
 "${ZANEC:-zanec}" --target wasm64-unknown-emscripten --optimize \
-	--fixed-region 8388608 --spawned-fixed-region 1048576 --library "$here/tasks.wasm" \
-	--root --package "$here/tasks" --package "gui=$lib/gui" --package "layout=$lib/layout" \
+	--fixed-region 8388608 --spawned-fixed-region 1048576 --library "$here/$app.wasm" \
+	--root --package "$here/$app" --package "gui=$lib/gui" --package "layout=$lib/layout" \
 	--package "tasklist=$lib/tasklist" --package "core=$STD/lib/core" --package "math=$STD/lib/math" \
 	--import math:core=core --import layout:gui=gui --import tasklist:gui=gui \
-	--import tasklist:layout=layout --import tasks:gui=gui --import tasks:tasklist=tasklist "${imports[@]}"
+	--import tasklist:layout=layout --import "$app:gui=gui" --import "$app:tasklist=tasklist" "${imports[@]}"
