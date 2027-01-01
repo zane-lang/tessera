@@ -765,9 +765,9 @@ static void on_key(const char *name, size_t length, char *text, size_t text_leng
 }
 
 __attribute__((export_name("init"))) void app_init(address url, address size) {
-	(void)size;
 	app = tessera_cambrian_new();
-	free((void *)(uintptr_t)url);
+	/* The address of an empty string names no memory to free. */
+	if (size) free((void *)(uintptr_t)url);
 }
 
 /* `kind` is the event's case: 0 a click, 1 a text, 2 a size, 3 to 5 the pointer
@@ -777,7 +777,7 @@ __attribute__((export_name("on-event"))) void app_event(int32_t id, int32_t kind
 	if (kind == 0) on_click(id);
 	if (kind == 1) {
 		on_edit(id, (char *)(uintptr_t)a, (address)b);
-		free((void *)(uintptr_t)a);
+		if (b) free((void *)(uintptr_t)a);
 	}
 	if (kind == 2) tessera_cambrian_resized(app, number(a), number(b));
 	if (kind >= 3 && kind <= 5) on_pointer(kind, number(a), number(b));
@@ -785,7 +785,8 @@ __attribute__((export_name("on-event"))) void app_event(int32_t id, int32_t kind
 	if (kind == 7) {
 		char *text = c ? (char *)(uintptr_t)d : NULL;
 		on_key((char *)(uintptr_t)a, (address)b, text, (address)e, shift | control << 1 | alt << 2 | command << 3);
-		free((void *)(uintptr_t)a), free(text);
+		if (b) free((void *)(uintptr_t)a);
+		if (c && e) free(text);
 	}
 }
 
