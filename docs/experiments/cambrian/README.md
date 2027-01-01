@@ -149,11 +149,12 @@ export tessera.cambrian[tasklist$TaskList];
 ```
 
 `apps/` is a project of its own, which depends on this checkout as a user's project
-depends on tessera. The `zane` command of v0.36 builds its four apps without a change:
+depends on tessera. The package `cambrian` lists `wasm`
+as its one target, so `zane build` needs no `--target`. It writes `out/wasm/tasks.wasm`:
 
 ```bash
 cd apps
-zane build tasks --target wasm64-unknown-emscripten -o tasks.wasm
+zane build tasks
 ```
 
 `ZANE_COMPILER` names the compiler from the branch, and `ZANE_CC` and
@@ -182,8 +183,7 @@ host without a window (`nodes.txt`).
   technology cannot use them, and the text of a `TextArea` is not a text input.
 - No compiler release can build an app. A release needs the WebAssembly target of the
   compiler's branch, and a linker, a C library, Binaryen and wasm-tools for it.
-- `zane build` gives an app the ending `.so`, so the command names the file with `-o`.
-- CI builds no app. It can once a compiler release has the target.
+- CI neither builds an app nor checks the package `cambrian`. It can once a compiler release has the target.
 - Drawings nested deeper than Cambrian's limit of 48 nodes are untested.
 - Cambrian has no node and no drawing command for an image, so a `Picture` is blank.
 - Cambrian calls an app for events alone. A `Spinner`, a `Progress` of an unknown

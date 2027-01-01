@@ -706,7 +706,7 @@ Cambrian keeps a tree of nodes, such as boxes, texts and text fields, and an app
 
 Cambrian calls an app only for events, and gives it no timer. After an event, the runner draws frames a tenth of a second of animation apart until three in a row show the same picture, and sends the last one. A node that changed on the way gets a transition, which Cambrian draws by itself.
 
-The package's C code shows a picture only on WebAssembly. For every other target it compiles to functions that do nothing, so `zane check` and a release cover the package too. [The experiment's log](experiments/cambrian/README.md) has the results and the limits.
+The package runs on WebAssembly alone, and its `c.coda` lists `wasm` as its one target. A plain `zane build` therefore builds every app that exports the package for `wasm`, and a release's archives for other targets leave the package out. [The experiment's log](experiments/cambrian/README.md) has the results and the limits.
 
 ## 7. Drawing primitives
 

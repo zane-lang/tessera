@@ -1,6 +1,9 @@
+targets [
+    wasm
+]
+
 c [
-    setting  value               target
-    source   native/cambrian.c   wasm*
-    source   native/elsewhere.c  *
-    include  vendor              wasm*
+    setting  value              target
+    source   native/cambrian.c  *
+    include  vendor             *
 ]

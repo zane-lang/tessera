@@ -1,3 +1,9 @@
+targets [
+    *-linux-*
+    *-apple-*
+    *-windows-*
+]
+
 c [
     setting  value                                        target
     source   native/gpu.c                                 *

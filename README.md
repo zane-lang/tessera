@@ -172,6 +172,8 @@ import hello;
 export tessera.cambrian[hello$Hello];
 ```
 
+`zane build web` writes the app to `out/wasm/web.wasm`. The package runs on WebAssembly alone, so `zane` chooses that target without a `--target`.
+
 The same widget also runs in a window, from a program of its own in `bin/`. Cambrian shows the widget with its own boxes, texts, buttons and text fields, and draws the other shapes on a canvas.
 
 > [!WARNING]
