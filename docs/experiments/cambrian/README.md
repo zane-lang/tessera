@@ -47,7 +47,7 @@ Three additions to tessera let a runner do this. A renderer still gets the same
 primitives, and every golden image is unchanged.
 
 - A `gui$Drawn` keeps each text as a string (`TextRun.text`) and turns the text
-  into glyphs when a renderer asks for primitives.
+  into glyphs when a renderer calls `primitives`.
 - A widget declares its controls with `d!control` and its text field with
   `d!field`. `Button`, `Toggle`, `Checkbox`, `Radio`, `Segments`, `Tabs`, `Link`,
   `Select`, `Combo`, lists, menus, `Collapse` and `TextField` do so, as does the
@@ -64,9 +64,9 @@ primitives, and every golden image is unchanged.
 | A text field's line | a text input |
 | Any other shapes, next to each other | one surface around them |
 
-`nodes.c` builds a tree of nodes from each picture, compares the tree with
-the one that Cambrian shows, and sends the differences. A node whose place,
-colour or opacity differs between the first frame after an event and the last one
+`nodes.c` builds a tree of nodes from each picture, compares it with
+the tree that Cambrian shows, and sends the differences. A node whose place,
+colour or opacity differs between the first frame after an event and the last frame
 gets a `transition`, so Cambrian draws tessera's animation and the app gets no
 frame events.
 
@@ -116,7 +116,7 @@ pictures are from there. Cambrian's own window has not been tried.
 Every page of the widget and chart books was compared with the picture that tessera's
 own `CpuRenderer` draws. On eight of the ten pages, at most 1.3 % of the pixels differ
 by more than 60 of 255, mostly at the edges of text. The other two are the page with
-the blank `Picture` and the page with live charts, drawn at another moment. Steps in Chromium also tried the menus,
+the blank `Picture` and the page with live charts, drawn at another moment. A script in Chromium also operated the menus,
 the popover, dialog, drawer, toast and tooltip, typing in `Combo` and `TextArea`, the
 arrows of `NumberField`, and drags of sliders, `ColorPicker`, `Split`, `Resizable`,
 `Reorder`, a table column and a chart selection. "What remains" lists what fails.
@@ -174,7 +174,7 @@ host without a window (`nodes.txt`).
 ## What remains
 
 - An app cannot move the keyboard focus. tessera marks the task list's field as
-  focused at the start, and what the user types goes there, but the field shows no
+  focused at the start, and the field receives the typed text, but it shows no
   caret before a click.
 - Cambrian has no roles for a check box, a switch or a slider. The label holds the
   state instead, as in "Light theme, on".
@@ -191,10 +191,10 @@ host without a window (`nodes.txt`).
   enough events have followed it.
 - Cambrian reports the main mouse button alone, so a menu that opens with the right
   button never opens.
-- A file dropped on a `FileDrop`, and its file dialog, have not been tried.
+- Nobody has tested dropping a file on a `FileDrop`, or its file dialog.
 - Cambrian's font is the system's, so a text may be wider or narrower than tessera
   measured it. A centred text can then stand a little off the centre.
-- A rectangle that changes its size jumps to the new one, and so does any shape in a
+- A rectangle that changes its size jumps to the new size, and so does any shape in a
   surface.
 - Rows outside the visible part of a list have no nodes, so Cambrian's search and
   assistive technology cannot find them.

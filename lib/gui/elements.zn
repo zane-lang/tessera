@@ -8,7 +8,7 @@ import std.math;
 // labels, and the editable fields. A renderer draws the same drawing from
 // `primitives`.
 
-/// What a control does when the user presses it.
+/// The effect of pressing a control.
 type ControlUse = enum [ button, check, toggle, option ];
 
 ControlUse.number Int {
@@ -20,8 +20,8 @@ ControlUse.number Int {
 
 Bool ==(left ControlUse, right ControlUse) => left.number == right.number;
 
-/// A part of a drawing that the user presses, for a host that tells assistive
-/// technology of it and that presses it from the keyboard.
+/// A part of a drawing that the user presses, which a host reports to
+/// assistive technology and presses from the keyboard.
 type Control = struct {
 	rect Rect;
 	use ControlUse;

@@ -80,7 +80,7 @@ Point _centered(content Size, box Box, size Size) => Point(
 /// An on-off switch, which a press flips.
 type Toggle[S ToggleStyle] = struct {
 	on Bool;
-	// The name that a host tells assistive technology. The widget does not show it.
+	// The name that a host reports to assistive technology. The widget does not show it.
 	label String;
 	style S;
 	focused Bool;

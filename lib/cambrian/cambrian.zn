@@ -38,7 +38,7 @@ type Running = #struct {
 	_size Size;
 	_time Float;
 	_cursor Cursor;
-	// The seconds from the last frame to the next one.
+	// The seconds from the last frame to the next frame.
 	_step Float;
 	// Where Cambrian last reported the pointer.
 	_pointer Point;
@@ -48,7 +48,7 @@ Running(page &Page) => init{ _page = page; _screen = App(); _session = Session()
 
 // Draws the frames that follow the events, a tenth of a second apart, until three
 // in a row show the same picture, with at most 40 frames. Cambrian gets the last
-// one, and eases the nodes that moved on the way there. Cambrian has no timer, so a
+// frame, and eases the nodes that moved on the way there. Cambrian has no timer, so a
 // wait of up to a second, such as that of a `Tooltip`, is over at once.
 Unit _run(this Running, events List[Event]) mut {
 	this!_frame(events, 0.016);

@@ -93,7 +93,7 @@ static color mixed(const tessera_entry *s, float t) {
 #undef MIX
 }
 
-/* The colour of a whole shape: that of a gradient is the one halfway. */
+/* The colour of a whole shape: a gradient's colour is its halfway colour. */
 static color ink_of(const tessera_entry *s) { return mixed(s, s->style ? 0.5f : 0); }
 
 static void add_rect(float x0, float y0, float x1, float y1, float radius, color ink, float stroke) {
@@ -175,7 +175,7 @@ static bool add_gradient(const tessera_entry *s) {
 		color ink = mixed(s, fminf(fmaxf((at + step / 2 - from) / (to - from), 0), 1));
 		if (i && i < count && square && !memcmp(&ink, &before, sizeof ink)) continue;
 		if (i && before.a) {
-			/* An opaque band runs on below the later ones, which leaves no seam. */
+			/* An opaque band runs on below the later bands, which leaves no seam. */
 			float a = first, b = square && opaque ? end : at, middle = (a + b) / 2;
 			float low = across ? fmaxf(corner(s->r0, middle - start), corner(s->r1, end - middle)) : fmaxf(corner(s->r0, middle - start), corner(s->r3, end - middle));
 			float high = across ? fmaxf(corner(s->r3, middle - start), corner(s->r2, end - middle)) : fmaxf(corner(s->r1, middle - start), corner(s->r2, end - middle));
@@ -252,7 +252,7 @@ enum { BOX, TEXT, SCROLL, INPUT, SURFACE }; /* `node-kind` */
 enum { CLICK, TEXT_CHANGED, RESIZED, POINTER, WHEEL, KEYS }; /* `event-kind` */
 enum { NO_ROLE, BUTTON }; /* `role` */
 
-/* What a style is made of. A position is measured from the parent's corner. */
+/* The values of a style. A position is measured from the parent's corner. */
 typedef struct {
 	float x, y, width, height;
 	float border, radius, opacity, size;
@@ -542,7 +542,7 @@ static void settle(node *n) {
 	for (size_t i = 0; i < n->kid_count; i++) settle(n->kids[i]);
 }
 
-/* Creates `n` and what is in it, and puts it before the node `before`, or last. */
+/* Creates `n` and its children, and puts `n` before the node `before`, or last. */
 static void create(node *n, int32_t before) {
 	n->id = next_id++;
 	n->look.transition = 0;
@@ -579,7 +579,7 @@ static void update(node *old, node *new) {
 	if (old->clicks != new->clicks) (new->clicks ? tree_listen : tree_unlisten)(new->id, CLICK), waiting = true;
 	if (new->kind == SURFACE && (old->shape_count != new->shape_count || memcmp(old->shapes, new->shapes, new->shape_count * sizeof *new->shapes)))
 		send_drawing(new);
-	/* The children pair up in order. A text field pairs with the next one,
+	/* The children pair up in order. A text field pairs with the next text field,
 	   whatever came or went before it, because a new node would lose the keyboard
 	   focus and the caret. */
 	size_t at = 0;

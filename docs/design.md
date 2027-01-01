@@ -704,7 +704,7 @@ The package `cambrian` runs a widget as an app of [Cambrian](https://github.com/
 
 Cambrian keeps a tree of nodes, such as boxes, texts and text fields, and an app sends it changes. The runner therefore turns each drawing into nodes instead of pixels. `d:elements()` returns the drawing's texts as strings, its controls with their labels and its text fields. The runner builds a tree from them, compares it with the tree that Cambrian shows and sends the differences. A shape that no node can show goes to a `surface`, Cambrian's canvas. The foreign capability `cambrian$Page` is the page, as `desktop$Windows` is the window system.
 
-Cambrian calls an app only for events, and gives it no timer. After an event, the runner draws frames a tenth of a second of animation apart until three in a row show the same picture, and sends the last one. A node that changed on the way gets a transition, which Cambrian draws by itself.
+Cambrian calls an app only for events, and gives it no timer. After an event, the runner draws frames a tenth of a second of animation apart until three in a row show the same picture, and sends the last frame. A node that changed on the way gets a transition, which Cambrian draws by itself.
 
 The package runs on WebAssembly alone, and its `package.coda` lists `wasm` as its one target. A plain `zane build` therefore builds every app that exports the package for `wasm`, and a release's archives for other targets leave the package out. [The experiment's log](experiments/cambrian/README.md) has the results and the limits.
 
