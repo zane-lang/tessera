@@ -59,6 +59,9 @@ jobs:
         run: |
           xvfb-run --auto-servernum zane test
           zane cache list | grep "^C archive"
+      # No test package imports `cambrian`, whose apps need a WebAssembly build.
+      - name: Check every package
+        run: zane check
       # `zane test` builds the test packages alone, so the example applications
       # need builds of their own.
       - name: Build the example applications

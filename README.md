@@ -30,12 +30,13 @@ The apps lie in the same project as the library, so they import `gui$`. A progra
 
 ## Packages
 
-The design divides the library into five packages:
+The design divides the library into six packages:
 
 | Package | Contents |
 | --- | --- |
 | `gui` | The widget protocol: `gui$Drawn`, `gui$Input`, `gui$Constraints`, the length type `gui$Px`, the drawing primitives, the text API, the CPU renderer, and the interface that other renderers use |
 | `desktop` | The desktop runner `desktop$Desktop`, which opens a window, runs a widget in it and draws on the GPU, and the view `desktop$Embedded`, which draws in the window of a plugin host; it imports `gui` |
+| `cambrian` | The runner for the browser [Cambrian](https://github.com/TheLazyCat00/cambrian), which shows a widget as a WebAssembly app; it imports `gui` |
 | `layout` | Optional layout helpers, such as `layout$Row`, that turn measured sizes into rectangles; `gui` never depends on them |
 | `plot` | Plots of data, such as `plot$Plot`, with axes, series and a readout; it imports `gui` |
 | `video` | Videos of widgets: `video$VideoWriter`, which saves a WebM file, `video$Recording` and `video$Encoder`; it imports `gui` and `desktop` |
@@ -159,9 +160,26 @@ Unit?@primitives$String main(windows Windows, gpu Gpu) {
 
 The `draw` of such a type may change its widgets before it draws them, for example to give them new data. The widgets inside it stay values, so every container can hold them.
 
+## Running an app in Cambrian
+
+[Cambrian](https://github.com/TheLazyCat00/cambrian) is a browser whose apps are WebAssembly components. The package `cambrian` runs a widget as such an app. Its one parameter is the widget's type, which needs a constructor without parameters. The app is a plugin package in `bin/`, and it only exports the library:
+
+```zane
+package web;
+
+import hello;
+
+export tessera.cambrian[hello$Hello];
+```
+
+The same widget also runs in a window, from a program of its own in `bin/`. Cambrian shows the widget with its own boxes, texts, buttons and text fields, and draws the other shapes on a canvas.
+
+> [!WARNING]
+> This package is an experiment. It needs a compiler built from the branch `claude/jolly-edison-082771` of [`zane-lang/compiler`](https://github.com/zane-lang/compiler), and the branch of the same name of Cambrian. [Its log](docs/experiments/cambrian/README.md) describes the build and what does not work yet.
+
 ## Supported systems
 
-The runner works on Linux with X11 and on macOS, both on x86-64 and ARM64, and on Windows on x86-64.
+The desktop runner works on Linux with X11 and on macOS, both on x86-64 and ARM64, and on Windows on x86-64.
 
 ## Rendering images and videos
 
@@ -361,7 +379,7 @@ tessera's own code is under the [MIT No Attribution](LICENSE) license, so a prog
 | Component | Where | License |
 | --- | --- | --- |
 | [Inter](https://github.com/rsms/inter), the standard font | `lib/gui/vendor/inter.h`, `test/gui/fonts/` | [SIL Open Font License 1.1](lib/gui/vendor/inter-LICENSE.txt) |
-| [stb](https://github.com/nothings/stb) | `lib/gui/vendor/stb_*.h` | Public domain or MIT, at the user's choice; each file ends with the text |
+| [stb](https://github.com/nothings/stb) | `lib/gui/vendor/stb_*.h`, `lib/cambrian/vendor/stb_truetype.h` | Public domain or MIT, at the user's choice; each file ends with the text |
 | [libvpx](https://github.com/webmproject/libvpx) | `lib/video/vendor/libvpx/` | [BSD 3-Clause](lib/video/vendor/libvpx/LICENSE), with a [patent grant](lib/video/vendor/libvpx/PATENTS) |
 | [wgpu-native](https://github.com/gfx-rs/wgpu-native) | The prebuilt libraries of a `native-N` release, `lib/desktop/vendor/webgpu/wgpu.h` | [MIT](native/licenses/wgpu-native-LICENSE.MIT.txt) or [Apache 2.0](native/licenses/wgpu-native-LICENSE.APACHE.txt), at the user's choice |
 | [webgpu-headers](https://github.com/webgpu-native/webgpu-headers) | `lib/desktop/vendor/webgpu/webgpu.h` | [BSD 3-Clause](lib/desktop/vendor/webgpu/webgpu-headers-LICENSE.txt) |

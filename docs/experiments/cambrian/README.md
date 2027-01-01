@@ -41,8 +41,7 @@ less the start, on a cloud machine.
 
 **Design.** `nodes/` is a second runner. It shows the same task list with
 Cambrian's own boxes, texts and text fields, and uses a `surface` for the shapes
-that no box can show. `build-nodes tasklist` makes
-`nodes-tasklist.wasm`.
+that no box can show. Step 4 moved it to `lib/cambrian`.
 
 Three additions to tessera let a runner do this. A renderer still gets the same
 primitives, and every golden image is unchanged.
@@ -65,7 +64,7 @@ primitives, and every golden image is unchanged.
 | A text field's line | a text input |
 | Any other shapes, next to each other | one surface around them |
 
-`nodes/nodes.c` builds a tree of nodes from each picture, compares the tree with
+`nodes.c` builds a tree of nodes from each picture, compares the tree with
 the one that Cambrian shows, and sends the differences. A node whose place,
 colour or opacity differs between the first frame after an event and the last one
 gets a `transition`, so Cambrian draws tessera's animation and the app gets no
@@ -99,9 +98,9 @@ got an empty text. The exported methods now take the text as an argument.
 
 ## Step 3: every widget
 
-**Design.** `nodes/` no longer names a UI. Each file in `screens/` defines one, and
-`build-nodes` builds the runner with it: the task list, and the packages `widgetbook`,
-`chartbook` and `layoutbook`, which show every widget, chart and layout of tessera.
+**Design.** The runner no longer names a UI. It was built with four of them: the task
+list, and the packages `widgetbook`, `chartbook` and `layoutbook`, which show every
+widget, chart and layout of tessera.
 
 **Results.** All four run in Chromium through Cambrian's page for other browsers. The
 pictures are from there. Cambrian's own window has not been tried.
@@ -135,6 +134,42 @@ The pages showed faults, now fixed:
 - A drag over a widget also selected the page's text. In Cambrian, a drag that begins
   in a node that hears the pointer no longer selects text.
 
+## Step 4: the package `cambrian`
+
+**Design.** The runner is the library package `lib/cambrian`, whose one parameter is
+the widget's type. An app is a plugin package that exports it, such as
+`apps/bin/tasks/main.zn`:
+
+```zane
+package tasks;
+
+import tessera.tasklist;
+
+export tessera.cambrian[tasklist$TaskList];
+```
+
+`apps/` is a project of its own, which depends on this checkout as a user's project
+depends on tessera. The `zane` command of v0.36 builds its four apps without a change:
+
+```bash
+cd apps
+zane build tasks --target wasm64-unknown-emscripten -o tasks.wasm
+```
+
+`ZANE_COMPILER` names the compiler from the branch, and `ZANE_CC` and
+`ZANE_BITCODE_CC` name its `docs/experiments/wasm/wasm-cc`, whose README lists the other
+tools and variables.
+
+The runner's verbs now belong to the foreign capability `cambrian$Page`, so their
+signatures show that they change the page. That found a fault in the compiler: a
+parameterized package could not use a foreign capability, because each instance looked
+for a C global of its own. The compiler's branch fixes it.
+
+**Results.** The four apps draw the same pictures in Chromium as in step 3, in 15
+pictures compared pixel by pixel. One of them differs in a focus ring, since the
+clicks before it were others, and another in a single pixel. The task list makes the same tree of nodes in Cambrian's
+host without a window (`nodes.txt`).
+
 ## What remains
 
 - An app cannot move the keyboard focus. tessera marks the task list's field as
@@ -145,9 +180,10 @@ The pages showed faults, now fixed:
 - `Slider`, `NumberField`, `TextArea`, `DatePicker`, tables and trees declare no
   control or editable field yet. They draw and hear the pointer, but assistive
   technology cannot use them, and the text of a `TextArea` is not a text input.
-- The runner's verbs `start`, `frame` and `show` change state in C, and their
-  signatures do not declare it. They work in this build, but a runner that is kept
-  needs a foreign handle for that state.
+- No compiler release can build an app. A release needs the WebAssembly target of the
+  compiler's branch, and a linker, a C library, Binaryen and wasm-tools for it.
+- `zane build` gives an app the ending `.so`, so the command names the file with `-o`.
+- CI builds no app. It can once a compiler release has the target.
 - Drawings nested deeper than Cambrian's limit of 48 nodes are untested.
 - Cambrian has no node and no drawing command for an image, so a `Picture` is blank.
 - Cambrian calls an app for events alone. A `Spinner`, a `Progress` of an unknown

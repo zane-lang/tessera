@@ -2,7 +2,7 @@
    app. Each picture becomes a tree of nodes, and Cambrian gets the differences
    from the tree that it shows. The records are those of wit/ui.wit, in the
    component model's layout for a 32-bit memory. */
-#include "nodes.h"
+#include "../cambrian.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,7 +10,6 @@
 #define STBTT_STATIC
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "stb_truetype.h"
-#include "inter.h"
 
 #define TREE(name) __attribute__((import_module("browser:ui/tree@0.1.0"), import_name(name)))
 typedef uint32_t address;
@@ -88,14 +87,14 @@ static bool near(float a, float b) { return fabsf(a - b) < 0.05f; }
 static uint8_t byte(float v) { return (uint8_t)(fminf(fmaxf(v, 0), 1) * 255 + 0.5f); }
 
 /* The colour at the part `t` of a gradient. */
-static color mixed(const nodes_entry *s, float t) {
+static color mixed(const tessera_entry *s, float t) {
 #define MIX(part) byte(s->part + (s->last_##part - s->part) * t)
 	return (color){MIX(red), MIX(green), MIX(blue), MIX(alpha)};
 #undef MIX
 }
 
 /* The colour of a whole shape: that of a gradient is the one halfway. */
-static color ink_of(const nodes_entry *s) { return mixed(s, s->style ? 0.5f : 0); }
+static color ink_of(const tessera_entry *s) { return mixed(s, s->style ? 0.5f : 0); }
 
 static void add_rect(float x0, float y0, float x1, float y1, float radius, color ink, float stroke) {
 	command *c = add_command(0);
@@ -105,7 +104,7 @@ static void add_rect(float x0, float y0, float x1, float y1, float radius, color
 	else c->as.rect.filled = 1, c->as.rect.fill = ink;
 }
 
-static void add_ellipse(const nodes_entry *s, color ink) {
+static void add_ellipse(const tessera_entry *s, color ink) {
 	float inset = s->stroke / 2, k = 0.5522848f;
 	float cx = (s->x0 + s->x1) / 2, cy = (s->y0 + s->y1) / 2;
 	float rx = (s->x1 - s->x0) / 2 - inset, ry = (s->y1 - s->y0) / 2 - inset;
@@ -119,7 +118,7 @@ static void add_ellipse(const nodes_entry *s, color ink) {
 	add_path(first, ink, s->stroke);
 }
 
-static void add_arc(const nodes_entry *s, color ink) {
+static void add_arc(const tessera_entry *s, color ink) {
 	size_t first = segment_count;
 	for (int i = 0; i <= 32; i++) {
 		float turn = s->r1 + s->r2 * (float)i / 32;
@@ -132,7 +131,7 @@ static stbtt_fontinfo font;
 typedef struct { stbtt_vertex *points; int count, read; } outline;
 static outline outlines[4096];
 
-static void add_glyph(const nodes_entry *s, color ink) {
+static void add_glyph(const tessera_entry *s, color ink) {
 	if (s->glyph < 0 || s->glyph >= 4096) return;
 	outline *o = &outlines[s->glyph];
 	if (!o->read) o->count = stbtt_GetGlyphShape(&font, s->glyph, &o->points), o->read = 1;
@@ -162,7 +161,7 @@ static float corner(float r, float d) {
 
 /* Draws a rectangle whose gradient runs along x or y as bands of one colour
    each, and returns false for another gradient. */
-static bool add_gradient(const nodes_entry *s) {
+static bool add_gradient(const tessera_entry *s) {
 	bool across = near(s->from_y, s->to_y), down = near(s->from_x, s->to_x);
 	if (s->shape != RECT || s->style != 1 || s->stroke > 0 || across == down) return false;
 	float start = across ? s->x0 : s->y0, end = across ? s->x1 : s->y1;
@@ -191,7 +190,7 @@ static bool add_gradient(const nodes_entry *s) {
 /* Draws the strips at the start of `s`, which has `count` shapes, and returns how
    many it drew. Strips of one colour that touch become one path, because two
    edges at the same place would leave a seam. */
-static size_t add_strips(const nodes_entry *s, size_t count) {
+static size_t add_strips(const tessera_entry *s, size_t count) {
 	color ink = ink_of(s);
 	size_t run = 1;
 	while (run < count && s[run].shape == STRIP && !s[run].style) {
@@ -206,7 +205,7 @@ static size_t add_strips(const nodes_entry *s, size_t count) {
 		size_t length = 0;
 		chain[length++] = i;
 		for (size_t j = i + 1; j < run && j < chain[length - 1] + 64; j++) {
-			const nodes_entry *a = &s[chain[length - 1]], *b = &s[j];
+			const tessera_entry *a = &s[chain[length - 1]], *b = &s[j];
 			if (drawn[j] || !near(a->x1, b->x0) || !near(a->y1, b->y0) || !near(a->y1 + a->r1, b->y0 + b->r0)) continue;
 			drawn[j] = true;
 			chain[length++] = j;
@@ -223,7 +222,7 @@ static size_t add_strips(const nodes_entry *s, size_t count) {
 	return run;
 }
 
-static void add_shape(const nodes_entry *s) {
+static void add_shape(const tessera_entry *s) {
 	if (s->style && add_gradient(s)) return;
 	color ink = ink_of(s);
 	size_t first = segment_count;
@@ -265,7 +264,7 @@ typedef struct node {
 	int32_t kind, id, role, clicks;
 	look look;
 	char *text, *label;
-	nodes_entry *shapes;
+	tessera_entry *shapes;
 	size_t shape_count, shape_room;
 	struct node *parent, **kids;
 	size_t kid_count, kid_room;
@@ -298,7 +297,7 @@ static void free_node(node *n) {
 }
 
 /* A shape that no box shows joins the surface before it, or starts one. */
-static void add_drawn(node *parent, const nodes_entry *e) {
+static void add_drawn(node *parent, const tessera_entry *e) {
 	float grow = 1, x0 = fminf(e->x0, e->x1), x1 = fmaxf(e->x0, e->x1), y0 = fminf(e->y0, e->y1), y1 = fmaxf(e->y0, e->y1);
 	switch (e->shape) {
 	case SHADOW: grow += e->blur; break;
@@ -323,7 +322,7 @@ static void add_drawn(node *parent, const nodes_entry *e) {
 
 /* `many` is whether the shape is one of a long run, such as the cells of a heat
    map, which one surface draws for less than a box each would cost. */
-static void add_entry_shape(node *parent, const nodes_entry *e, bool many) {
+static void add_entry_shape(node *parent, const tessera_entry *e, bool many) {
 	color ink = ink_of(e);
 	if (!ink.a && !e->style) return;
 	float width = e->x1 - e->x0, height = e->y1 - e->y0;
@@ -342,7 +341,7 @@ static void add_entry_shape(node *parent, const nodes_entry *e, bool many) {
 /* The text stands in the middle of a box as tall as tessera's line, because
    Cambrian's lines are taller. The box leaves room for a font wider than
    Inter, so the text stays on one line. */
-static void add_words(node *parent, const nodes_entry *e, const char *texts) {
+static void add_words(node *parent, const tessera_entry *e, const char *texts) {
 	float width = (e->x1 - e->x0) * 1.3f + 16;
 	node *line = add_node(parent, BOX, e->x0, e->y0, e->x0 + width, e->y1);
 	line->look.centers = 1;
@@ -352,7 +351,7 @@ static void add_words(node *parent, const nodes_entry *e, const char *texts) {
 	n->text = copied(texts + e->text, (size_t)e->length);
 }
 
-static char *label_of(const nodes_entry *e, const char *texts) {
+static char *label_of(const tessera_entry *e, const char *texts) {
 	const char *state = e->flags & FLAG_ON ? ", on" : e->flags & FLAG_OPTION ? ", off" : "";
 	size_t length = (size_t)e->length;
 	char *label = malloc(length + strlen(state) + 1);
@@ -362,7 +361,7 @@ static char *label_of(const nodes_entry *e, const char *texts) {
 }
 
 typedef struct {
-	nodes_entry *list;
+	tessera_entry *list;
 	size_t count, list_room;
 	char *texts;
 	size_t bytes, text_room;
@@ -372,7 +371,7 @@ static node *tree_of(const picture *p) {
 	node *root = add_node(NULL, BOX, 0, 0, 0, 0), *at = root;
 	size_t run_start = 0, run_end = 0;
 	for (size_t i = 0; i < p->count; i++) {
-		const nodes_entry *e = &p->list[i];
+		const tessera_entry *e = &p->list[i];
 		switch (e->what) {
 		case ENTRY_OPEN:
 			at = add_node(at, BOX, e->x0, e->y0, e->x1, e->y1);
@@ -400,9 +399,9 @@ static node *tree_of(const picture *p) {
 		}
 		case ENTRY_FIELD: {
 			/* The label follows the field. */
-			const nodes_entry *label = &p->list[++i];
+			const tessera_entry *label = &p->list[++i];
 			if (!e->length && label->length) {
-				nodes_entry hint = *e;
+				tessera_entry hint = *e;
 				hint.y0 += ((e->y1 - e->y0) - e->r0) / 2, hint.y1 = hint.y0 + e->r0;
 				hint.alpha *= 0.45f, hint.text = label->text, hint.length = label->length;
 				add_words(at, &hint, p->texts);
@@ -535,7 +534,7 @@ static void send_drawing(const node *n) {
 static void settle(node *n) {
 #define STEP(v, from) (v = roundf((v - (from)) * 64) / 64)
 	for (size_t i = 0; i < n->shape_count; i++) {
-		nodes_entry *e = &n->shapes[i];
+		tessera_entry *e = &n->shapes[i];
 		STEP(e->x0, n->look.x), STEP(e->x1, n->look.x), STEP(e->y0, n->look.y), STEP(e->y1, n->look.y);
 		STEP(e->from_x, n->look.x), STEP(e->to_x, n->look.x), STEP(e->from_y, n->look.y), STEP(e->to_y, n->look.y);
 	}
@@ -606,6 +605,10 @@ static void update(node *old, node *new) {
 
 /* ---- Frames ---- */
 
+/* The state of the page is in the variables of this file, since an app has one. */
+struct tessera_page { int unused; };
+tessera_page tessera_cambrian;
+
 static picture now, first;
 static bool begun;
 
@@ -624,7 +627,8 @@ static void keep(picture *p, const void *list, size_t count, const void *texts, 
 
 /* Takes the picture of one frame, and returns whether the frame before showed
    another. */
-bool nodes_frame(zane_span entries, zane_bytes texts) {
+bool tessera_cambrian_frame(tessera_page *page, zane_span entries, zane_bytes texts) {
+	(void)page;
 	bool changed = !now.list || !same(&now, entries, texts);
 	if (changed) keep(&now, entries.data, entries.count, texts.data, texts.size);
 	if (!begun) keep(&first, now.list, now.count, now.texts, now.bytes);
@@ -633,7 +637,8 @@ bool nodes_frame(zane_span entries, zane_bytes texts) {
 }
 
 /* Shows the last picture. */
-void nodes_show(int32_t cursor) {
+void tessera_cambrian_show(tessera_page *page, int32_t cursor) {
+	(void)page;
 	node *from = tree_of(&first), *to = tree_of(&now), *old = shown;
 	begun = false;
 	find_moves(from, to);
@@ -647,8 +652,11 @@ void nodes_show(int32_t cursor) {
 	waiting = false;
 }
 
-void nodes_start(void) {
-	stbtt_InitFont(&font, tessera_inter, 0);
+void tessera_cambrian_start(tessera_page *page, zane_bytes file) {
+	uint8_t *kept = malloc(file.size);
+	memcpy(kept, file.data, file.size);
+	stbtt_InitFont(&font, kept, 0);
+	(void)page;
 	shown = add_node(NULL, BOX, 0, 0, 0, 0);
 	shown->id = ROOT;
 	tree_create_node(ROOT, BOX);
@@ -660,12 +668,12 @@ void nodes_start(void) {
 
 /* ---- Events ---- */
 
-void *nodes_new(void);
-void nodes_resized(void *app, double width, double height);
-void nodes_pointer(void *app, int32_t what, double x, double y);
-void nodes_pressed(void *app, double x, double y);
-void nodes_edited(void *app, double x, double y, zane_bytes typed);
-void nodes_key(void *app, int32_t code, int32_t held, zane_bytes typed);
+void *tessera_cambrian_new(void);
+void tessera_cambrian_resized(void *app, double width, double height);
+void tessera_cambrian_pointer(void *app, int32_t what, double x, double y);
+void tessera_cambrian_pressed(void *app, double x, double y);
+void tessera_cambrian_edited(void *app, double x, double y, zane_bytes typed);
+void tessera_cambrian_key(void *app, int32_t code, int32_t held, zane_bytes typed);
 
 static void *app;
 
@@ -720,7 +728,7 @@ static void on_click(int32_t id) {
 	if (!n) return;
 	double x, y;
 	middle(n, &x, &y);
-	nodes_pressed(app, x, y);
+	tessera_cambrian_pressed(app, x, y);
 }
 
 static void on_pointer(int32_t kind, float x, float y) {
@@ -730,7 +738,7 @@ static void on_pointer(int32_t kind, float x, float y) {
 		pointer_down = false;
 		click_due = !click_heard && clickable(shown, down_x, down_y, x, y);
 	}
-	nodes_pointer(app, kind, x, y);
+	tessera_cambrian_pointer(app, kind, x, y);
 }
 
 static void on_edit(int32_t id, char *text, size_t length) {
@@ -740,7 +748,7 @@ static void on_edit(int32_t id, char *text, size_t length) {
 	middle(n, &x, &y);
 	free(n->text);
 	n->text = copied(text, length);
-	nodes_edited(app, x, y, (zane_bytes){.data = (void *)text, .size = length});
+	tessera_cambrian_edited(app, x, y, (zane_bytes){.data = (void *)text, .size = length});
 }
 
 static const struct { const char *name; int32_t code; } keys[] = {
@@ -753,12 +761,12 @@ static void on_key(const char *name, size_t length, char *text, size_t text_leng
 		if (strlen(keys[i].name) == length && !memcmp(keys[i].name, name, length)) code = keys[i].code;
 	if (!code) return;
 	bool types = text && (uint8_t)text[0] >= 32 && !(held & 10);
-	nodes_key(app, code, held, (zane_bytes){.data = (void *)(types ? text : ""), .size = types ? text_length : 0});
+	tessera_cambrian_key(app, code, held, (zane_bytes){.data = (void *)(types ? text : ""), .size = types ? text_length : 0});
 }
 
 __attribute__((export_name("init"))) void app_init(address url, address size) {
 	(void)size;
-	app = nodes_new();
+	app = tessera_cambrian_new();
 	free((void *)(uintptr_t)url);
 }
 
@@ -771,9 +779,9 @@ __attribute__((export_name("on-event"))) void app_event(int32_t id, int32_t kind
 		on_edit(id, (char *)(uintptr_t)a, (address)b);
 		free((void *)(uintptr_t)a);
 	}
-	if (kind == 2) nodes_resized(app, number(a), number(b));
+	if (kind == 2) tessera_cambrian_resized(app, number(a), number(b));
 	if (kind >= 3 && kind <= 5) on_pointer(kind, number(a), number(b));
-	if (kind == 6) nodes_pointer(app, kind, number(a), number(b));
+	if (kind == 6) tessera_cambrian_pointer(app, kind, number(a), number(b));
 	if (kind == 7) {
 		char *text = c ? (char *)(uintptr_t)d : NULL;
 		on_key((char *)(uintptr_t)a, (address)b, text, (address)e, shift | control << 1 | alt << 2 | command << 3);
