@@ -193,6 +193,8 @@ host without a window (`nodes.txt`).
   button never opens.
 - Cambrian has no file dialog, so `FileDialog.failure` holds that reason after a click
   on a `FileDrop`. Nobody has tested dropping a file on a `FileDrop`.
+- Cambrian has no password input, so a `TextField` whose style draws dots shows its real
+  text. The solution is deferred ([widgets.md](../../widgets.md#6-tessera-controls)).
 - Cambrian's font is the system's, so a text may be wider or narrower than tessera
   measured it. A centred text can then stand a little off the centre.
 - A rectangle that changes its size jumps to the new size, and so does any shape in a

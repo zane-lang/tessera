@@ -122,7 +122,9 @@ A widget that changes with time requests no redraw: the runner compares each fra
 | `FileDialog` | The OS's dialog for opening and saving files, which shows nothing in the window itself (design §5.8) | exists |
 | `Reorder` | A list whose rows the user drags into a new order | exists |
 
-A password field is a `TextField` that draws a dot for each character, and a search field is a `TextField` with an icon, so neither is a widget of its own.
+A search field is a `TextField` with an icon, so it is not a widget of its own.
+
+tessera has no password field yet. A style that draws a dot for each character hides the text in a window only: a `TextField` still copies its text, and in Cambrian the text input shows the text itself. The planned solution, which is deferred, has two parts. `TextField` gets a field `masked`, with which tessera draws the dots and copies no text, and Cambrian gets a password input, which the `cambrian` package shows for a masked field. The second part changes Cambrian's interface for apps (`ui.wit`), so every Cambrian app then needs a new build.
 
 ## 7. Tessera: plots
 
