@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# build-nodes SCREEN: builds the runner in `nodes` with the UI of
+# screens/SCREEN.zn, which has the name of a package in lib, to
+# nodes-SCREEN.wasm beside this script. `build` names the variables it needs.
+set -euo pipefail
+screen=${1:?build-nodes SCREEN, where SCREEN is a file in screens}
+here=$(cd "$(dirname "$0")" && pwd)
+lib=$here/../../../lib
+export ZANE_CC=$COMPILER/docs/experiments/wasm/wasm-cc ZANE_BITCODE_CC=$COMPILER/docs/experiments/wasm/wasm-cc
+app=$(mktemp -d)
+trap 'rm -rf "$app"' EXIT
+cp -rL "$here/nodes" "$app/nodes"
+cp "$here/screens/$screen.zn" "$app/nodes/screen.zn"
+packages=(gui layout)
+case $screen in
+chartbook) packages+=(plot chartbook) ;;
+*) packages+=("$screen") ;;
+esac
+arguments=(--import math:core=core)
+for package in "${packages[@]}" nodes; do
+	arguments+=(--import "$package:std.core=core" --import "$package:std.math=math")
+	for other in "${packages[@]}"; do
+		[ "$package" = "$other" ] || ! grep -qE "^import $other\\b" "$lib/$package"/*.zn "$app/$package"/*.zn 2>/dev/null ||
+			arguments+=(--import "$package:$other=$other")
+	done
+done
+for package in "${packages[@]}"; do arguments+=(--package "$package=$lib/$package"); done
+"${ZANEC:-zanec}" --target wasm64-unknown-emscripten --optimize \
+	--fixed-region 8388608 --spawned-fixed-region 1048576 --library "$here/nodes-$screen.wasm" \
+	--root --package "$app/nodes" --package "core=$STD/lib/core" --package "math=$STD/lib/math" "${arguments[@]}"

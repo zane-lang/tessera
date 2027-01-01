@@ -41,7 +41,8 @@ less the start, on a cloud machine.
 
 **Design.** `nodes/` is a second runner. It shows the same task list with
 Cambrian's own boxes, texts and text fields, and uses a `surface` for the shapes
-that no box can show. `build nodes` makes `nodes.wasm`.
+that no box can show. `build-nodes tasklist` makes
+`nodes-tasklist.wasm`.
 
 Three additions to tessera let a runner do this. A renderer still gets the same
 primitives, and every golden image is unchanged.
@@ -96,6 +97,44 @@ signature names no capability and no foreign handle. A verb of the runner read a
 text from a variable in C without naming either, and the optimized program always
 got an empty text. The exported methods now take the text as an argument.
 
+## Step 3: every widget
+
+**Design.** `nodes/` no longer names a UI. Each file in `screens/` defines one, and
+`build-nodes` builds the runner with it: the task list, and the packages `widgetbook`,
+`chartbook` and `layoutbook`, which show every widget, chart and layout of tessera.
+
+**Results.** All four run in Chromium through Cambrian's page for other browsers. The
+pictures are from there. Cambrian's own window has not been tried.
+
+![The widget book, drawn in Chromium](widgets.png)
+
+![Popups, and fields in use](popups.png)
+
+![The chart book](charts.png)
+
+![The layout book](layouts.png)
+
+Every page of the widget and chart books was compared with the picture that tessera's
+own `CpuRenderer` draws. On eight of the ten pages, at most 1.3 % of the pixels differ
+by more than 60 of 255, mostly at the edges of text. The other two are the page with
+the blank `Picture` and the page with live charts, drawn at another moment. Steps in Chromium also tried the menus,
+the popover, dialog, drawer, toast and tooltip, typing in `Combo` and `TextArea`, the
+arrows of `NumberField`, and drags of sliders, `ColorPicker`, `Split`, `Resizable`,
+`Reorder`, a table column and a chart selection. "What remains" lists what fails.
+
+The pages showed faults, now fixed:
+
+- A gradient drew in one colour. The runner now draws it as bands.
+- Filled curves and ring charts showed thin stripes, because the edges of touching
+  shapes were smoothed one by one. The runner now joins them into one path. Faint seams
+  remain in the ring chart.
+- The heat maps made 5,883 nodes. A run of 64 or more shapes now goes into one
+  surface, and the page has 173 nodes.
+- A `Tooltip` never appeared, because it waits 0.6 seconds without an event. The runner
+  now passes over a wait of up to a second, so the tooltip appears at once.
+- A drag over a widget also selected the page's text. In Cambrian, a drag that begins
+  in a node that hears the pointer no longer selects text.
+
 ## What remains
 
 - An app cannot move the keyboard focus. tessera marks the task list's field as
@@ -109,8 +148,14 @@ got an empty text. The exported methods now take the text as an argument.
 - The runner's verbs `start`, `frame` and `show` change state in C, and their
   signatures do not declare it. They work in this build, but a runner that is kept
   needs a foreign handle for that state.
-- Only the task list has run. A UI with popups, or with drawings nested deeper
-  than Cambrian's limit of 48 nodes, is untested.
+- Drawings nested deeper than Cambrian's limit of 48 nodes are untested.
+- Cambrian has no node and no drawing command for an image, so a `Picture` is blank.
+- Cambrian calls an app for events alone. A `Spinner`, a `Progress` of an unknown
+  fraction and live charts move only when an event arrives, and a `Toast` stays until
+  enough events have followed it.
+- Cambrian reports the main mouse button alone, so a menu that opens with the right
+  button never opens.
+- A file dropped on a `FileDrop`, and its file dialog, have not been tried.
 - Cambrian's font is the system's, so a text may be wider or narrower than tessera
   measured it. A centred text can then stand a little off the centre.
 - A rectangle that changes its size jumps to the new one, and so does any shape in a
@@ -119,4 +164,5 @@ got an empty text. The exported methods now take the text as an argument.
   assistive technology cannot find them.
 - An app cannot read or write the clipboard, so a widget's own copy and paste do
   nothing. A text input has the browser's.
-- Gradients draw in one colour, shadows are approximate, and images do not draw.
+- Shadows are approximate, and a gradient that is not horizontal or vertical is
+  untested.

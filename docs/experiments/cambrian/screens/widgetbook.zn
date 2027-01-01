@@ -1,0 +1,14 @@
+package nodes;
+
+import std.core$;
+import gui$;
+import widgetbook$;
+
+// What the app shows.
+type _Screen = struct {
+	shown WidgetBook;
+}
+
+_Screen() => init{ shown = WidgetBook(Image(1, 320, 200)); }
+
+Drawn draw(this _Screen, size Size, input Input) mut => this.shown!draw(size, input);

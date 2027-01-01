@@ -84,15 +84,18 @@ static void add_path(size_t first, color ink, float width) {
 	else c->as.fill.color = ink;
 }
 
+static bool near(float a, float b) { return fabsf(a - b) < 0.05f; }
 static uint8_t byte(float v) { return (uint8_t)(fminf(fmaxf(v, 0), 1) * 255 + 0.5f); }
 
-/* A gradient draws in the colour halfway. */
-static color ink_of(const nodes_entry *s) {
-	float t = s->style ? 0.5f : 0;
+/* The colour at the part `t` of a gradient. */
+static color mixed(const nodes_entry *s, float t) {
 #define MIX(part) byte(s->part + (s->last_##part - s->part) * t)
 	return (color){MIX(red), MIX(green), MIX(blue), MIX(alpha)};
 #undef MIX
 }
+
+/* The colour of a whole shape: that of a gradient is the one halfway. */
+static color ink_of(const nodes_entry *s) { return mixed(s, s->style ? 0.5f : 0); }
 
 static void add_rect(float x0, float y0, float x1, float y1, float radius, color ink, float stroke) {
 	command *c = add_command(0);
@@ -150,7 +153,78 @@ static void add_glyph(const nodes_entry *s, color ink) {
 	add_path(first, ink, 0);
 }
 
+/* How far the corner of the radius `r` at the distance `d` from the edge cuts in. */
+static float corner(float r, float d) {
+	if (d >= r) return 0;
+	d = r - fmaxf(d, 0);
+	return r - sqrtf(fmaxf(r * r - d * d, 0));
+}
+
+/* Draws a rectangle whose gradient runs along x or y as bands of one colour
+   each, and returns false for another gradient. */
+static bool add_gradient(const nodes_entry *s) {
+	bool across = near(s->from_y, s->to_y), down = near(s->from_x, s->to_x);
+	if (s->shape != RECT || s->style != 1 || s->stroke > 0 || across == down) return false;
+	float start = across ? s->x0 : s->y0, end = across ? s->x1 : s->y1;
+	float from = across ? s->from_x : s->from_y, to = across ? s->to_x : s->to_y;
+	int count = (int)fminf(fmaxf(ceilf(end - start), 1), 512);
+	color before = {0};
+	bool square = s->r0 + s->r1 + s->r2 + s->r3 == 0, opaque = s->alpha >= 1 && s->last_alpha >= 1;
+	float step = (end - start) / (float)count, first = start;
+	for (int i = 0; i <= count; i++) {
+		float at = start + step * (float)i;
+		color ink = mixed(s, fminf(fmaxf((at + step / 2 - from) / (to - from), 0), 1));
+		if (i && i < count && square && !memcmp(&ink, &before, sizeof ink)) continue;
+		if (i && before.a) {
+			/* An opaque band runs on below the later ones, which leaves no seam. */
+			float a = first, b = square && opaque ? end : at, middle = (a + b) / 2;
+			float low = across ? fmaxf(corner(s->r0, middle - start), corner(s->r1, end - middle)) : fmaxf(corner(s->r0, middle - start), corner(s->r3, end - middle));
+			float high = across ? fmaxf(corner(s->r3, middle - start), corner(s->r2, end - middle)) : fmaxf(corner(s->r1, middle - start), corner(s->r2, end - middle));
+			if (across) add_rect(a, s->y0 + low, b, s->y1 - high, 0, before, 0);
+			else add_rect(s->x0 + low, a, s->x1 - high, b, 0, before, 0);
+		}
+		first = at, before = ink;
+	}
+	return true;
+}
+
+/* Draws the strips at the start of `s`, which has `count` shapes, and returns how
+   many it drew. Strips of one colour that touch become one path, because two
+   edges at the same place would leave a seam. */
+static size_t add_strips(const nodes_entry *s, size_t count) {
+	color ink = ink_of(s);
+	size_t run = 1;
+	while (run < count && s[run].shape == STRIP && !s[run].style) {
+		color other = ink_of(&s[run]);
+		if (memcmp(&other, &ink, sizeof ink)) break;
+		run++;
+	}
+	bool *drawn = calloc(run, sizeof *drawn);
+	size_t *chain = malloc(run * sizeof *chain);
+	for (size_t i = 0; i < run; i++) {
+		if (drawn[i]) continue;
+		size_t length = 0;
+		chain[length++] = i;
+		for (size_t j = i + 1; j < run && j < chain[length - 1] + 64; j++) {
+			const nodes_entry *a = &s[chain[length - 1]], *b = &s[j];
+			if (drawn[j] || !near(a->x1, b->x0) || !near(a->y1, b->y0) || !near(a->y1 + a->r1, b->y0 + b->r0)) continue;
+			drawn[j] = true;
+			chain[length++] = j;
+		}
+		size_t first = segment_count;
+		add_segment(MOVE, s[i].x0, s[i].y0, 0, 0, 0, 0);
+		for (size_t k = 0; k < length; k++) add_segment(LINE, s[chain[k]].x1, s[chain[k]].y1, 0, 0, 0, 0);
+		for (size_t k = length; k--;) add_segment(LINE, s[chain[k]].x1, s[chain[k]].y1 + s[chain[k]].r1, 0, 0, 0, 0);
+		add_segment(LINE, s[i].x0, s[i].y0 + s[i].r0, 0, 0, 0, 0);
+		add_segment(CLOSE, 0, 0, 0, 0, 0, 0);
+		add_path(first, ink, 0);
+	}
+	free(drawn), free(chain);
+	return run;
+}
+
 static void add_shape(const nodes_entry *s) {
+	if (s->style && add_gradient(s)) return;
 	color ink = ink_of(s);
 	size_t first = segment_count;
 	switch (s->shape) {
@@ -170,13 +244,6 @@ static void add_shape(const nodes_entry *s) {
 		add_path(first, ink, s->stroke);
 		break;
 	case GLYPH: add_glyph(s, ink); break;
-	case STRIP:
-		add_segment(MOVE, s->x0, s->y0, 0, 0, 0, 0);
-		add_segment(LINE, s->x1, s->y1, 0, 0, 0, 0);
-		add_segment(LINE, s->x1, s->y1 + s->r1, 0, 0, 0, 0);
-		add_segment(LINE, s->x0, s->y0 + s->r0, 0, 0, 0, 0);
-		add_segment(CLOSE, 0, 0, 0, 0, 0, 0);
-		add_path(first, ink, 0);
 	}
 }
 
@@ -254,15 +321,15 @@ static void add_drawn(node *parent, const nodes_entry *e) {
 	s->shapes[s->shape_count++] = *e;
 }
 
-static int near(float a, float b) { return fabsf(a - b) < 0.02f; }
-
-static void add_entry_shape(node *parent, const nodes_entry *e) {
+/* `many` is whether the shape is one of a long run, such as the cells of a heat
+   map, which one surface draws for less than a box each would cost. */
+static void add_entry_shape(node *parent, const nodes_entry *e, bool many) {
 	color ink = ink_of(e);
-	if (!ink.a) return;
+	if (!ink.a && !e->style) return;
 	float width = e->x1 - e->x0, height = e->y1 - e->y0;
 	bool even = near(e->r0, e->r1) && near(e->r0, e->r2) && near(e->r0, e->r3);
 	bool round = e->shape == ELLIPSE && near(width, height);
-	if (e->style || !(round || (e->shape == RECT && even))) {
+	if (many || e->style || !(round || (e->shape == RECT && even))) {
 		add_drawn(parent, e);
 		return;
 	}
@@ -303,6 +370,7 @@ typedef struct {
 
 static node *tree_of(const picture *p) {
 	node *root = add_node(NULL, BOX, 0, 0, 0, 0), *at = root;
+	size_t run_start = 0, run_end = 0;
 	for (size_t i = 0; i < p->count; i++) {
 		const nodes_entry *e = &p->list[i];
 		switch (e->what) {
@@ -316,7 +384,11 @@ static node *tree_of(const picture *p) {
 			if (!done->kid_count && !done->clicks) at->kid_count--, free_node(done);
 			break;
 		}
-		case ENTRY_SHAPE: add_entry_shape(at, e); break;
+		case ENTRY_SHAPE:
+			if (i >= run_end)
+				for (run_start = run_end = i; run_end < p->count && p->list[run_end].what == ENTRY_SHAPE;) run_end++;
+			add_entry_shape(at, e, run_end - run_start >= 64);
+			break;
 		case ENTRY_WORDS: add_words(at, e, p->texts); break;
 		case ENTRY_CONTROL: {
 			bool whole = at != root && !at->clicks && near(e->x0, 0) && near(e->y0, 0) && near(e->x1, at->look.width) && near(e->y1, at->look.height);
@@ -448,7 +520,10 @@ static void send_semantics(const node *n) {
 
 static void send_drawing(const node *n) {
 	command_count = segment_count = 0;
-	for (size_t i = 0; i < n->shape_count; i++) add_shape(&n->shapes[i]);
+	for (size_t i = 0; i < n->shape_count;) {
+		if (n->shapes[i].shape == STRIP) i += add_strips(&n->shapes[i], n->shape_count - i);
+		else add_shape(&n->shapes[i++]);
+	}
 	for (size_t i = 0; i < command_count; i++)
 		if (commands[i].kind) commands[i].as.fill.segments = AT(segments + commands[i].as.fill.segments);
 	tree_set_drawing(n->id, AT(commands), (address)command_count);
@@ -462,6 +537,7 @@ static void settle(node *n) {
 	for (size_t i = 0; i < n->shape_count; i++) {
 		nodes_entry *e = &n->shapes[i];
 		STEP(e->x0, n->look.x), STEP(e->x1, n->look.x), STEP(e->y0, n->look.y), STEP(e->y1, n->look.y);
+		STEP(e->from_x, n->look.x), STEP(e->to_x, n->look.x), STEP(e->from_y, n->look.y), STEP(e->to_y, n->look.y);
 	}
 #undef STEP
 	for (size_t i = 0; i < n->kid_count; i++) settle(n->kids[i]);
