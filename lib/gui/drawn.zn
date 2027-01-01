@@ -496,10 +496,43 @@ Unit control(this Drawn, r Rect, use ControlUse, label String, on Bool) mut {
 /// does. A host with text fields of its own shows `field` in its place.
 Unit field(this Drawn, line Drawn, field Field) mut {
 	if(field.rect:isFinite()) {
+		this._pops = this._pops or line._pops;
 		this._items!push(_Item.field(_Line(_Child(field.rect, line, 1.0, 1.0), field)));
 	}
 	return Unit();
 }
+
+// The same picture and requests without controls and fields, for a drawing that
+// takes no events. An editable line becomes an ordinary child.
+Drawn _unusable(this Drawn) {
+	d Drawn = this;
+	d._items = List(_Item);
+	in(this._items) {
+		(item);
+		done Unit = match (item) {
+			control => Unit();
+			e field {
+				d._items!push(_Item.child(e.child:_unusable()));
+				return Unit();
+			}
+			c child {
+				d._items!push(_Item.child(c:_unusable()));
+				return Unit();
+			}
+			o overlay {
+				d._items!push(_Item.overlay(_Over(o.child:_unusable(), o.modal, o.opened)));
+				return Unit();
+			}
+			[prim, words, pointing, scrolling, copy, paste, files, wake] {
+				d._items!push(item);
+				return Unit();
+			}
+		}
+	}
+	return d;
+}
+
+_Child _unusable(this _Child) => _Child(this.rect, this.drawn:_unusable(), this.opacity, this.scale);
 
 /// Gives the pointer the shape `shape` while it is over `r`. A child's shape
 /// wins over its parent's when the parent sets its own before it adds the
@@ -562,7 +595,8 @@ Bool scrollsAt(this Drawn, p Point) {
 		found = found or match (item) {
 			r scrolling => r:contains(p);
 			c child => c.rect:contains(p) and c.drawn:scrollsAt((p + ~c.rect:origin()) / c.scale);
-			[prim, words, control, field, overlay, pointing, copy, paste, files, wake] => Bool(false);
+			e field => e.child.rect:contains(p) and e.child.drawn:scrollsAt(p + ~e.child.rect:origin());
+			[prim, words, control, overlay, pointing, copy, paste, files, wake] => Bool(false);
 		}
 	}
 	return found;
@@ -710,11 +744,15 @@ Unit _gather(this List[_Placed], d Drawn, at _Place) mut {
 				this!_gather(c.drawn, at:_inside(c));
 				return Unit();
 			}
+			e field {
+				this!_gather(e.child.drawn, at:_inside(e.child));
+				return Unit();
+			}
 			o overlay {
 				this!push(_popup(at, o));
 				return Unit();
 			}
-			[prim, words, control, field, pointing, scrolling, copy, paste, files, wake] => Unit();
+			[prim, words, control, pointing, scrolling, copy, paste, files, wake] => Unit();
 		}
 	}
 	return Unit();

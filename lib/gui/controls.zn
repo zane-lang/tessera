@@ -608,7 +608,11 @@ Drawn draw(this Enabled[W Widget], size Size, input Input) mut {
 	}
 	d Drawn();
 	d!follow(this._shown);
-	d!add(Rect(0, 0, size), this.content!draw(size, own), 0.4 + 0.6 * part);
+	shown Drawn = this.content!draw(size, own);
+	if(~this.enabled) {
+		shown = shown:_unusable();
+	}
+	d!add(Rect(0, 0, size), shown, 0.4 + 0.6 * part);
 	return d;
 }
 

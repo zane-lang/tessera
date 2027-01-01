@@ -755,12 +755,27 @@ static const struct { const char *name; int32_t code; } keys[] = {
 	{"backspace", 8}, {"enter", 13}, {"escape", 27}, {"space", 32}, {"delete", 127},
 	{"end", 1114112}, {"home", 1114113}, {"left", 1114114}, {"up", 1114115}, {"right", 1114116}, {"down", 1114117}};
 
+/* The code point that the UTF-8 text `name` holds alone, or 0. */
+static int32_t code_point(const char *name, size_t length) {
+	if (!length || length > 4) return 0;
+	const uint8_t *at = (const uint8_t *)name;
+	if (length == 1) return at[0] < 0x80 ? at[0] : 0;
+	/* The first byte of a code point of `length` bytes starts with that many 1 bits. */
+	if (at[0] >> (7 - length) != (1 << (length + 1)) - 2) return 0;
+	int32_t code = at[0] & ((1 << (7 - length)) - 1);
+	for (size_t i = 1; i < length; i++) {
+		if (at[i] >> 6 != 2) return 0;
+		code = code << 6 | (at[i] & 63);
+	}
+	return code;
+}
+
 static void on_key(const char *name, size_t length, char *text, size_t text_length, int32_t held) {
-	int32_t code = length == 1 ? (uint8_t)name[0] : 0;
+	int32_t code = code_point(name, length);
 	for (size_t i = 0; i < sizeof keys / sizeof *keys; i++)
 		if (strlen(keys[i].name) == length && !memcmp(keys[i].name, name, length)) code = keys[i].code;
-	if (!code) return;
-	bool types = text && (uint8_t)text[0] >= 32 && !(held & 10);
+	bool types = text && text_length && (uint8_t)text[0] >= 32 && !(held & 10);
+	if (!code && !types) return;
 	tessera_cambrian_key(app, code, held, (zane_bytes){.data = (void *)(types ? text : ""), .size = types ? text_length : 0});
 }
 

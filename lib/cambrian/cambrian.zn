@@ -40,11 +40,13 @@ type Running = #struct {
 	_cursor Cursor;
 	// The seconds from the last frame to the next frame.
 	_step Float;
+	// Whether a widget waits for a file dialog, which Cambrian does not have.
+	_asked Bool;
 	// Where Cambrian last reported the pointer.
 	_pointer Point;
 }
 
-Running(page &Page) => init{ _page = page; _screen = App(); _session = Session(); _size = Size(0, 0); _time = Float(0); _cursor = Cursor.arrow; _step = Float(0.1); _pointer = ~Point(1, 1); }
+Running(page &Page) => init{ _page = page; _screen = App(); _session = Session(); _size = Size(0, 0); _time = Float(0); _cursor = Cursor.arrow; _step = Float(0.1); _asked = Bool(false); _pointer = ~Point(1, 1); }
 
 // Draws the frames that follow the events, a tenth of a second apart, until three
 // in a row show the same picture, with at most 40 frames. Cambrian gets the last
@@ -76,9 +78,15 @@ Unit _run(this Running, events List[Event]) mut {
 // Runs one frame, and returns whether it changed the picture.
 Bool _frame(this Running, events List[Event], after Float) mut {
 	this._time = this._time + after;
-	input Input = this._session!input(events, this._size, this._time);
+	given List[Event] = List(Event);
+	if(this._asked) {
+		given!push(Event.picked(Picked(List(String), "Cambrian has no file dialog")));
+	}
+	given = given + events;
+	input Input = this._session!input(given, this._size, this._time);
 	d Drawn = this._screen!draw(this._size, input);
 	asked Requests = this._session!shown(d);
+	this._asked = 0 < asked.files:size();
 	this._cursor = asked.cursor;
 	this._step = Float(0.1);
 	if(0.1 < asked.wake and asked.wake < 1.0) {
@@ -164,7 +172,8 @@ _edited @primitives$Unit(this Running, x @primitives$F64, y @primitives$F64, typ
 } export "tessera_cambrian_edited";
 
 // A key, by its code in `KeyPress`. `held` holds the modifiers: 1 for Shift, 2 for
-// Control, 4 for Alt and 8 for Command. `typed` is what the key types.
+// Control, 4 for Alt and 8 for Command. `typed` is the text that the key types. The
+// code is 0 for a key that `KeyPress` has no code for, which only types its text.
 _key @primitives$Unit(this Running, code @primitives$I32, held @primitives$I32, typed @primitives$String) mut {
 	number Int = Int(I32(code));
 	bits Int = Int(I32(held));
@@ -175,12 +184,17 @@ _key @primitives$Unit(this Running, code @primitives$I32, held @primitives$I32, 
 		command = _has(bits, 8);
 		shortcut = _has(bits, 2) or _has(bits, 8);
 	}
-	events List[Event] = List([Event.key(KeyPress(number, true, modifiers))]);
+	events List[Event] = List(Event);
+	if(0 < number) {
+		events!push(Event.key(KeyPress(number, true, modifiers)));
+	}
 	text String = String(typed);
 	if(~text:isEmpty()) {
 		events!push(Event.text(text));
 	}
-	events!push(Event.key(KeyPress(number, false, modifiers)));
+	if(0 < number) {
+		events!push(Event.key(KeyPress(number, false, modifiers)));
+	}
 	this!_run(events);
 	return @primitives$Unit();
 } export "tessera_cambrian_key";

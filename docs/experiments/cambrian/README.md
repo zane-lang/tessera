@@ -191,7 +191,8 @@ host without a window (`nodes.txt`).
   enough events have followed it.
 - Cambrian reports the main mouse button alone, so a menu that opens with the right
   button never opens.
-- Nobody has tested dropping a file on a `FileDrop`, or its file dialog.
+- Cambrian has no file dialog, so `FileDialog.failure` holds that reason after a click
+  on a `FileDrop`. Nobody has tested dropping a file on a `FileDrop`.
 - Cambrian's font is the system's, so a text may be wider or narrower than tessera
   measured it. A centred text can then stand a little off the centre.
 - A rectangle that changes its size jumps to the new size, and so does any shape in a

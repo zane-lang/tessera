@@ -220,9 +220,9 @@ void tasks_pointer(void *app, int32_t what, double x, double y);
 static void *app;
 
 __attribute__((export_name("init"))) void app_init(address url, address size) {
-	(void)size;
 	app = tasks_new();
-	free((void *)(uintptr_t)url);
+	/* The address of an empty string names no memory to free. */
+	if (size) free((void *)(uintptr_t)url);
 }
 
 static float number(int32_t bits) {
