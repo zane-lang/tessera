@@ -263,9 +263,10 @@ typedef struct {
 typedef struct node {
 	int32_t kind, id, role, clicks;
 	look look;
-	/* The width by tessera's measure, and whether all inside lies within the node. */
+	/* The width by tessera's measure. */
 	float measured;
-	bool holds;
+	/* The edges of all that the node shows inside, measured from its corner. */
+	float left, top, right, bottom;
 	char *text, *label;
 	tessera_entry *shapes;
 	size_t shape_count, shape_room;
@@ -285,6 +286,7 @@ static node *add_node(node *parent, int kind, float x0, float y0, float x1, floa
 	n->kind = kind;
 	n->look = (look){.x = x0, .y = y0, .width = fmaxf(x1 - x0, 0), .height = fmaxf(y1 - y0, 0), .opacity = 1};
 	n->measured = n->look.width;
+	n->left = n->top = INFINITY, n->right = n->bottom = -INFINITY;
 	n->text = copied("", 0), n->label = copied("", 0);
 	n->parent = parent;
 	if (parent) {
@@ -361,20 +363,21 @@ static void add_words(node *parent, const tessera_entry *e, const char *texts) {
 
 enum { ACROSS = 1, ALONG = 2 };
 
-/* Over which edges of a box of this width and height a node inside `n` reaches:
-   `ACROSS` for the left or right edge, `ALONG` for the upper or lower edge. `x` and
-   `y` are the corner of `n` in that box. A surface is up to two pixels larger than
-   its shapes. */
-static int reach_of(const node *n, float x, float y, float width, float height) {
-	int reach = 0;
+/* Sets the edges of all that `n` shows inside. A node counts as half a pixel smaller
+   on each side, for rounding, and a surface as two pixels, because it is up to that
+   much larger than its shapes. Returns over which edges of `n` the inside reaches:
+   `ACROSS` for the left or right edge, `ALONG` for the upper or lower edge. */
+static int measure_inside(node *n) {
 	for (size_t i = 0; i < n->kid_count; i++) {
 		const node *k = n->kids[i];
-		float left = x + k->look.x, top = y + k->look.y, slack = k->kind == SURFACE ? 2.0f : 0.5f;
-		if (left < -slack || left + k->measured > width + slack) reach |= ACROSS;
-		if (top < -slack || top + k->look.height > height + slack) reach |= ALONG;
-		if (!k->look.cuts && !k->look.centers && !k->holds) reach |= reach_of(k, left, top, width, height);
+		float x = k->look.x, y = k->look.y, slack = k->kind == SURFACE ? 2.0f : 0.5f;
+		n->left = fminf(n->left, x + slack), n->right = fmaxf(n->right, x + k->measured - slack);
+		n->top = fminf(n->top, y + slack), n->bottom = fmaxf(n->bottom, y + k->look.height - slack);
+		if (k->look.cuts || k->look.centers) continue;
+		n->left = fminf(n->left, x + k->left), n->right = fmaxf(n->right, x + k->right);
+		n->top = fminf(n->top, y + k->top), n->bottom = fmaxf(n->bottom, y + k->bottom);
 	}
-	return reach;
+	return (n->left < 0 || n->right > n->measured ? ACROSS : 0) | (n->top < 0 || n->bottom > n->look.height ? ALONG : 0);
 }
 
 static char *label_of(const tessera_entry *e, const char *texts) {
@@ -410,8 +413,7 @@ static node *tree_of(const picture *p) {
 			   can be wider than tessera's, and a cut would take the end of a text that fits.
 			   A box that cuts only above and below, such as a list that scrolls, gets the
 			   room for a wider font that a line of text has. */
-			int reach = reach_of(done, 0, 0, done->look.width, done->look.height);
-			done->holds = !reach;
+			int reach = measure_inside(done);
 			if (!reach) done->look.cuts = 0;
 			else if (reach == ALONG && done->look.cuts && !done->clicks) done->look.width = room_for(done->measured);
 			if (!done->kid_count && !done->clicks) at->kid_count--, free_node(done);
