@@ -263,6 +263,10 @@ typedef struct {
 typedef struct node {
 	int32_t kind, id, role, clicks;
 	look look;
+	/* The width by tessera's measure. */
+	float measured;
+	/* The edges of all that the node shows inside, measured from its corner. */
+	float left, top, right, bottom;
 	char *text, *label;
 	tessera_entry *shapes;
 	size_t shape_count, shape_room;
@@ -281,6 +285,8 @@ static node *add_node(node *parent, int kind, float x0, float y0, float x1, floa
 	node *n = calloc(1, sizeof *n);
 	n->kind = kind;
 	n->look = (look){.x = x0, .y = y0, .width = fmaxf(x1 - x0, 0), .height = fmaxf(y1 - y0, 0), .opacity = 1};
+	n->measured = n->look.width;
+	n->left = n->top = INFINITY, n->right = n->bottom = -INFINITY;
 	n->text = copied("", 0), n->label = copied("", 0);
 	n->parent = parent;
 	if (parent) {
@@ -315,6 +321,7 @@ static void add_drawn(node *parent, const tessera_entry *e) {
 		float right = fmaxf(l->x + l->width, x1), bottom = fmaxf(l->y + l->height, y1);
 		l->x = fminf(l->x, x0), l->y = fminf(l->y, y0);
 		l->width = right - l->x, l->height = bottom - l->y;
+		s->measured = l->width;
 	} else s = add_node(parent, SURFACE, x0, y0, x1, y1);
 	s->shapes = grown(s->shapes, &s->shape_room, s->shape_count + 1, sizeof *s->shapes);
 	s->shapes[s->shape_count++] = *e;
@@ -338,17 +345,39 @@ static void add_entry_shape(node *parent, const tessera_entry *e, bool many) {
 	else n->look.ground = ink;
 }
 
+/* The room for a text of this width by tessera's measure, in a font wider than Inter. */
+static float room_for(float width) { return width * 1.3f + 16; }
+
 /* The text stands in the middle of a box as tall as tessera's line, because
    Cambrian's lines are taller. The box leaves room for a font wider than
    Inter, so the text stays on one line. */
 static void add_words(node *parent, const tessera_entry *e, const char *texts) {
-	float width = (e->x1 - e->x0) * 1.3f + 16;
+	float width = room_for(e->x1 - e->x0);
 	node *line = add_node(parent, BOX, e->x0, e->y0, e->x0 + width, e->y1);
-	line->look.centers = 1;
+	line->look.centers = 1, line->measured = e->x1 - e->x0;
 	node *n = add_node(line, TEXT, 0, 0, width, 0);
 	n->look.ink = ink_of(e), n->look.size = e->size;
 	free(n->text);
 	n->text = copied(texts + e->text, (size_t)e->length);
+}
+
+enum { ACROSS = 1, ALONG = 2 };
+
+/* Sets the edges of all that `n` shows inside. A node counts as half a pixel smaller
+   on each side, for rounding, and a surface as two pixels, because it is up to that
+   much larger than its shapes. Returns over which edges of `n` the inside reaches:
+   `ACROSS` for the left or right edge, `ALONG` for the upper or lower edge. */
+static int measure_inside(node *n) {
+	for (size_t i = 0; i < n->kid_count; i++) {
+		const node *k = n->kids[i];
+		float x = k->look.x, y = k->look.y, slack = k->kind == SURFACE ? 2.0f : 0.5f;
+		n->left = fminf(n->left, x + slack), n->right = fmaxf(n->right, x + k->measured - slack);
+		n->top = fminf(n->top, y + slack), n->bottom = fmaxf(n->bottom, y + k->look.height - slack);
+		if (k->look.cuts || k->look.centers) continue;
+		n->left = fminf(n->left, x + k->left), n->right = fmaxf(n->right, x + k->right);
+		n->top = fminf(n->top, y + k->top), n->bottom = fmaxf(n->bottom, y + k->bottom);
+	}
+	return (n->left < 0 || n->right > n->measured ? ACROSS : 0) | (n->top < 0 || n->bottom > n->look.height ? ALONG : 0);
 }
 
 static char *label_of(const tessera_entry *e, const char *texts) {
@@ -380,6 +409,13 @@ static node *tree_of(const picture *p) {
 		case ENTRY_CLOSE: {
 			node *done = at;
 			at = at->parent;
+			/* A box cuts only what tessera measured as too large for it. Cambrian's font
+			   can be wider than tessera's, and a cut would take the end of a text that fits.
+			   A box that cuts only above and below, such as a list that scrolls, gets the
+			   room for a wider font that a line of text has. */
+			int reach = measure_inside(done);
+			if (!reach) done->look.cuts = 0;
+			else if (reach == ALONG && done->look.cuts && !done->clicks) done->look.width = room_for(done->measured);
 			if (!done->kid_count && !done->clicks) at->kid_count--, free_node(done);
 			break;
 		}

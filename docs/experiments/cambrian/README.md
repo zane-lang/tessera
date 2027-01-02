@@ -71,7 +71,7 @@ colour or opacity differs between the first frame after an event and the last fr
 gets a `transition`, so Cambrian draws tessera's animation and the app gets no
 frame events.
 
-Cambrian needed changes too, on its branch `claude/jolly-edison-082771`: a box
+Cambrian needed changes too, on its branch `node-events`: a box
 hears its size and the pointer, boxes and surfaces hear the wheel and keys, and a
 negative margin works in Cambrian's own window.
 
@@ -171,6 +171,21 @@ pictures compared pixel by pixel. One of them differs in a focus ring, since the
 clicks before it were others, and another in a single pixel. The task list makes the same tree of nodes in Cambrian's
 host without a window (`nodes.txt`).
 
+## Step 5: Cambrian's own window
+
+**Design.** The runner gave every drawing a box that clips, as large as tessera measured
+the drawing. Cambrian's font can be wider than tessera's, and the box then cut the end
+of a text. The runner now clips a drawing only if one of its texts or shapes reaches over
+its edges by tessera's own measure. A drawing that reaches over the upper or lower edge
+alone, such as a list that scrolls, gets a wider box.
+
+**Results.** The four apps run in Cambrian's own window on Linux, with a Vulkan driver
+that draws on the CPU. Typing, Enter, clicks, the wheel and the theme's switch work in the
+task list. In the widget book, labels such as "Snap to the grid" lost their last letter
+before the change and are whole after it. The pages of the widget book and the first
+pages of the chart book and the layout book were compared by eye with those before the
+change.
+
 ## What remains
 
 - An app cannot move the keyboard focus. tessera marks the task list's field as
@@ -194,7 +209,9 @@ host without a window (`nodes.txt`).
 - Cambrian has no password input, so a `TextField` whose style draws dots shows its real
   text. The solution is deferred ([widgets.md](../../widgets.md#6-tessera-controls)).
 - Cambrian's font is the system's, so a text may be wider or narrower than tessera
-  measured it. A centred text can then stand a little off the centre.
+  measured it. A centred text can then stand a little off the centre, and a wider text can
+  reach into the space beside it. A container whose content is wider than itself still cuts
+  a text at its edge, also where the text would fit in tessera's font.
 - A rectangle that changes its size jumps to the new size, and so does any shape in a
   surface.
 - Rows outside the visible part of a list have no nodes, so Cambrian's search and
