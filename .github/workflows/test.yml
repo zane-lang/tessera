@@ -13,7 +13,7 @@ permissions:
 env:
   # The version of the `zane` command, which installs and runs the compiler.
   # The compiler's own version comes from the `zane-version` row of zane.coda.
-  ZANE_VERSION: v0.29
+  ZANE_VERSION: v0.37
 
 jobs:
   test:
@@ -107,11 +107,11 @@ jobs:
         with:
           persist-credentials: false
       # The script that zane's release workflow installs `zane` and the pinned
-      # compiler with, at the commit of zane v0.29.
+      # compiler with, at the commit of zane v0.37.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: zane-lang/zane
-          ref: 6dce0a9644ffcf40c10eb94d9b5a273826f034e8
+          ref: dc0ed442235d1bc5a9cbfe84e2a0a3a1586512bc
           path: .zane-cli
           sparse-checkout: .github/scripts
           persist-credentials: false

@@ -157,14 +157,14 @@ cd apps
 zane build tasks
 ```
 
-`ZANE_COMPILER` names the compiler from the branch, and `ZANE_CC` and
-`ZANE_BITCODE_CC` name its `docs/experiments/wasm/wasm-cc`, whose README lists the other
-tools and variables.
+The apps pin compiler v0.83. `ZANE_CC` and `ZANE_BITCODE_CC` name the script
+`docs/experiments/wasm/wasm-cc` of the compiler's repository, whose README lists the
+other tools and variables.
 
 The runner's verbs now belong to the foreign capability `cambrian$Page`, so their
 signatures show that they change the page. That found a fault in the compiler: a
 parameterized package could not use a foreign capability, because each instance looked
-for a C global of its own. The compiler's branch fixes it.
+for a C global of its own. Compiler v0.83 fixes it.
 
 **Results.** The four apps draw the same pictures in Chromium as in step 3, in 15
 pictures compared pixel by pixel. One of them differs in a focus ring, since the
@@ -181,9 +181,9 @@ host without a window (`nodes.txt`).
 - `Slider`, `NumberField`, `TextArea`, `DatePicker`, tables and trees declare no
   control or editable field yet. They draw and hear the pointer, but assistive
   technology cannot use them, and the text of a `TextArea` is not a text input.
-- No compiler release can build an app. A release needs the WebAssembly target of the
-  compiler's branch, and a linker, a C library, Binaryen and wasm-tools for it.
-- CI neither builds an app nor checks the package `cambrian`. It can once a compiler release has the target.
+- Compiler v0.83 is the first release with the WebAssembly target. It has no linker, C
+  library, Binaryen or wasm-tools for the target, so whoever builds an app installs them.
+- CI neither builds an app nor checks the package `cambrian`, because it lacks those tools.
 - Drawings nested deeper than Cambrian's limit of 48 nodes are untested.
 - Cambrian has no node and no drawing command for an image, so a `Picture` is blank.
 - Cambrian calls an app for events alone. A `Spinner`, a `Progress` of an unknown

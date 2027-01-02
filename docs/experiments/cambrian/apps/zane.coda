@@ -1,10 +1,10 @@
-zane-version v0.82
+zane-version v0.83
 version-pattern v*.+
 fixed-region 8MiB
 spawned-fixed-region 1MiB
 
 deps [
     key      version  from
-    std      v0.33    source
+    std      v0.34    source
     tessera  v0.17    ../../../..
 ]
