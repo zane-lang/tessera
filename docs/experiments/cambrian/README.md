@@ -71,7 +71,7 @@ colour or opacity differs between the first frame after an event and the last fr
 gets a `transition`, so Cambrian draws tessera's animation and the app gets no
 frame events.
 
-Cambrian needed changes too, on its branch `claude/jolly-edison-082771`: a box
+Cambrian needed changes too, on its branch `node-events`: a box
 hears its size and the pointer, boxes and surfaces hear the wheel and keys, and a
 negative margin works in Cambrian's own window.
 

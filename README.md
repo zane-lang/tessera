@@ -177,7 +177,7 @@ export tessera.cambrian[hello$Hello];
 The same widget also runs in a window, from a program of its own in `bin/`. Cambrian shows the widget with its own boxes, texts, buttons and text fields, and draws the other shapes on a canvas.
 
 > [!WARNING]
-> This package is an experiment. Its apps run only in the branch `claude/jolly-edison-082771` of Cambrian, because they use events that only this branch has. [Its log](docs/experiments/cambrian/README.md) describes what does not work yet.
+> This package is an experiment. Its apps run only in the branch `node-events` of the [Cambrian fork](https://github.com/TheLazyCat00/cambrian/tree/node-events), because they use events that only this branch has. [Its log](docs/experiments/cambrian/README.md) describes what does not work yet.
 
 ## Supported systems
 
