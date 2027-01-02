@@ -1,0 +1,3 @@
+/out/
+*.wasm
+compile_commands.json

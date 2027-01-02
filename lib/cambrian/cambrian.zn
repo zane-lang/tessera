@@ -1,0 +1,202 @@
+/// Runs a widget as an app of the browser Cambrian, whose apps are WebAssembly
+/// components. The widget is the package's one parameter, and a plugin package
+/// that exports the package is the app:
+///
+///     package tasks;
+///
+///     import tessera.tasklist;
+///
+///     export tessera.cambrian[tasklist$TaskList];
+///
+/// Cambrian's own boxes, texts and text fields show the widget, and a `surface`
+/// draws only what none of them can show.
+package cambrian[App Screen];
+
+import std.core$;
+import gui$;
+
+/// What an app shows: a widget, or a reference type with the `draw` of a widget. The
+/// runner makes one with the constructor without parameters when Cambrian opens the
+/// app, and calls its `draw` with the size of the page.
+kind Screen = Either;
+Screen();
+Drawn draw(this Screen, size Size, input Input) mut;
+
+/// Cambrian's page: the foreign capability that the app shows its pictures with.
+type Page = #extern{ cType = "tessera_page"; global = "tessera_cambrian"; }
+
+@primitives$Unit _start(this Page, font @primitives$String) mut foreign "tessera_cambrian_start";
+@primitives$Bool _frame(this Page, entries @primitives$List[_Entry], texts @primitives$String) mut foreign "tessera_cambrian_frame";
+@primitives$Unit _show(this Page, cursor @primitives$I32) mut foreign "tessera_cambrian_show";
+
+/// The app that Cambrian holds while its page is open. Cambrian calls it through the
+/// exported lambdas below.
+type Running = #struct {
+	_page &Page;
+	_screen App;
+	_session Session;
+	_size Size;
+	_time Float;
+	_cursor Cursor;
+	// The seconds from the last frame to the next frame.
+	_step Float;
+	// Whether a widget waits for a file dialog, which Cambrian does not have.
+	_asked Bool;
+	// Where Cambrian last reported the pointer.
+	_pointer Point;
+}
+
+Running(page &Page) => init{ _page = page; _screen = App(); _session = Session(); _size = Size(0, 0); _time = Float(0); _cursor = Cursor.arrow; _step = Float(0.1); _asked = Bool(false); _pointer = ~Point(1, 1); }
+
+// Draws the frames that follow the events, a tenth of a second apart, until three
+// in a row show the same picture, with at most 40 frames. Cambrian gets the last
+// frame, and eases the nodes that moved on the way there. Cambrian has no timer, so a
+// wait of up to a second, such as that of a `Tooltip`, is over at once.
+Unit _run(this Running, events List[Event]) mut {
+	this!_frame(events, 0.016);
+	same Int(0);
+	loop(40) {
+		(i);
+		guard(2 < same);
+		same = same + 1;
+		step Float = this._step;
+		if(this!_frame(List(Event), step)) {
+			same = Int(0);
+		}
+	}
+	shape Int(0);
+	if(this._cursor == Cursor.hand) {
+		shape = Int(1);
+	}
+	if(this._cursor == Cursor.text) {
+		shape = Int(2);
+	}
+	this._page!_show(_number(shape));
+	return Unit();
+}
+
+// Runs one frame, and returns whether it changed the picture.
+Bool _frame(this Running, events List[Event], after Float) mut {
+	this._time = this._time + after;
+	given List[Event] = List(Event);
+	if(this._asked) {
+		given!push(Event.picked(Picked(List(String), "Cambrian has no file dialog")));
+	}
+	given = given + events;
+	input Input = this._session!input(given, this._size, this._time);
+	d Drawn = this._screen!draw(this._size, input);
+	asked Requests = this._session!shown(d);
+	this._asked = 0 < asked.files:size();
+	this._cursor = asked.cursor;
+	this._step = Float(0.1);
+	if(0.1 < asked.wake and asked.wake < 1.0) {
+		this._step = asked.wake + 0.01;
+	}
+	entries _Entries();
+	in(d:elements()) {
+		(element);
+		entries!add(element);
+	}
+	changed Bool = Bool(this._page!_frame(entries.list, @primitives$String(entries.texts:join(""))));
+	this._session!paced(~changed, asked.wake);
+	return changed;
+}
+
+// Cambrian opens the app.
+_opened ^Running(page Page) {
+	page!_start(standardFontFile());
+	return Running(page);
+} export "tessera_cambrian_new";
+
+_resized @primitives$Unit(this Running, width @primitives$F64, height @primitives$F64) mut {
+	this._size = Size(Px(Float(width)), Px(Float(height)));
+	this!_run(List(Event));
+	return @primitives$Unit();
+} export "tessera_cambrian_resized";
+
+// `what` is the event's case in the WIT: 3 a press, 4 a motion, 5 a release, 6 the
+// wheel.
+_pointer @primitives$Unit(this Running, what @primitives$I32, x @primitives$F64, y @primitives$F64) mut {
+	at Point = Point(Px(Float(x)), Px(Float(y)));
+	number Int = Int(I32(what));
+	events List[Event] = List(Event);
+	if(number == 6) {
+		events!push(Event.wheel(at));
+	}
+	if(~(number == 6)) {
+		this._pointer = at;
+		events!push(Event.motion(at));
+	}
+	if(number == 3) {
+		events!push(Event.press(Click(at, MouseButton.left)));
+	}
+	if(number == 5) {
+		events!push(Event.release(Click(at, MouseButton.left)));
+	}
+	this!_run(events);
+	return @primitives$Unit();
+} export "tessera_cambrian_pointer";
+
+// A press of the control around the point from the keyboard or from assistive
+// technology.
+_pressed @primitives$Unit(this Running, x @primitives$F64, y @primitives$F64) mut {
+	at Point = Point(Px(Float(x)), Px(Float(y)));
+	away Point = this._pointer;
+	this!_run(List([
+		Event.motion(at),
+		Event.press(Click(at, MouseButton.left)),
+		Event.release(Click(at, MouseButton.left)),
+		Event.motion(away)
+	]));
+	return @primitives$Unit();
+} export "tessera_cambrian_pressed";
+
+// The user changed the text of the field around the point to `typed`.
+_edited @primitives$Unit(this Running, x @primitives$F64, y @primitives$F64, typed @primitives$String) mut {
+	at Point = Point(Px(Float(x)), Px(Float(y)));
+	away Point = this._pointer;
+	text String = String(typed);
+	events List[Event] = List([
+		Event.motion(at),
+		Event.press(Click(at, MouseButton.left)),
+		Event.release(Click(at, MouseButton.left)),
+		Event.motion(away),
+		Event.key(KeyPress(97, true, Modifiers{ shortcut = true; })),
+		Event.key(KeyPress(KeyPress.backspace, true))
+	]);
+	if(~text:isEmpty()) {
+		events!push(Event.text(text));
+	}
+	this!_run(events);
+	return @primitives$Unit();
+} export "tessera_cambrian_edited";
+
+// A key, by its code in `KeyPress`. `held` holds the modifiers: 1 for Shift, 2 for
+// Control, 4 for Alt and 8 for Command. `typed` is the text that the key types. The
+// code is 0 for a key that `KeyPress` has no code for, which only types its text.
+_key @primitives$Unit(this Running, code @primitives$I32, held @primitives$I32, typed @primitives$String) mut {
+	number Int = Int(I32(code));
+	bits Int = Int(I32(held));
+	modifiers Modifiers = Modifiers{
+		shift = _has(bits, 1);
+		control = _has(bits, 2);
+		alt = _has(bits, 4);
+		command = _has(bits, 8);
+		shortcut = _has(bits, 2) or _has(bits, 8);
+	}
+	events List[Event] = List(Event);
+	if(0 < number) {
+		events!push(Event.key(KeyPress(number, true, modifiers)));
+	}
+	text String = String(typed);
+	if(~text:isEmpty()) {
+		events!push(Event.text(text));
+	}
+	if(0 < number) {
+		events!push(Event.key(KeyPress(number, false, modifiers)));
+	}
+	this!_run(events);
+	return @primitives$Unit();
+} export "tessera_cambrian_key";
+
+Bool _has(bits Int, bit Int) => ~(bits / bit == bits / bit / 2 * 2);

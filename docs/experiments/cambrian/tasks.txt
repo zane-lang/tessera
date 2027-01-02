@@ -1,0 +1,6 @@
+resize #1 460 560
+press #1 32 190
+release #1 32 190
+press #1 430 30
+release #1 430 30
+resize #1 800 600

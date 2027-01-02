@@ -1,0 +1,6 @@
+/// `chartbook$ChartBook` as an app of Cambrian.
+package charts;
+
+import tessera.chartbook;
+
+export tessera.cambrian[chartbook$ChartBook];

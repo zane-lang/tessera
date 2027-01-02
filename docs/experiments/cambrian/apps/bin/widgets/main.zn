@@ -1,0 +1,18 @@
+/// `widgetbook$WidgetBook` as an app of Cambrian.
+package widgets;
+
+import std.core$;
+import tessera.gui$;
+import tessera.widgetbook$;
+
+/// The widget book. It makes its picture from an image, which Cambrian cannot draw,
+/// so the picture stays empty.
+type Book = struct {
+	shown WidgetBook;
+}
+
+Book() => init{ shown = WidgetBook(Image(1, 320, 200)); }
+
+Drawn draw(this Book, size Size, input Input) mut => this.shown!draw(size, input);
+
+export tessera.cambrian[Book];

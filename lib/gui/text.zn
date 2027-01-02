@@ -18,6 +18,7 @@ Glyph(id Int, origin Point) => init{ id; origin; }
 /// library can produce the same type, so no widget depends on how the
 /// glyphs were chosen (design §7.1).
 type TextRun = struct {
+	text String;
 	font Int;
 	fontSize Px;
 	glyphs List[Glyph];
@@ -128,7 +129,7 @@ TextRun(text String, font Font, fontSize Px, width Px) {
 		(l);
 		widest = _larger(widest, l.width);
 	}
-	return init{ font = font.id; fontSize; glyphs; size = Size(widest, pen.y + height); lineHeight = height; _stops = stops; _lines = lines; }
+	return init{ text; font = font.id; fontSize; glyphs; size = Size(widest, pen.y + height); lineHeight = height; _stops = stops; _lines = lines; }
 }
 
 // The line that grows while a text is laid out.

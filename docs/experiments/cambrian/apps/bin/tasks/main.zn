@@ -1,0 +1,6 @@
+/// `tasklist$TaskList` as an app of Cambrian.
+package tasks;
+
+import tessera.tasklist;
+
+export tessera.cambrian[tasklist$TaskList];

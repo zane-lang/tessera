@@ -224,6 +224,10 @@ Unit _walk(this _Survey, d Drawn, at _Place) mut {
 				this!_walk(c.drawn, at:_inside(c));
 				return Unit();
 			}
+			e field {
+				this!_walk(e.child.drawn, at:_inside(e.child));
+				return Unit();
+			}
 			o overlay {
 				this.popups!push(_popup(at, o));
 				return Unit();
@@ -259,7 +263,7 @@ Unit _walk(this _Survey, d Drawn, at _Place) mut {
 				}
 				return Unit();
 			}
-			[prim, scrolling] => Unit();
+			[prim, words, control, scrolling] => Unit();
 		}
 	}
 	return Unit();

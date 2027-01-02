@@ -1,0 +1,9 @@
+targets [
+    wasm
+]
+
+c [
+    setting  value              target
+    source   native/cambrian.c  *
+    include  vendor             *
+]

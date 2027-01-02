@@ -1,0 +1,6 @@
+/// `layoutbook$LayoutBook` as an app of Cambrian.
+package layouts;
+
+import tessera.layoutbook;
+
+export tessera.cambrian[layoutbook$LayoutBook];

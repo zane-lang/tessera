@@ -124,7 +124,8 @@ Unit _textIn(this Drawn, style S RowStyle, text String, size Size, state State) 
 	box Box = style:row(state);
 	this!box(Rect(0, 0, size), box);
 	run TextRun = style:text(text, unbounded);
-	return this!text(run, Point(box.padding.left, _centered(run.size, box, size).y), style:ink(state));
+	this!text(run, Point(box.padding.left, _centered(run.size, box, size).y), style:ink(state));
+	return this!control(Rect(0, 0, size), ControlUse.option, text, state.on);
 }
 
 // The row under the pointer, or 0.
@@ -289,12 +290,15 @@ Drawn draw(this Select[S SelectStyle], size Size, input Input) mut {
 	inner Rect = box:inner(size);
 	ink Color = _buttonInk(this.style, state, this._hover:value());
 	side Px = _smaller(inner.height, this.style:text("", unbounded).lineHeight);
+	shown String("");
 	if(1 <= this.chosen and this.chosen <= this.options:size()) {
+		shown = this.options[this.chosen];
 		run TextRun = this.style:text(this.options[this.chosen], unbounded);
 		caption Drawn();
 		caption!text(run, Point(0, _centered(run.size, box, size).y), ink);
 		d!add(Rect(inner.x, 0, _larger(0, inner.width - side - 4), size.height), caption);
 	}
+	d!control(r, ControlUse.button, shown, this.open);
 	d!symbol(Symbol.down, Rect(inner.x + inner.width - side, inner.y + (inner.height - side) / 2.0, side, side), ink);
 	if(~this.open) {
 		this._choices!close();
