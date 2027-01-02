@@ -4,8 +4,7 @@ This experiment tests whether a tessera UI can run as an app of
 [Cambrian](https://github.com/TheLazyCat00/cambrian), whose apps are
 WebAssembly components. The WebAssembly build of `zanec` has its own log, in
 `docs/experiments/wasm` of
-[zane-lang/compiler](https://github.com/zane-lang/compiler) on the branch
-`claude/jolly-edison-082771`.
+[zane-lang/compiler](https://github.com/zane-lang/compiler).
 
 ## Step 1: the task list in one surface
 
