@@ -1,9 +1,10 @@
 targets [
-    wasm
+    wasm32
 ]
 
 c [
     setting  value              target
     source   native/cambrian.c  *
+    source   native/interface.c *
     include  vendor             *
 ]

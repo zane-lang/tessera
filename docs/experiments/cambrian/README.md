@@ -4,23 +4,25 @@ This experiment tests whether a tessera UI can run as an app of
 [Cambrian](https://github.com/TheLazyCat00/cambrian), whose apps are
 WebAssembly components. The WebAssembly build of `zanec` has its own log, in
 `docs/experiments/wasm` of
-[zane-lang/compiler](https://github.com/zane-lang/compiler).
+[zane-lang/compiler](https://github.com/zane-lang/compiler). Only the apps of step 4
+are in the repository; the package `cambrian` replaced the runners of the earlier
+steps.
 
 ## Step 1: the task list in one surface
 
-**Design.** `tasks/tasks.zn` is a runner like the package `desktop`: it turns
-Cambrian's events into an `Input`, draws `tasklist$TaskList`, and passes the
-primitives to `tasks/surface.c`. The C code makes Cambrian's drawing commands of
-them, and draws each glyph as the path of its outline. `gui`, `layout` and
+**Design.** `tasks.zn` was a runner like the package `desktop`: it turned
+Cambrian's events into an `Input`, drew `tasklist$TaskList`, and passed the
+primitives to `surface.c`. The C code made Cambrian's drawing commands of
+them, and drew each glyph as the path of its outline. `gui`, `layout` and
 `tasklist` are unchanged.
 
 Cambrian calls an app for events alone. So after an event the runner draws the
 frames that follow at once, a tenth of a second of animation apart, until the
 picture rests.
 
-**Results.** `build` makes `tasks.wasm`, built with std v0.33. The task list
+**Results.** The app was built with std v0.33. The task list
 starts, draws, checks off a task and switches its theme, in Cambrian's host
-without a window (`tasks.txt`) and in Chromium through Cambrian's page for other
+without a window and in Chromium through Cambrian's page for other
 browsers. The picture is from Chromium, after a click on the third task and one
 on the switch. Cambrian's own window has not been tried.
 
@@ -148,17 +150,16 @@ export tessera.cambrian[tasklist$TaskList];
 ```
 
 `apps/` is a project of its own, which depends on this checkout as a user's project
-depends on tessera. The package `cambrian` lists `wasm`
-as its one target, so `zane build` needs no `--target`. It writes `out/wasm/tasks.wasm`:
+depends on tessera. The package `cambrian` lists `wasm32`
+as its one target, so `zane build` needs no `--target`. It writes `out/wasm32/tasks.wasm`:
 
 ```bash
 cd apps
 zane build tasks
 ```
 
-The apps pin compiler v0.83. `ZANE_CC` and `ZANE_BITCODE_CC` name the script
-`docs/experiments/wasm/wasm-cc` of the compiler's repository, whose README lists the
-other tools and variables.
+The apps pin compiler v0.84, whose release holds the linker, the C library and the tools
+for WebAssembly, so the build needs no other program.
 
 The runner's verbs now belong to the foreign capability `cambrian$Page`, so their
 signatures show that they change the page. That found a fault in the compiler: a
@@ -180,9 +181,7 @@ host without a window (`nodes.txt`).
 - `Slider`, `NumberField`, `TextArea`, `DatePicker`, tables and trees declare no
   control or editable field yet. They draw and hear the pointer, but assistive
   technology cannot use them, and the text of a `TextArea` is not a text input.
-- Compiler v0.83 is the first release with the WebAssembly target. It has no linker, C
-  library, Binaryen or wasm-tools for the target, so whoever builds an app installs them.
-- CI neither builds an app nor checks the package `cambrian`, because it lacks those tools.
+- CI builds the four apps and runs none of them, because it has no Cambrian.
 - Drawings nested deeper than Cambrian's limit of 48 nodes are untested.
 - Cambrian has no node and no drawing command for an image, so a `Picture` is blank.
 - Cambrian calls an app for events alone. A `Spinner`, a `Progress` of an unknown

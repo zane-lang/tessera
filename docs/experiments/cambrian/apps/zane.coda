@@ -1,4 +1,4 @@
-zane-version v0.83
+zane-version v0.84
 version-pattern v*.+
 fixed-region 8MiB
 spawned-fixed-region 1MiB

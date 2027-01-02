@@ -67,6 +67,11 @@ jobs:
       - name: Build the template
         run: zane build
         working-directory: templates/app
+      # The apps for Cambrian are WebAssembly components, which the compiler builds
+      # with the tools in its release. CI has no Cambrian to run them in.
+      - name: Build the Cambrian apps
+        run: zane build
+        working-directory: docs/experiments/cambrian/apps
       # A program that does not import `desktop` links none of its libraries.
       # `test/desktop` shows that the search finds them where they are.
       - name: Check what the test programs link
