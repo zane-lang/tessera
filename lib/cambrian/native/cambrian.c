@@ -263,6 +263,9 @@ typedef struct {
 typedef struct node {
 	int32_t kind, id, role, clicks;
 	look look;
+	/* The width by tessera's measure, and whether all inside lies within the node. */
+	float measured;
+	bool holds;
 	char *text, *label;
 	tessera_entry *shapes;
 	size_t shape_count, shape_room;
@@ -281,6 +284,7 @@ static node *add_node(node *parent, int kind, float x0, float y0, float x1, floa
 	node *n = calloc(1, sizeof *n);
 	n->kind = kind;
 	n->look = (look){.x = x0, .y = y0, .width = fmaxf(x1 - x0, 0), .height = fmaxf(y1 - y0, 0), .opacity = 1};
+	n->measured = n->look.width;
 	n->text = copied("", 0), n->label = copied("", 0);
 	n->parent = parent;
 	if (parent) {
@@ -344,11 +348,24 @@ static void add_entry_shape(node *parent, const tessera_entry *e, bool many) {
 static void add_words(node *parent, const tessera_entry *e, const char *texts) {
 	float width = (e->x1 - e->x0) * 1.3f + 16;
 	node *line = add_node(parent, BOX, e->x0, e->y0, e->x0 + width, e->y1);
-	line->look.centers = 1;
+	line->look.centers = 1, line->measured = e->x1 - e->x0;
 	node *n = add_node(line, TEXT, 0, 0, width, 0);
 	n->look.ink = ink_of(e), n->look.size = e->size;
 	free(n->text);
 	n->text = copied(texts + e->text, (size_t)e->length);
+}
+
+/* Whether a node inside `n` reaches over the edges of a box of this width and
+   height. `x` and `y` are the corner of `n` in that box. A surface is up to
+   two pixels larger than its shapes. */
+static bool reaches_over(const node *n, float x, float y, float width, float height) {
+	for (size_t i = 0; i < n->kid_count; i++) {
+		const node *k = n->kids[i];
+		float left = x + k->look.x, top = y + k->look.y, slack = k->kind == SURFACE ? 2.0f : 0.5f;
+		if (left < -slack || top < -slack || left + k->measured > width + slack || top + k->look.height > height + slack) return true;
+		if (!k->look.cuts && !k->look.centers && !k->holds && reaches_over(k, left, top, width, height)) return true;
+	}
+	return false;
 }
 
 static char *label_of(const tessera_entry *e, const char *texts) {
@@ -380,6 +397,10 @@ static node *tree_of(const picture *p) {
 		case ENTRY_CLOSE: {
 			node *done = at;
 			at = at->parent;
+			/* A box cuts only what tessera measured as too large for it. Cambrian's font
+			   can be wider than tessera's, and a cut would take the end of a text that fits. */
+			done->holds = !reaches_over(done, 0, 0, done->look.width, done->look.height);
+			if (done->holds) done->look.cuts = 0;
 			if (!done->kid_count && !done->clicks) at->kid_count--, free_node(done);
 			break;
 		}
