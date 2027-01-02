@@ -172,12 +172,12 @@ import hello;
 export tessera.cambrian[hello$Hello];
 ```
 
-`zane build web` writes the app to `out/wasm/web.wasm`. The package runs on WebAssembly alone, so `zane` chooses that target without a `--target`.
+`zane build web` writes the app to `out/wasm32/web.wasm`. The package runs on WebAssembly alone, so `zane` chooses that target without a `--target`.
 
 The same widget also runs in a window, from a program of its own in `bin/`. Cambrian shows the widget with its own boxes, texts, buttons and text fields, and draws the other shapes on a canvas.
 
 > [!WARNING]
-> This package is an experiment. It needs a compiler built from the branch `claude/jolly-edison-082771` of [`zane-lang/compiler`](https://github.com/zane-lang/compiler), and the branch of the same name of Cambrian. [Its log](docs/experiments/cambrian/README.md) describes the build and what does not work yet.
+> This package is an experiment. Its apps run only in the branch `claude/jolly-edison-082771` of Cambrian, whose interface `lib/cambrian/native/interface.c` holds. [Its log](docs/experiments/cambrian/README.md) describes what does not work yet.
 
 ## Supported systems
 
