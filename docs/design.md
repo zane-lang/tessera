@@ -706,7 +706,7 @@ Cambrian keeps a tree of nodes, such as boxes, texts and text fields, and an app
 
 Cambrian calls an app only for events, and gives it no timer. After an event, the runner draws frames a tenth of a second of animation apart until three in a row show the same picture, and sends the last frame. A node that changed on the way gets a transition, which Cambrian draws by itself.
 
-The package runs on WebAssembly alone, and its `package.coda` lists `wasm32` as its one target. A plain `zane build` therefore builds every app that exports the package for `wasm32`, and a release's archives for other targets leave the package out. `native/interface.c` holds the encoding of Cambrian's interface, `wit/ui.wit`, and the compiler makes the app's component from it. After a change to `wit/ui.wit`, generate the file again with the compiler's `dev/wasm/component-type`, from the root of its repository:
+The package runs on WebAssembly alone, and its `package.coda` lists `wasm32` as its one target. A plain `zane build` therefore builds every app that exports the package for `wasm32`, and a release's archives for other targets leave the package out. `native/interface.c` holds the encoding of `wit/ui.wit`, the interface file in Cambrian's repository, and the compiler makes the app's component from it. After a change to `wit/ui.wit`, generate the file again with the compiler's `dev/wasm/component-type`, from the root of its repository:
 
 ```sh
 WASM_TOOLS=<release>/share/wasm/bin/wasm-tools dev/wasm/component-type <cambrian>/wit app cambrian > <tessera>/lib/cambrian/native/interface.c
