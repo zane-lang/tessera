@@ -176,7 +176,8 @@ host without a window (`nodes.txt`).
 **Design.** The runner gave every drawing a box that clips, as large as tessera measured
 the drawing. Cambrian's font can be wider than tessera's, and the box then cut the end
 of a text. The runner now clips a drawing only if one of its texts or shapes reaches over
-its edges by tessera's own measure.
+its edges by tessera's own measure. A drawing that reaches over the upper or lower edge
+alone, such as a list that scrolls, gets a wider box.
 
 **Results.** The four apps run in Cambrian's own window on Linux, with a Vulkan driver
 that draws on the CPU. Typing, Enter, clicks, the wheel and the theme's switch work in the
@@ -209,8 +210,8 @@ change.
   text. The solution is deferred ([widgets.md](../../widgets.md#6-tessera-controls)).
 - Cambrian's font is the system's, so a text may be wider or narrower than tessera
   measured it. A centred text can then stand a little off the centre, and a wider text can
-  reach into the space beside it. A container that clips, such as `Scroll`, still cuts a
-  text that is as wide as the container.
+  reach into the space beside it. A container whose content is wider than itself still cuts
+  a text at its edge, also where the text would fit in tessera's font.
 - A rectangle that changes its size jumps to the new size, and so does any shape in a
   surface.
 - Rows outside the visible part of a list have no nodes, so Cambrian's search and

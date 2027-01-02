@@ -319,6 +319,7 @@ static void add_drawn(node *parent, const tessera_entry *e) {
 		float right = fmaxf(l->x + l->width, x1), bottom = fmaxf(l->y + l->height, y1);
 		l->x = fminf(l->x, x0), l->y = fminf(l->y, y0);
 		l->width = right - l->x, l->height = bottom - l->y;
+		s->measured = l->width;
 	} else s = add_node(parent, SURFACE, x0, y0, x1, y1);
 	s->shapes = grown(s->shapes, &s->shape_room, s->shape_count + 1, sizeof *s->shapes);
 	s->shapes[s->shape_count++] = *e;
@@ -342,11 +343,14 @@ static void add_entry_shape(node *parent, const tessera_entry *e, bool many) {
 	else n->look.ground = ink;
 }
 
+/* The room for a text of this width by tessera's measure, in a font wider than Inter. */
+static float room_for(float width) { return width * 1.3f + 16; }
+
 /* The text stands in the middle of a box as tall as tessera's line, because
    Cambrian's lines are taller. The box leaves room for a font wider than
    Inter, so the text stays on one line. */
 static void add_words(node *parent, const tessera_entry *e, const char *texts) {
-	float width = (e->x1 - e->x0) * 1.3f + 16;
+	float width = room_for(e->x1 - e->x0);
 	node *line = add_node(parent, BOX, e->x0, e->y0, e->x0 + width, e->y1);
 	line->look.centers = 1, line->measured = e->x1 - e->x0;
 	node *n = add_node(line, TEXT, 0, 0, width, 0);
@@ -355,17 +359,22 @@ static void add_words(node *parent, const tessera_entry *e, const char *texts) {
 	n->text = copied(texts + e->text, (size_t)e->length);
 }
 
-/* Whether a node inside `n` reaches over the edges of a box of this width and
-   height. `x` and `y` are the corner of `n` in that box. A surface is up to
-   two pixels larger than its shapes. */
-static bool reaches_over(const node *n, float x, float y, float width, float height) {
+enum { ACROSS = 1, ALONG = 2 };
+
+/* Over which edges of a box of this width and height a node inside `n` reaches:
+   `ACROSS` for the left or right edge, `ALONG` for the upper or lower edge. `x` and
+   `y` are the corner of `n` in that box. A surface is up to two pixels larger than
+   its shapes. */
+static int reach_of(const node *n, float x, float y, float width, float height) {
+	int reach = 0;
 	for (size_t i = 0; i < n->kid_count; i++) {
 		const node *k = n->kids[i];
 		float left = x + k->look.x, top = y + k->look.y, slack = k->kind == SURFACE ? 2.0f : 0.5f;
-		if (left < -slack || top < -slack || left + k->measured > width + slack || top + k->look.height > height + slack) return true;
-		if (!k->look.cuts && !k->look.centers && !k->holds && reaches_over(k, left, top, width, height)) return true;
+		if (left < -slack || left + k->measured > width + slack) reach |= ACROSS;
+		if (top < -slack || top + k->look.height > height + slack) reach |= ALONG;
+		if (!k->look.cuts && !k->look.centers && !k->holds) reach |= reach_of(k, left, top, width, height);
 	}
-	return false;
+	return reach;
 }
 
 static char *label_of(const tessera_entry *e, const char *texts) {
@@ -398,9 +407,13 @@ static node *tree_of(const picture *p) {
 			node *done = at;
 			at = at->parent;
 			/* A box cuts only what tessera measured as too large for it. Cambrian's font
-			   can be wider than tessera's, and a cut would take the end of a text that fits. */
-			done->holds = !reaches_over(done, 0, 0, done->look.width, done->look.height);
-			if (done->holds) done->look.cuts = 0;
+			   can be wider than tessera's, and a cut would take the end of a text that fits.
+			   A box that cuts only above and below, such as a list that scrolls, gets the
+			   room for a wider font that a line of text has. */
+			int reach = reach_of(done, 0, 0, done->look.width, done->look.height);
+			done->holds = !reach;
+			if (!reach) done->look.cuts = 0;
+			else if (reach == ALONG && done->look.cuts && !done->clicks) done->look.width = room_for(done->measured);
 			if (!done->kid_count && !done->clicks) at->kid_count--, free_node(done);
 			break;
 		}
